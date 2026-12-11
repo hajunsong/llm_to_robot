@@ -33,7 +33,10 @@ Windows 세션과 Linux 세션이 같은 저장소의 `main` 브랜치에 함께
 | 항목 | 담당 | 상태 |
 |---|---|---|
 | Ollama 설치, LAN 접속 설정 | Windows | 완료 |
-| 기본 모델 내려받기와 추론 시험 | Windows | 진행 중 |
-| Ubuntu 버전 확인, ROS2 설치 | Linux | 시작 전 |
-| `doosan-robot2` 빌드, 에뮬레이터 실행 | Linux | 시작 전 |
-| Linux에서 Windows LLM 서버 호출 확인 | Linux | 시작 전 |
+| 기본 모델 내려받기와 추론 시험 (`gemma3:12b`, `qwen2.5-coder:14b`) | Windows | 완료 |
+| Ubuntu 24.04 확인, ROS 2 Jazzy 설치 | Linux | 완료 |
+| `doosan-robot2` 빌드, 에뮬레이터 실행 | Linux | 완료 |
+| Linux에서 Windows LLM 서버 호출 확인 | Linux | 완료 |
+| 수행 불가 지시를 거부하는 경로 추가 | Linux | 완료 |
+| 모델 비교 과제 확대, 기본 모델 확정 | 공동 | 진행 중 |
+| M1013 실기 연결 | Linux | 시작 전 (사용자 허용 필요) |
