@@ -1,0 +1,15 @@
+# 공개 저장소에 올리지 않는 것
+reference/
+fairino_sim/
+.claude/
+# Python
+__pycache__/
+*.pyc
+.venv/
+# ROS2 빌드 산출물
+build/
+install/
+log/
+# 기타
+*.zip
+.env
