@@ -1,5 +1,42 @@
 # Linux: ROS2와 로봇 구동
 
-이 폴더는 Linux 세션이 관리합니다.
+이 폴더는 Linux 세션이 관리합니다. Ubuntu 24.04, ROS 2 Jazzy, `doosan-robot2`(jazzy 브랜치), 두산 에뮬레이터(`doosanrobot/dsr_emulator:3.0.1`), MuJoCo 를 씁니다.
 
-예정 작업: Ubuntu 버전 확인, ROS2 설치, `doosan-robot2` 빌드, 에뮬레이터(가상 모드) 실행, Windows LLM 서버 호출 확인.
+아래 명령은 모두 이 `linux/` 폴더에서 실행합니다. 구성과 검증 결과는 [docs/02_환경구성.md](docs/02_환경구성.md)에 있습니다.
+
+## 상태 (2026-12-11)
+| 항목 | 상태 |
+|---|---|
+| ROS 2 Jazzy 설치, `doosan-robot2` 빌드 | 완료 |
+| 에뮬레이터 + MuJoCo 런치, D435 카메라 토픽 | 완료 |
+| 수동 집기-놓기 (`examples/pick_place_manual.py`) | 완료 |
+| LLM 생성 → 검사 → 시뮬레이터 실행 | 완료 |
+| Windows LLM 서버 호출 (`OLLAMA_URL`) | 완료 |
+| 수행 불가 지시 거부 (`cannot_do`) | 완료, gemma3:12b 에서 바꿔치기 1건 남음 |
+| 실기 M1013 연결 | 시작 전 (사용자 허용 전에는 하지 않음) |
+
+## 설치
+```bash
+bash scripts/install_system.sh   # sudo 필요: ROS 2 Jazzy, 두산 의존성, MuJoCo ros2_control, Ollama
+# doosan-robot2 (jazzy 브랜치)를 ~/ros2_ws/src 에 받은 뒤
+bash scripts/build_ws.sh
+```
+
+## 실행
+```bash
+source ~/ros2_ws/install/setup.bash
+
+# 터미널 1: 시뮬레이션 (에뮬레이터 자동 시작/종료)
+ros2 launch sim/launch/m1013_mujoco.launch.py
+
+# 터미널 2: Windows PC의 LLM 서버로 프로그램 생성 → 검사 → 실행
+OLLAMA_URL=http://<WINDOWS_IP>:11434 python3 llm/generate.py "빨간 큐브를 파란 홀에 넣어줘"
+python3 robot/run_program.py generated/<생성된 파일>.py
+```
+
+`OLLAMA_URL` 을 주지 않으면 이 PC의 Ollama(`http://localhost:11434`)를 씁니다.
+
+## 넘기는 것 (Windows 세션용)
+- 프롬프트: `llm/generate.py` 의 `PROMPT`. 허용 동작, 물체/위치 목록, 예시 2개(정상, 거부).
+- 출력 형식 검사: `robot/program_check.py`. 스킬 호출만 허용, 이름과 pick/place 순서 확인, `cannot_do("이유")` 는 한 줄만.
+- 물체/위치 이름: `config/objects.yaml`.

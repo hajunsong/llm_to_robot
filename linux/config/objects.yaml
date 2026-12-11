@@ -1,0 +1,35 @@
+# 1단계 고정 좌표 (2단계에서 카메라 인식 결과로 바꾼다)
+# 기준: 로봇 베이스(DR_BASE), 단위 mm. 위치는 물체 중심(x, y)과 윗면/바닥 높이.
+# sim/scenes/table_cubes.xml 의 배치와 같아야 한다.
+
+tcp_offset_z: 156.3        # 플랜지 → 2F-85 손끝(pinch) 거리 [mm]
+tool_orientation: [0, 180, 0]  # 그리퍼 아래 방향 posx A, B, C (ZYZ, deg)
+home_joints: [0, 0, 90, 0, 90, 0]  # posj [deg]
+
+approach_height: 100       # 집기/놓기 전후 위로 띄우는 거리 [mm]
+velocity:                  # 기본 속도 (시뮬레이션 검증용으로 낮게)
+  joint: 60                # deg/s
+  linear: 150              # mm/s
+  linear_slow: 50          # 집기/놓기 마지막 구간
+
+objects:                   # 집을 수 있는 물체
+  red_cube:
+    position: [550, -200]
+    grasp_z: 62            # 집을 높이 (손끝 pinch 기준). 패드가 pinch 위 0~33mm 라 큐브 중심보다 낮게
+    size: 40
+  green_cube:
+    position: [700, -100]
+    grasp_z: 62
+    size: 40
+  blue_cube:
+    position: [450, -20]
+    grasp_z: 62
+    size: 40
+
+places:                    # 놓을 수 있는 위치
+  blue_hole:
+    position: [550, 220]
+    release_z: 115         # 놓을 높이 (손끝 기준). 벽 윗면 90mm 위에서 떨어뜨림
+  yellow_hole:
+    position: [750, 220]
+    release_z: 115

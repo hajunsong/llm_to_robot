@@ -1,0 +1,16 @@
+# 손목 D435(MJCF 카메라 d435_color)를 ROS 토픽으로 내보낸다.
+# mujoco_ros2_control_plugins/CameraPlugin (0.1.0 이상) 사용.
+# 토픽 이름은 realsense2_camera 드라이버(align_depth 켬)와 같게 맞춰,
+# 나중에 실기 카메라로 바꿀 때 구독 쪽 코드를 그대로 쓰게 한다.
+# 뎁스: 32FC1, 단위 m (실기 드라이버는 16UC1 mm 이므로 수신 쪽에서 둘 다 처리).
+/**:
+  ros__parameters:
+    mujoco_plugins:
+      d435:
+        type: "mujoco_ros2_control_plugins/CameraPlugin"
+        camera_publish_rate: 10.0
+        d435_color:
+          frame_name: d435_color_optical_frame
+          info_topic: /camera/camera/color/camera_info
+          image_topic: /camera/camera/color/image_raw
+          depth_topic: /camera/camera/aligned_depth_to_color/image_raw
