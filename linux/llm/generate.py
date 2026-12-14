@@ -10,9 +10,9 @@ robot/program_check.py 로 검사하고, 실패하면 오류를 돌려주며 다
 
 사용:
   python3 llm/generate.py "pick red cube, place blue hole"
-  python3 llm/generate.py "..." --model qwen3:8b
+  python3 llm/generate.py "..." --model gemma3:12b
   OLLAMA_URL=http://<WINDOWS_IP>:11434 python3 llm/generate.py "..."   # 다른 PC의 Ollama 사용
-  OLLAMA_THINK=false python3 llm/generate.py "..." --model qwen3:8b     # 생각(thinking) 끄기
+  OLLAMA_THINK=false python3 llm/generate.py "..." --model qwen4:35b-a3b   # 생각(thinking) 끄기
 
 OLLAMA_THINK 를 주지 않으면 think 값을 보내지 않아 모델 기본값대로 돈다 (qwen3, qwen4 는 생각이 켜짐).
 값은 true / false / low / medium / high. 생각을 지원하지 않는 모델에 주면 Ollama 가 오류를 낸다.
