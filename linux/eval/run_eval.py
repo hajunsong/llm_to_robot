@@ -10,6 +10,7 @@
 결과는 eval/results/<시각>_<모델>.json 에 저장한다.
 """
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -63,15 +64,16 @@ def main():
                 print(f"[{model}] {verdict}: {t['task']}\n    -> {code!r}", flush=True)
         new = [r for r in rows if not r["tuned"]]
         secs = sorted(r["seconds"] for r in rows[1:])  # 첫 호출은 모델 적재 포함
-        summary = {"model": model, "url": g.OLLAMA_URL, "total": len(rows), **count,
+        think = os.environ.get("OLLAMA_THINK", "").strip().lower() or "default"
+        summary = {"model": model, "think": think, "url": g.OLLAMA_URL, "total": len(rows), **count,
                    "new_total": len(new), "new_ok": sum(r["verdict"] == "ok" for r in new),
                    "seconds_median": secs[len(secs) // 2], "seconds_max": secs[-1]}
-        print(f"== {model}: 정답 {count['ok']}/{len(rows)} (새 과제 {summary['new_ok']}/{len(new)}), "
+        print(f"== {model} (think={think}): 정답 {count['ok']}/{len(rows)} (새 과제 {summary['new_ok']}/{len(new)}), "
               f"바꿔치기 {count['substituted']}, 과잉 거부 {count['over_refused']}, "
               f"과제당 중앙값 {summary['seconds_median']}초, 최대 {summary['seconds_max']}초", flush=True)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         name = model.replace(":", "-").replace("/", "-")
-        (out_dir / f"{stamp}_{name}.json").write_text(
+        (out_dir / f"{stamp}_{name}_think-{think}.json").write_text(
             json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

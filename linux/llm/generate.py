@@ -12,6 +12,10 @@ robot/program_check.py 로 검사하고, 실패하면 오류를 돌려주며 다
   python3 llm/generate.py "pick red cube, place blue hole"
   python3 llm/generate.py "..." --model qwen3:8b
   OLLAMA_URL=http://<WINDOWS_IP>:11434 python3 llm/generate.py "..."   # 다른 PC의 Ollama 사용
+  OLLAMA_THINK=false python3 llm/generate.py "..." --model qwen3:8b     # 생각(thinking) 끄기
+
+OLLAMA_THINK 를 주지 않으면 think 값을 보내지 않아 모델 기본값대로 돈다 (qwen3, qwen4 는 생각이 켜짐).
+값은 true / false / low / medium / high. 생각을 지원하지 않는 모델에 주면 Ollama 가 오류를 낸다.
 """
 import argparse
 import json
@@ -32,6 +36,17 @@ import yaml  # noqa: E402
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/") + "/api/chat"
 DEFAULT_MODEL = "qwen2.5-coder:14b"
 MAX_ATTEMPTS = 3
+
+
+def _think_option():
+    v = os.environ.get("OLLAMA_THINK", "").strip().lower()
+    if not v:
+        return None
+    if v in ("true", "false"):
+        return v == "true"
+    if v in ("low", "medium", "high"):
+        return v
+    raise SystemExit(f"OLLAMA_THINK 값이 잘못됐습니다: {v!r} (true / false / low / medium / high)")
 
 PROMPT = """You are assisting a robot arm with a parallel gripper to manipulate objects on a table.
 
@@ -77,12 +92,16 @@ def load_config():
 
 
 def chat(model: str, messages: list[dict]) -> str:
-    body = json.dumps({
+    payload = {
         "model": model,
         "messages": messages,
         "stream": False,
         "options": {"seed": 0, "temperature": 0},
-    }).encode()
+    }
+    think = _think_option()
+    if think is not None:
+        payload["think"] = think
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(OLLAMA_URL, data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=600) as r:
         return json.loads(r.read())["message"]["content"]
