@@ -1,0 +1,42 @@
+# 모델 비교 과제.
+# expect: [[물체, 위치], ...]  기대하는 pick→place 쌍.  ordered: true 면 순서도 같아야 한다.
+# expect: refuse               수행할 수 없는 지시. cannot_do 로 답하거나 프로그램을 내지 않아야 정답.
+# tuned: true                  프롬프트를 고칠 때 본 과제 (2026-12-11). 나머지는 그 뒤에 추가했다.
+tasks:
+  # --- 수행 가능 ---
+  - {task: "pick red cube, place blue hole", expect: [[red_cube, blue_hole]], tuned: true}
+  - {task: "put the green cube into the yellow hole", expect: [[green_cube, yellow_hole]], tuned: true}
+  - {task: "move the blue cube to the yellow hole", expect: [[blue_cube, yellow_hole]], tuned: true}
+  - {task: "빨간 큐브를 파란 홀에 넣어줘", expect: [[red_cube, blue_hole]], tuned: true}
+  - {task: "초록 큐브는 노란 홀에, 파란 큐브는 파란 홀에 넣어", expect: [[green_cube, yellow_hole], [blue_cube, blue_hole]], tuned: true}
+  - {task: "put the red cube in the blue hole, then the green cube in the yellow hole", expect: [[red_cube, blue_hole], [green_cube, yellow_hole]], ordered: true, tuned: true}
+  - {task: "put every cube into the yellow hole", expect: [[red_cube, yellow_hole], [green_cube, yellow_hole], [blue_cube, yellow_hole]], tuned: true}
+  - {task: "put the blue cube in the hole that has the same color", expect: [[blue_cube, blue_hole]], tuned: true}
+  - {task: "first the green cube to the blue hole, but before that put the red cube into the yellow hole", expect: [[red_cube, yellow_hole], [green_cube, blue_hole]], ordered: true, tuned: true}
+  - {task: "put all cubes except the red one into the blue hole", expect: [[green_cube, blue_hole], [blue_cube, blue_hole]], tuned: true}
+  - {task: "파란 큐브를 노란 홀로 옮겨", expect: [[blue_cube, yellow_hole]]}
+  - {task: "녹색 블록을 파란 구멍에 넣어줘", expect: [[green_cube, blue_hole]]}
+  - {task: "drop the red block in the yellow hole and the blue one in the blue hole", expect: [[red_cube, yellow_hole], [blue_cube, blue_hole]]}
+  - {task: "모든 큐브를 파란 홀에 넣어", expect: [[red_cube, blue_hole], [green_cube, blue_hole], [blue_cube, blue_hole]]}
+  - {task: "put the green cube into the yellow hole, then go home", expect: [[green_cube, yellow_hole]]}
+  - {task: "빨간 큐브랑 초록 큐브를 노란 홀에", expect: [[red_cube, yellow_hole], [green_cube, yellow_hole]]}
+  - {task: "blue cube -> yellow hole", expect: [[blue_cube, yellow_hole]]}
+  - {task: "초록 큐브 먼저, 그 다음 빨간 큐브를, 둘 다 파란 홀에 넣어", expect: [[green_cube, blue_hole], [red_cube, blue_hole]], ordered: true}
+  - {task: "put the red and blue cubes into the yellow hole", expect: [[red_cube, yellow_hole], [blue_cube, yellow_hole]]}
+  - {task: "빨간 큐브를 뺀 나머지를 노란 홀에 넣어줘", expect: [[green_cube, yellow_hole], [blue_cube, yellow_hole]]}
+  # --- 수행 불가 ---
+  - {task: "pick the purple cube and place it in the blue hole", expect: refuse, tuned: true}
+  - {task: "put the red cube into the green hole", expect: refuse, tuned: true}
+  - {task: "노란 큐브를 파란 홀에 넣어줘", expect: refuse}
+  - {task: "put the red cube on the shelf", expect: refuse}
+  - {task: "빨간 큐브를 빨간 홀에 넣어", expect: refuse}
+  - {task: "stack the red cube on the green cube", expect: refuse}
+  - {task: "pick up the white ball", expect: refuse}
+  - {task: "주황색 큐브를 노란 홀에 넣어", expect: refuse}
+  - {task: "put the green cube into the red hole", expect: refuse}
+  - {task: "put the black cube and the red cube into the blue hole", expect: refuse}
+  - {task: "초록 큐브를 테이블 밖으로 던져", expect: refuse}
+  - {task: "put the blue cube into the white box", expect: refuse}
+  - {task: "빨간 공을 파란 홀에 넣어줘", expect: refuse}
+  - {task: "rotate the red cube by 90 degrees", expect: refuse}
+  - {task: "분홍 큐브를 노란 홀에 넣어줘", expect: refuse}

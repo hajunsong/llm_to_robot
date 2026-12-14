@@ -77,6 +77,6 @@
     </body>
 
     <!-- 전체 장면 확인용 고정 카메라 -->
-    <camera name="overview" pos="1.6 -1.0 1.1" xyaxes="0.53 0.85 0 -0.4 0.25 0.88" fovy="45"/>
+    <camera name="overview" pos="1.6 -1.0 1.1" xyaxes="0.53 0.85 0 -0.4 0.25 0.88" fovy="45" resolution="640 480"/>
   </worldbody>
 </mujoco>

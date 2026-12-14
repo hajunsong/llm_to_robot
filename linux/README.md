@@ -4,7 +4,7 @@
 
 아래 명령은 모두 이 `linux/` 폴더에서 실행합니다. 구성과 검증 결과는 [docs/02_환경구성.md](docs/02_환경구성.md)에 있습니다.
 
-## 상태 (2026-12-11)
+## 상태 (2026-12-14)
 | 항목 | 상태 |
 |---|---|
 | ROS 2 Jazzy 설치, `doosan-robot2` 빌드 | 완료 |
@@ -12,7 +12,8 @@
 | 수동 집기-놓기 (`examples/pick_place_manual.py`) | 완료 |
 | LLM 생성 → 검사 → 시뮬레이터 실행 | 완료 |
 | Windows LLM 서버 호출 (`OLLAMA_URL`) | 완료 |
-| 수행 불가 지시 거부 (`cannot_do`) | 완료, gemma3:12b 에서 바꿔치기 1건 남음 |
+| 수행 불가 지시 거부 (`cannot_do`) | 완료. 35개 과제에서 바꿔치기: qwen2.5-coder:14b 0건, qwen3:8b 1건, gemma3:12b 2건 |
+| 모델 비교 과제 35개 (`eval/`) | 완료, 기본 모델 qwen2.5-coder:14b |
 | 실기 M1013 연결 | 시작 전 (사용자 허용 전에는 하지 않음) |
 
 ## 설치
@@ -36,7 +37,14 @@ python3 robot/run_program.py generated/<생성된 파일>.py
 
 `OLLAMA_URL` 을 주지 않으면 이 PC의 Ollama(`http://localhost:11434`)를 씁니다.
 
+## 모델 비교
+```bash
+OLLAMA_URL=http://<WINDOWS_IP>:11434 python3 eval/run_eval.py qwen2.5-coder:14b gemma3:12b
+```
+과제는 `eval/tasks.yaml`, 결과는 `eval/results/`(저장소에는 올리지 않음)에 있습니다.
+
 ## 넘기는 것 (Windows 세션용)
 - 프롬프트: `llm/generate.py` 의 `PROMPT`. 허용 동작, 물체/위치 목록, 예시 2개(정상, 거부).
 - 출력 형식 검사: `robot/program_check.py`. 스킬 호출만 허용, 이름과 pick/place 순서 확인, `cannot_do("이유")` 는 한 줄만.
 - 물체/위치 이름: `config/objects.yaml`.
+- 비교 과제와 채점: `eval/tasks.yaml`, `eval/run_eval.py`.
