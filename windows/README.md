@@ -10,7 +10,7 @@ Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다. 
 | 접속 주소 | `http://<WINDOWS_IP>:11434` |
 | 환경 변수 | `OLLAMA_HOST=0.0.0.0:11434` (사용자 변수) |
 | 방화벽 | `ollama.exe` 인바운드 허용, 원격 주소는 사내 LAN 대역 `/24`로 제한 |
-| 기본 모델 | `qwen4:35b-a3b`, 생각(thinking)은 모델 기본값(켜짐). 2026-12-14 사용자 결정 |
+| 기본 모델 | `qwen4:35b-a3b` (2026-12-14 사용자 결정). 생각(thinking) 수준은 따로 정하지 않아 모델 기본값(켜짐)으로 둠 |
 | 받아 둔 다른 모델 | `gemma3:12b`, `qwen2.5-coder:14b`, `qwen3:8b` (비교용) |
 
 ## 모델 측정값 (RTX 4080 16GB, RAM 32GB)
