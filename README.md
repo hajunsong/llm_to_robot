@@ -9,8 +9,8 @@
 
 | 장비 | 역할 | 폴더 |
 |---|---|---|
-| Windows PC (RTX 4080 16GB) | LLM/VLM 추론 서버 (Ollama) | [windows/](windows/) |
-| Linux PC (RTX 4080 Laptop 12GB) | ROS2, `doosan-robot2`, 에뮬레이터, M1013 실기 연결 | [linux/](linux/) |
+| 모델PC: Windows PC (RTX 4080 16GB) | LLM/VLM 추론 서버 (Ollama) | [windows/](windows/) |
+| 심PC: Linux PC (RTX 4080 Laptop 12GB) | ROS2, `doosan-robot2`, 에뮬레이터, M1013 실기 연결 | [linux/](linux/) |
 
 ```
 [지시문] → Linux 앱 → (HTTP) → Windows LLM/VLM → 생성된 프로그램
@@ -33,11 +33,12 @@ Windows 세션과 Linux 세션이 같은 저장소의 `main` 브랜치에 함께
 | 항목 | 담당 | 상태 |
 |---|---|---|
 | Ollama 설치, LAN 접속 설정 | Windows | 완료 |
-| 기본 모델 내려받기와 추론 시험 (`gemma3:12b`, `qwen2.5-coder:14b`) | Windows | 완료 |
+| 모델 내려받기와 추론 시험 (`gemma3:12b`, `qwen2.5-coder:14b`, `qwen4:35b-a3b`, `qwen3:8b`) | Windows | 완료 |
 | Ubuntu 24.04 확인, ROS 2 Jazzy 설치 | Linux | 완료 |
 | `doosan-robot2` 빌드, 에뮬레이터 실행 | Linux | 완료 |
 | Linux에서 Windows LLM 서버 호출 확인 | Linux | 완료 |
 | 수행 불가 지시를 거부하는 경로 추가 | Linux | 완료 |
 | 모델 비교 과제를 공용 폴더 `eval/` 로 합치기 (69개) | 공동 | 완료 |
-| 기본 모델 확정 | 공동 | 진행 중 |
+| 두 PC 에서 모델 측정 (과제 69개, 속도, VRAM, 이미지 호출) | 공동 | 완료 ([eval/README.md](eval/README.md)) |
+| 기본 모델 확정 | 공동 | 완료: `qwen4:35b-a3b`, 생각 켜짐 (2026-12-14) |
 | M1013 실기 연결 | Linux | 시작 전 (사용자 허용 필요) |
