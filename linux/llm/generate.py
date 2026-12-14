@@ -34,7 +34,7 @@ from program_check import UnknownNameError, is_refusal, validate  # noqa: E402
 import yaml  # noqa: E402
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/") + "/api/chat"
-DEFAULT_MODEL = "qwen2.5-coder:14b"
+DEFAULT_MODEL = "qwen4:35b-a3b"
 MAX_ATTEMPTS = 3
 
 
