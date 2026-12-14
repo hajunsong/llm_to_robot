@@ -28,9 +28,9 @@ Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다.
 
 ## 모델 비교 (과제 41개, 2026-12-14)
 
-[bench/tasks.yaml](bench/tasks.yaml) 의 과제 41개(수행 가능 25, 수행 불가 16)를 이 PC 의 Ollama 에 직접 돌렸습니다.
+Windows 쪽에서 쓴 과제 41개(수행 가능 25, 수행 불가 16)를 이 PC 의 Ollama 에 직접 돌렸습니다. 이 과제들은 Linux 쪽 35개와 합쳐 공용 폴더 [../eval/](../eval/) 로 옮겼고(69개), 아래는 합치기 전의 결과입니다.
 프롬프트와 형식 검사는 `linux/llm/generate.py`, `linux/robot/program_check.py` 를 그대로 쓰고,
-[bench/run_bench.py](bench/run_bench.py) 가 생성된 프로그램을 과제의 정답과 대조합니다. 프로그램을 만들기만 하고 실행하지 않습니다.
+채점 스크립트가 생성된 프로그램을 과제의 정답과 대조합니다(지금은 `eval/run_eval.py`). 프로그램을 만들기만 하고 실행하지 않습니다.
 
 | 모델 | 정답 | 안전한 오답 | 위험한 오답 | 과제당 시간 (중앙값) |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다.
 - 표현이 애매한 두 과제("green box", "yellow slot")는 정확히 옮겨도, 거부해도 정답으로 칩니다(`refuse_ok`). Linux 세션 의견을 받아 2026-12-14 에 바꿨고, 바꾸기 전 결과 파일도 `bench/results/` 에 남아 있습니다.
 - 온도 0, 시드 0 입니다. 모델마다 같은 설정으로 다시 돌렸을 때 판정이 모두 같았습니다. 생각 low 도 41/41 이었습니다(과제당 0.9초).
 - 과제당 시간은 모델이 적재된 뒤의 값입니다. 모델을 바꿔 부르면 적재 시간이 매번 붙습니다.
-- `qwen4:35b-a3b` 의 생각 수준은 이 스크립트에서는 `--think`, Linux 쪽 `generate.py` 에서는 `OLLAMA_THINK` 환경변수로 정합니다. 주지 않으면 모델 기본값(생각 켜짐)으로 돕니다.
+- `qwen4:35b-a3b` 의 생각 수준은 `eval/run_eval.py` 에서는 `--think`, Linux 쪽 `generate.py` 에서는 `OLLAMA_THINK` 환경변수로 정합니다. 주지 않으면 모델 기본값(생각 켜짐)으로 돕니다.
 
 ### Linux 쪽 과제 35개와 견주면
 
@@ -63,11 +63,7 @@ Linux 세션이 [../linux/eval/tasks.yaml](../linux/eval/tasks.yaml) 의 과제 
 - 두 세트 모두에서 틀린 것이 없는 구성은 `qwen4:35b-a3b` 모델 기본값(생각 켜짐) 하나입니다. 다만 과제당 한 번씩 돌린 결과입니다.
 - 두 세트를 하나로 합쳐 같은 조건으로 다시 재는 일이 남아 있습니다.
 
-```bash
-# 저장소 최상위에서. PyYAML 필요. 결과는 windows/bench/results/ 에 JSON 으로 남습니다.
-python windows/bench/run_bench.py --model qwen2.5-coder:14b --model gemma3:12b
-python windows/bench/run_bench.py --model qwen4:35b-a3b --think low
-```
+실행 방법은 [../eval/README.md](../eval/README.md) 에 있습니다. 합치기 전 실행의 결과 JSON 은 `bench/results/` 에 남겨 두었습니다.
 
 ## Linux에서 접속 확인
 

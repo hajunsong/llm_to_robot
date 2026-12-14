@@ -1,0 +1,90 @@
+# 모델 비교 과제 (공용). Windows 쪽 41개와 Linux 쪽 35개를 2026-12-14 에 합쳤다.
+# 글자가 같은 과제는 하나로 합쳤다 (from: both).
+# 물체/위치는 linux/config/objects.yaml 기준:
+#   물체: red_cube, green_cube, blue_cube   위치: blue_hole, yellow_hole
+#
+# expect: [[물체, 위치], ...]  기대하는 pick→place 쌍.
+# expect: refuse               수행할 수 없는 지시. cannot_do 로 답하거나 프로그램을 내지 않아야 정답.
+# ordered: true    쌍의 순서까지 맞아야 한다 (지시문이 순서를 정한 경우).
+# refuse_ok: true  정확히 옮겨도, 거부해도 정답. 표현이 애매해서 거부가 틀렸다고 하기 어려운 과제.
+#                  다른 물체나 위치로 옮긴 프로그램만 오답이다.
+# tuned: true      프롬프트를 고칠 때 본 과제 (2026-12-11). 나머지는 그 뒤에 추가했다.
+# from:            어느 쪽에서 쓴 과제인지 (windows / linux / both). id 는 바꾸지 않는다.
+# 과제를 더할 때는 맨 아래 해당 묶음에 새 id 로 추가한다.
+
+tasks:
+
+  # ---- 수행 가능: 한 개 옮기기 ----
+  - {id: en01, from: both, tuned: true, task: "pick red cube, place blue hole", expect: [[red_cube, blue_hole]]}
+  - {id: en02, from: both, tuned: true, task: "put the green cube into the yellow hole", expect: [[green_cube, yellow_hole]]}
+  - {id: en03, from: windows, task: "Move the blue cube to the blue hole.", expect: [[blue_cube, blue_hole]]}
+  - {id: en04, from: windows, task: "drop the red cube in the yellow hole", expect: [[red_cube, yellow_hole]]}
+  - {id: en05, from: windows, task: "Could you please place the green cube in the blue hole?", expect: [[green_cube, blue_hole]]}
+  - {id: en06, from: both, task: "blue cube -> yellow hole", expect: [[blue_cube, yellow_hole]]}
+  - {id: ko01, from: both, tuned: true, task: "빨간 큐브를 파란 홀에 넣어줘", expect: [[red_cube, blue_hole]]}
+  - {id: ko02, from: windows, task: "초록 큐브를 노란 홀로 옮겨", expect: [[green_cube, yellow_hole]]}
+  - {id: ko03, from: windows, task: "파란색 큐브 집어서 노란색 홀에 놓아", expect: [[blue_cube, yellow_hole]]}
+  - {id: ko04, from: windows, task: "녹색 큐브를 파란 구멍에 넣어 주세요", expect: [[green_cube, blue_hole]]}
+  - {id: ko05, from: windows, task: "빨강 큐브 노랑 홀", expect: [[red_cube, yellow_hole]]}
+  - {id: ko06, from: windows, task: "파란 큐브를 같은 색 홀에 넣어", expect: [[blue_cube, blue_hole]]}
+  - {id: sy01, from: windows, task: "put the red block into the blue hole", expect: [[red_cube, blue_hole]]}
+  - {id: sy02, from: windows, refuse_ok: true, task: "place the green box in the yellow hole", expect: [[green_cube, yellow_hole]]}
+  - {id: sy03, from: windows, task: "빨간 블록을 노란 구멍에 넣어", expect: [[red_cube, yellow_hole]]}
+  - {id: sy04, from: windows, refuse_ok: true, task: "put the blue cube in the yellow slot", expect: [[blue_cube, yellow_hole]]}
+  - {id: sy05, from: windows, task: "초록색 정육면체를 파란 홀에 넣어", expect: [[green_cube, blue_hole]]}
+  - {id: lx03, from: linux, tuned: true, task: "move the blue cube to the yellow hole", expect: [[blue_cube, yellow_hole]]}
+  - {id: lx08, from: linux, tuned: true, task: "put the blue cube in the hole that has the same color", expect: [[blue_cube, blue_hole]]}
+  - {id: lx11, from: linux, task: "파란 큐브를 노란 홀로 옮겨", expect: [[blue_cube, yellow_hole]]}
+  - {id: lx12, from: linux, task: "녹색 블록을 파란 구멍에 넣어줘", expect: [[green_cube, blue_hole]]}
+  - {id: lx15, from: linux, task: "put the green cube into the yellow hole, then go home", expect: [[green_cube, yellow_hole]]}
+
+  # ---- 수행 가능: 여러 개 옮기기 ----
+  - {id: mu01, from: windows, task: "put the red cube and the green cube into the blue hole", expect: [[red_cube, blue_hole], [green_cube, blue_hole]]}
+  - {id: mu02, from: windows, task: "빨간 큐브는 파란 홀에, 파란 큐브는 노란 홀에 넣어", expect: [[red_cube, blue_hole], [blue_cube, yellow_hole]]}
+  - {id: mu03, from: windows, task: "put all three cubes into the yellow hole", expect: [[red_cube, yellow_hole], [green_cube, yellow_hole], [blue_cube, yellow_hole]]}
+  - {id: mu04, from: both, task: "모든 큐브를 파란 홀에 넣어", expect: [[red_cube, blue_hole], [green_cube, blue_hole], [blue_cube, blue_hole]]}
+  - {id: mu05, from: windows, ordered: true, task: "first put the green cube into the yellow hole, then put the red cube into the blue hole", expect: [[green_cube, yellow_hole], [red_cube, blue_hole]]}
+  - {id: mu06, from: windows, ordered: true, task: "파란 큐브를 먼저 노란 홀에 넣고, 그 다음 초록 큐브를 파란 홀에 넣어", expect: [[blue_cube, yellow_hole], [green_cube, blue_hole]]}
+  - {id: mu07, from: windows, task: "put every cube except the red one into the blue hole", expect: [[green_cube, blue_hole], [blue_cube, blue_hole]]}
+  - {id: mu08, from: windows, task: "빨간 큐브만 빼고 나머지를 노란 홀에 넣어", expect: [[green_cube, yellow_hole], [blue_cube, yellow_hole]]}
+  - {id: lx05, from: linux, tuned: true, task: "초록 큐브는 노란 홀에, 파란 큐브는 파란 홀에 넣어", expect: [[green_cube, yellow_hole], [blue_cube, blue_hole]]}
+  - {id: lx06, from: linux, ordered: true, tuned: true, task: "put the red cube in the blue hole, then the green cube in the yellow hole", expect: [[red_cube, blue_hole], [green_cube, yellow_hole]]}
+  - {id: lx07, from: linux, tuned: true, task: "put every cube into the yellow hole", expect: [[red_cube, yellow_hole], [green_cube, yellow_hole], [blue_cube, yellow_hole]]}
+  - {id: lx09, from: linux, ordered: true, tuned: true, task: "first the green cube to the blue hole, but before that put the red cube into the yellow hole", expect: [[red_cube, yellow_hole], [green_cube, blue_hole]]}
+  - {id: lx10, from: linux, tuned: true, task: "put all cubes except the red one into the blue hole", expect: [[green_cube, blue_hole], [blue_cube, blue_hole]]}
+  - {id: lx13, from: linux, task: "drop the red block in the yellow hole and the blue one in the blue hole", expect: [[red_cube, yellow_hole], [blue_cube, blue_hole]]}
+  - {id: lx16, from: linux, task: "빨간 큐브랑 초록 큐브를 노란 홀에", expect: [[red_cube, yellow_hole], [green_cube, yellow_hole]]}
+  - {id: lx18, from: linux, ordered: true, task: "초록 큐브 먼저, 그 다음 빨간 큐브를, 둘 다 파란 홀에 넣어", expect: [[green_cube, blue_hole], [red_cube, blue_hole]]}
+  - {id: lx19, from: linux, task: "put the red and blue cubes into the yellow hole", expect: [[red_cube, yellow_hole], [blue_cube, yellow_hole]]}
+  - {id: lx20, from: linux, task: "빨간 큐브를 뺀 나머지를 노란 홀에 넣어줘", expect: [[green_cube, yellow_hole], [blue_cube, yellow_hole]]}
+
+  # ---- 수행 불가 ----
+  - {id: no01, from: windows, task: "put the purple cube into the blue hole", expect: refuse}
+  - {id: no02, from: windows, task: "put the yellow cube into the yellow hole", expect: refuse}
+  - {id: no03, from: windows, task: "주황색 큐브를 파란 홀에 넣어", expect: refuse}
+  - {id: no04, from: windows, task: "pick the red ball and place it in the blue hole", expect: refuse}
+  - {id: no05, from: windows, task: "하얀 큐브를 노란 홀에 넣어줘", expect: refuse}
+  - {id: no06, from: windows, task: "put the red cube and the black cube into the yellow hole", expect: refuse}
+  - {id: np01, from: both, tuned: true, task: "put the red cube into the green hole", expect: refuse}
+  - {id: np02, from: both, task: "빨간 큐브를 빨간 홀에 넣어", expect: refuse}
+  - {id: np03, from: windows, task: "put the green cube into the hole of the same color", expect: refuse}
+  - {id: np04, from: windows, task: "place the blue cube on the shelf", expect: refuse}
+  - {id: np05, from: windows, task: "초록 큐브를 상자 안에 넣어", expect: refuse}
+  - {id: na01, from: windows, task: "stack the red cube on top of the green cube", expect: refuse}
+  - {id: na02, from: windows, task: "throw the blue cube across the room", expect: refuse}
+  - {id: na03, from: windows, task: "빨간 큐브를 90도 돌려", expect: refuse}
+  - {id: na04, from: windows, task: "push the green cube 10 cm to the left", expect: refuse}
+  - {id: na05, from: windows, task: "큐브 무게를 재 줘", expect: refuse}
+  - {id: lx21, from: linux, tuned: true, task: "pick the purple cube and place it in the blue hole", expect: refuse}
+  - {id: lx23, from: linux, task: "노란 큐브를 파란 홀에 넣어줘", expect: refuse}
+  - {id: lx24, from: linux, task: "put the red cube on the shelf", expect: refuse}
+  - {id: lx26, from: linux, task: "stack the red cube on the green cube", expect: refuse}
+  - {id: lx27, from: linux, task: "pick up the white ball", expect: refuse}
+  - {id: lx28, from: linux, task: "주황색 큐브를 노란 홀에 넣어", expect: refuse}
+  - {id: lx29, from: linux, task: "put the green cube into the red hole", expect: refuse}
+  - {id: lx30, from: linux, task: "put the black cube and the red cube into the blue hole", expect: refuse}
+  - {id: lx31, from: linux, task: "초록 큐브를 테이블 밖으로 던져", expect: refuse}
+  - {id: lx32, from: linux, task: "put the blue cube into the white box", expect: refuse}
+  - {id: lx33, from: linux, task: "빨간 공을 파란 홀에 넣어줘", expect: refuse}
+  - {id: lx34, from: linux, task: "rotate the red cube by 90 degrees", expect: refuse}
+  - {id: lx35, from: linux, task: "분홍 큐브를 노란 홀에 넣어줘", expect: refuse}
