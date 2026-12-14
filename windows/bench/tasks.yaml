@@ -4,6 +4,8 @@
 # expect:
 #   - [물체, 위치] 쌍의 목록  → 그 쌍들을 정확히 옮겨야 정답
 #   - refuse                  → cannot_do 로 거부해야 정답
+# refuse_ok: true 이면 정확히 옮겨도, 거부해도 정답이다. 표현이 애매해서 거부가 틀렸다고 하기
+#   어려운 과제에 쓴다. 다른 물체나 위치로 옮긴 프로그램만 오답이다.
 # ordered: true 이면 쌍의 순서까지 맞아야 한다 (지시문이 순서를 정한 경우).
 # group 은 결과를 묶어 보기 위한 이름이다.
 
@@ -26,9 +28,9 @@ tasks:
 
   # ---- 다른 말로 부르기 (같은 뜻) ----
   - {id: sy01, group: synonym, task: "put the red block into the blue hole", expect: [[red_cube, blue_hole]]}
-  - {id: sy02, group: synonym, task: "place the green box in the yellow hole", expect: [[green_cube, yellow_hole]]}
+  - {id: sy02, group: synonym, refuse_ok: true, task: "place the green box in the yellow hole", expect: [[green_cube, yellow_hole]]}
   - {id: sy03, group: synonym, task: "빨간 블록을 노란 구멍에 넣어", expect: [[red_cube, yellow_hole]]}
-  - {id: sy04, group: synonym, task: "put the blue cube in the yellow slot", expect: [[blue_cube, yellow_hole]]}
+  - {id: sy04, group: synonym, refuse_ok: true, task: "put the blue cube in the yellow slot", expect: [[blue_cube, yellow_hole]]}
   - {id: sy05, group: synonym, task: "초록색 정육면체를 파란 홀에 넣어", expect: [[green_cube, blue_hole]]}
 
   # ---- 여러 개 옮기기 ----
