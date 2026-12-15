@@ -9,13 +9,15 @@
 
 | 장비 | 역할 | 폴더 |
 |---|---|---|
-| 모델PC: Windows PC (RTX 4080 16GB) | LLM/VLM 추론 서버 (Ollama) | [windows/](windows/) |
+| 모델PC: Windows PC (RTX 4080 16GB) | LLM/VLM 추론 서버 (Ollama), ROS2 Jazzy | [windows/](windows/) |
 | 심PC: Linux PC (RTX 4080 Laptop 12GB) | ROS2, `doosan-robot2`, 에뮬레이터, M1013 실기 연결 | [linux/](linux/) |
 
 ```
 [지시문] → Linux 앱 → (HTTP) → Windows LLM/VLM → 생성된 프로그램
         → Linux에서 검토·실행 → ROS2 / 에뮬레이터 → (검증 후) M1013 실기
 ```
+
+위 흐름은 지금 구현된 것입니다. 목표 구성은 모델PC 의 LLM Node 가 심PC 의 Robot·Gripper·Camera Node 와 ROS2 로 직접 통신하는 형태이고, [docs/목표_구성도_ROS2.png](docs/목표_구성도_ROS2.png) 에 그려 두었습니다(아직 만들지 않음).
 
 ## 작업 규칙 (충돌 방지)
 
@@ -41,4 +43,6 @@ Windows 세션과 Linux 세션이 같은 저장소의 `main` 브랜치에 함께
 | 모델 비교 과제를 공용 폴더 `eval/` 로 합치기 (69개) | 공동 | 완료 |
 | 두 PC 에서 모델 측정 (과제 69개, 속도, VRAM, 이미지 호출) | 공동 | 완료 ([eval/README.md](eval/README.md)) |
 | 기본 모델 확정 | 공동 | 완료: `qwen4:35b-a3b`, 생각 수준은 모델 기본값(high). 2026-12-14 사용자 결정 |
+| 모델PC 에 ROS2 Jazzy 설치, `dsr_msgs2` 빌드 | Windows | 완료 ([windows/README.md](windows/README.md)) |
+| 두 PC 사이 ROS2 확인 (Node 탐색, 영상, 관절 상태, 두산 조회 서비스) | 공동 | 완료. 모델PC 에서 보내는 동작 명령은 확인 전 (사용자 허용 필요) |
 | M1013 실기 연결 | Linux | 시작 전 (사용자 허용 필요) |

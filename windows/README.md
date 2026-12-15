@@ -1,6 +1,7 @@
 # Windows: LLM/VLM 추론 서버
 
 Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다. 이 PC 를 모델PC, 시뮬레이션이 도는 Linux PC 를 심PC 라고 부릅니다.
+목표 구성에서는 이 PC 의 LLM Node 가 심PC 의 Node 와 ROS2 로 직접 통신하므로, ROS2 Jazzy 도 설치해 두었습니다([ROS2 Jazzy](#ros2-jazzy-2026-12-15) 절).
 
 ## 현재 설정
 
@@ -12,6 +13,7 @@ Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다. 
 | 방화벽 | `ollama.exe` 인바운드 허용, 원격 주소는 사내 LAN 대역 `/24`로 제한 |
 | 기본 모델 | `qwen4:35b-a3b`, 생각(thinking) 수준은 모델 기본값(high). 2026-12-14 사용자 결정 |
 | 받아 둔 다른 모델 | `gemma3:12b`, `qwen2.5-coder:14b`, `qwen3:8b` (비교용) |
+| ROS2 | Jazzy (2026-01-28 Windows 바이너리), 저장소 아래 `pixi_ws/`. `dsr_msgs2` 포함 |
 
 ## 모델 측정값 (RTX 4080 16GB, RAM 32GB)
 
@@ -86,6 +88,70 @@ curl http://<WINDOWS_IP>:11434/api/generate -d '{
 
 접속이 안 되면 Linux PC의 IP가 방화벽에서 허용한 대역에 있는지 먼저 확인합니다.
 
+## ROS2 Jazzy (2026-12-15)
+
+목표 구성([../docs/목표_구성도_ROS2.png](../docs/목표_구성도_ROS2.png))의 전제인 "모델PC 에 ROS2 Jazzy 가 설치되고 심PC 의 Node 가 보이는지"를 확인하려고 설치했습니다. 네이티브 Windows 에 설치했고 WSL 은 쓰지 않습니다(사용자 결정).
+
+| 항목 | 값 |
+|---|---|
+| 위치 | 저장소 아래 `pixi_ws/` (약 4.2 GB, `.gitignore` 로 제외) |
+| 설치 도구 | pixi 0.86.0 (winget `prefix-dev.pixi`, 사용자 범위). 관리자 권한 없이 설치 |
+| ROS2 | Jazzy `release-jazzy-20260128` (Patch Release 7) 의 Windows 바이너리 |
+| 두산 메시지 | `dsr_msgs2` (메시지 18, 서비스 141, 액션 4). `doosan-robot2` jazzy 브랜치의 커밋 `8a17c43`, 심PC 와 같은 커밋 |
+| 빌드 도구 | Visual Studio 2019 (`dsr_msgs2` 빌드에만 씀) |
+| RMW, 도메인 | `rmw_fastrtps_cpp`, 도메인 0. 두 PC 모두 환경 변수 기본값 |
+
+- Jazzy 문서는 Windows 10 만 지원한다고 적고 있습니다. 이 PC 는 Windows 11 이고, 아래 확인은 모두 통과했습니다.
+- `release-jazzy-20260128` 뒤의 Jazzy 릴리스에는 Windows 바이너리가 없습니다. 심PC 의 패키지(2026-11)와 약 10개월 차이가 나지만 아래 범위에서는 문제가 없었습니다.
+- 처음에는 `C:\pixi_ws` 에 만들었다가 같은 날 저장소 아래로 옮겼습니다. 폴더를 그대로 옮기면 스크립트 안의 절대 경로 때문에 깨지므로 새 위치에 다시 만들었습니다.
+
+### 실행
+
+새 터미널에서 `pixi_ws` 폴더로 가서 부릅니다. `ros2env.bat` 이 ROS2 와 `dsr_msgs2` 의 환경을 불러온 뒤 넘겨받은 명령을 실행합니다.
+
+```powershell
+cd <저장소>\pixi_ws
+pixi run cmd /c .\ros2env.bat ros2 topic list --no-daemon
+pixi run cmd /c .\ros2env.bat ros2 run demo_nodes_cpp talker
+pixi run cmd /c .\ros2env.bat ros2 daemon stop    # 쓰고 난 뒤 정리
+```
+
+- "RTI Connext DDS environment script not found" 경고는 그 미들웨어를 쓰지 않아서 나오는 것이고 무시합니다.
+- `ros2 topic echo` 는 ROS2 데몬이 막 뜬 직후의 첫 호출에서 "does not appear to be published yet" 로 실패하거나 멈춘 적이 있습니다. 다시 부르면 정상이었고 원인은 더 파지 않았습니다. 보이는지 판정할 때는 `--no-daemon` 조회나 listener 노드를 씁니다.
+
+### 심PC 와 확인한 것
+
+심PC 에 에뮬레이터와 MuJoCo 시뮬레이션을 띄우고 모델PC 에서 쟀습니다. 모두 읽기만 했고 동작 명령은 보내지 않았습니다.
+
+| 항목 | 모델PC 에서 본 값 | 심PC 기준값 |
+|---|---|---|
+| Node / 토픽 / 서비스 수 | 16 / 59 / 288 | 16 / 59 / 288 |
+| `demo_nodes_cpp talker` → listener (`std_msgs/String`) | 양방향 수신 | |
+| 손목 카메라 컬러 (640x480 `rgb8`, 한 장 0.92 MB) | 9.4~9.6 Hz, 8.8 MB/s | 약 7 Hz |
+| 손목 카메라 뎁스 (한 장 1.23 MB) | 6.4~6.6 Hz, 9.9 MB/s | 9.3 Hz |
+| 전체 뷰 컬러 | 7.3 Hz | 6.7 Hz |
+| `/dsr01/joint_states` | 100.0 Hz | 100.0 Hz |
+| `/dsr01/aux_control/get_current_posj` | `pos=[0,0,0,0,0,0]`, `success=True` | 같음 |
+| `/dsr01/system/get_robot_mode` | `robot_mode=1`, `success=True` | 같음 |
+| `/dsr01/system/get_robot_state` | `robot_state=1`, `success=True` | 같음 |
+
+- 개수는 `--no-daemon --spin-time 15` 로 센 값입니다.
+- 영상 주기는 `ros2 topic hz` 로 18초씩 쟀고 끊기는 구간은 없었습니다. 심PC 기준값은 같은 시각에 잰 값이 아니어서 숫자 차이의 원인은 확인하지 않았습니다.
+- 서비스 세 개는 `ros2 service call` 한 번에 4~5초가 걸렸습니다. 환경 불러오기와 Python 기동, 탐색을 포함한 명령 전체 시간이고 응답만의 시간은 재지 않았습니다.
+- 모델PC 안에서는 Python(`demo_nodes_py listener`) 수신도 확인했습니다.
+- 확인하지 않은 것: 모델PC 에서 보내는 동작 명령(`move_joint` 등, 사용자 허용 필요), 액션, `rqt`·`rviz2`(pixi 가 Qt 후처리 스크립트를 건너뜀).
+- 심PC 의 `ufw` 는 켜져 있다는 것만 알고 규칙은 읽지 못했습니다. 바꾸지 않은 상태에서 통했습니다.
+
+### 방화벽
+
+ROS2 프로그램은 처음 띄울 때 Windows 보안 경고 창이 뜨고, 허용하면 그 실행 파일 경로에 인바운드 허용 규칙이 생깁니다. 이렇게 생긴 규칙은 개인·공용 프로필에 원격 주소 제한 없이 걸립니다. `python.exe` 에 생긴 규칙은 이 환경에서 도는 모든 Python Node 에 적용되므로, Ollama 규칙처럼 아래 명령으로 LAN 대역으로 좁혀서 씁니다. 실행 파일이 새로 생기면 규칙도 새로 생기므로 그때 다시 좁힙니다.
+
+```powershell
+# 관리자 PowerShell
+Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*\pixi_ws\*' } |
+  Get-NetFirewallRule | Set-NetFirewallRule -RemoteAddress <LAN 대역>/24
+```
+
 ## 다시 설치할 때
 
 ```powershell
@@ -96,3 +162,59 @@ ollama pull qwen4:35b-a3b    # 기본 모델, 36 GB
 # 관리자 PowerShell에서 방화벽 범위를 좁힙니다
 Set-NetFirewallRule -DisplayName 'ollama.exe' -EdgeTraversalPolicy Block -RemoteAddress <LAN 대역>/24
 ```
+
+### ROS2 Jazzy
+
+`pixi_ws/` 는 저장소에 올라가지 않으므로 아래 순서로 다시 만듭니다. ROS2 묶음은 644 MB 이고, 설치 뒤 `pixi_ws` 는 약 4.2 GB(그 가운데 `.pixi` 환경이 약 2.6 GB)입니다.
+
+```powershell
+winget install --id prefix-dev.pixi -e --scope user      # 설치 뒤 새 터미널을 엽니다
+mkdir <저장소>\pixi_ws; cd <저장소>\pixi_ws
+
+# 1. ROS2 Jazzy Windows 묶음 (SHA256 97684cf478af8947429f089de7b55d3037e006f05f3faafb21082a47956f5a9a)
+curl.exe -L -O https://github.com/ros2/ros2/releases/download/release-jazzy-20260128/ros2-jazzy-20260128-windows-release-amd64.zip
+tar -xf ros2-jazzy-20260128-windows-release-amd64.zip     # ros2-windows 폴더가 생깁니다
+
+# 2. 묶음에 든 pixi.toml 과 pixi.lock 으로 의존성 환경을 만듭니다
+copy ros2-windows\pixi.toml .; copy ros2-windows\pixi.lock .
+pixi install --locked
+
+# 3. 스크립트 안의 Python 경로를 이 폴더로 맞춥니다
+pixi run python ros2-windows\preinstall_setup_windows.py
+```
+
+- 3번 스크립트는 확장자 없는 `ros2-windows\Scripts\rqt_bag` 을 건너뜁니다. 첫 줄의 `C:\pixi_ws` 를 이 폴더 경로로 손으로 고칩니다.
+- `pixi install` 이 "Skipped running the post-link scripts" 라고 알리는 것은 Qt 후처리 스크립트이고, 그대로 두었습니다.
+
+`pixi_ws\ros2env.bat` 을 아래 내용으로 만듭니다.
+
+```bat
+@echo off
+call %~dp0ros2-windows\local_setup.bat
+if exist %~dp0dsr_ws\install\local_setup.bat call %~dp0dsr_ws\install\local_setup.bat
+%*
+```
+
+`dsr_msgs2` 는 인터페이스 패키지만 받아 빌드합니다(Visual Studio 2019, 약 4분).
+
+```powershell
+mkdir dsr_ws\src; cd dsr_ws\src
+git clone --filter=blob:none --no-checkout https://github.com/DoosanRobotics/doosan-robot2.git
+cd doosan-robot2
+git sparse-checkout set dsr_msgs2
+git checkout 8a17c43590f30ed21b229fa9beb0047e66def641     # 심PC 와 같은 커밋으로 맞춥니다
+```
+
+`pixi_ws\dsr_ws\build_dsr.bat` 을 아래 내용으로 만들고 `pixi_ws` 폴더에서 `pixi run cmd /c .\dsr_ws\build_dsr.bat` 으로 돌립니다.
+
+```bat
+@echo off
+call "C:\Program Files (x86)\Microsoft Visual Studio\2019\Professional\VC\Auxiliary\Build\vcvars64.bat"
+call %~dp0..\ros2-windows\local_setup.bat
+cd /d %~dp0
+colcon build --merge-install --packages-select dsr_msgs2 --cmake-args -DCMAKE_BUILD_TYPE=Release
+```
+
+- 메시지 정의가 심PC 와 다르면 타입이 맞지 않아 서로 붙지 않습니다. 심PC 의 `doosan-robot2` 커밋이 바뀌면 여기도 같은 커밋으로 다시 빌드합니다.
+- 빌드 폴더의 가장 긴 경로가 209자였습니다(저장소가 `D:\` 아래 두 단계 폴더에 있을 때). 저장소 경로가 더 길면 260자 제한에 걸릴 수 있습니다.
+- 빌드 중 `warning C4819` (코드 페이지 949) 가 많이 나오지만 결과에는 영향이 없었습니다.
