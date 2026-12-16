@@ -1,0 +1,20 @@
+# 모의 실행(dry_run.py)에 쓰는 좌표와 제한. 로봇 베이스 기준 손끝 위치 [mm].
+# 실제 실행 때의 좌표는 심PC 의 실행기가 정한다. LLM 에는 이름만 보낸다.
+# 값은 linux/config/objects.yaml 의 물체·위치에 맞춘다. 장면에 없는 것은 지시문에 나와도 추가하지 않는다.
+objects:
+  red_cube: [550, -200, 62]
+  green_cube: [700, -100, 62]
+  blue_cube: [450, -20, 62]
+
+places:
+  blue_hole: [550, 220, 115]
+  yellow_hole: [750, 220, 115]
+
+limits:
+  x: [300, 900]
+  y: [-450, 450]
+  z: [55, 600]
+  travel_z: 110      # 옆으로 움직일 때의 최저 손끝 높이
+  linear_speed: 250  # mm/s
+  joint_speed: 60    # deg/s
+  home: [0, 0, 90, 0, 90, 0]  # movej 로 갈 수 있는 자세 [deg]

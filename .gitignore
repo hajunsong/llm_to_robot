@@ -17,3 +17,7 @@ pixi_ws/
 .env
 # 모델 비교 결과 (서버 환경에 따라 달라지는 기록)
 eval/results/
+# GUI 가 기억하는 창 크기 (PC 마다 다름)
+windows/llm_node/gui_window.ini
+# 지시문마다 쌓이는 생성 코드와 평가 기록
+windows/llm_node/generated/
