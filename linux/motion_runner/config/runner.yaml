@@ -1,0 +1,25 @@
+# motion_runner 설정. 물체와 홀의 고정 좌표, 홈 자세, 손끝 거리는 linux/config/objects.yaml 을 쓴다.
+
+# 생성된 코드의 이동 제한. 벗어나면 움직이지 않고 실패를 돌려준다. 시뮬레이션용 값 (2026-12-16)
+limits:
+  x: [300, 900]            # movel 손끝 목표 범위 [mm]
+  y: [-450, 450]
+  z: [55, 600]
+  travel_z: 110            # 옆으로 5mm 넘게 움직이는 movel 은 시작과 끝이 이 높이 이상 [mm]
+  linear_speed: 250        # mm/s
+  joint_speed: 60          # deg/s. movej 는 home_joints 로만 허용한다
+
+# 카메라 인식 결과를 쓸 때 (--scene camera, 기본값)
+perception:
+  # 물체를 보는 자세 [deg]. 테이블 전체가 보인다. 시작할 때와 동작이 끝난 뒤 여기로 와서 쉬고,
+  # 동작 전에 여기서 물체 위치를 다시 잰다. /motion/scene 도 이 자세에서만 갱신한다.
+  # /motion/set_observe 로 바꾸면 config/observe_joints.json 에 저장되고, 그 파일이 있으면 이 값 대신 쓴다
+  observe_joints: [0, -22, 66, 0, 114, 90]
+  # 인식 Node 는 윗면 중심을 준다. 윗면 높이에 더해 손끝 높이로 바꾸는 값 [mm]
+  tip_above_top:
+    cube: -28              # 윗면 90 → grasp_z 62
+    hole: 25               # 벽 윗면 90 → release_z 115
+  joint_topic: /dsr01/mj/joint_states   # 카메라 영상과 시계가 같은 관절 자세. 실기에서는 /dsr01/joint_states
+  # link_5 기준 카메라(광학 좌표계) 위치 [mm]. sim/model_builder.py 의 D435 마운트와 같다.
+  # 실기에서는 손-눈 보정 결과로 바꾼다.
+  camera_in_link5: [95, -73, 0]

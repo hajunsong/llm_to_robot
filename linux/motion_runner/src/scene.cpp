@@ -1,0 +1,180 @@
+#include "scene.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+constexpr double kStillTime = 0.5;                  // 멈췄다고 보기까지의 시간 [s]
+constexpr double kStillAngle = 0.1 * M_PI / 180;    // 그동안 이보다 적게 움직였으면 정지 [rad]
+constexpr double kAtPose = 2 * M_PI / 180;          // 관찰 자세에 있다고 보는 차이 [rad]
+constexpr double kMaxAge = 1.0;                     // 이보다 오래된 인식 결과는 쓰지 않는다 [s]
+constexpr int kRepeats = 3;                         // 이름 목록은 이만큼 연속으로 같을 때 바꾼다
+
+using Mat = double[3][3];
+
+void multiply(const Mat& a, const Mat& b, Mat& out) {
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+}
+
+bool same_names(const Positions& a, const Positions& b) {
+    return a.size() == b.size() &&
+           std::equal(a.begin(), a.end(), b.begin(), [](const auto& x, const auto& y) { return x.first == y.first; });
+}
+
+bool moved(const Positions& a, const Positions& b) {
+    for (const auto& [name, p] : a) {
+        const auto& q = b.at(name);
+        if (std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 2) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+std::array<double, 3> ArmPose::at(const std::array<double, 3>& v) const {
+    std::array<double, 3> p = wrist;
+    for (int i = 0; i < 3; ++i) p[i] += rot[i][0] * v[0] + rot[i][1] * v[1] + rot[i][2] * v[2];
+    return p;
+}
+
+ArmPose arm_pose(const std::array<double, 6>& rad) {
+    // M1013 링크: 앞 링크 기준 위치 [mm] 와 회전. 각 관절은 자기 z 축으로 돈다 (두산 m1013.xml 과 같은 값)
+    static const struct {
+        double t[3];
+        Mat r;
+    } links[5] = {
+        {{0, 0, 152.5}, {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}},
+        {{0, 34.5, 0}, {{0, 1, 0}, {0, 0, 1}, {1, 0, 0}}},
+        {{620, 0, 0}, {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}}},
+        {{0, -559, 0}, {{1, 0, 0}, {0, 0, -1}, {0, 1, 0}}},
+        {{0, 0, 0}, {{1, 0, 0}, {0, 0, 1}, {0, -1, 0}}},
+    };
+    ArmPose out{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {}, {}};
+    Mat& r = out.rot;
+    std::array<double, 3>& p = out.wrist;
+    for (int k = 0; k < 5; ++k) {
+        const double* t = links[k].t;
+        for (int i = 0; i < 3; ++i) p[i] += r[i][0] * t[0] + r[i][1] * t[1] + r[i][2] * t[2];
+        if (k == 2) out.elbow = p;
+        const double c = std::cos(rad[k]), s = std::sin(rad[k]);
+        const Mat joint = {{c, -s, 0}, {s, c, 0}, {0, 0, 1}};
+        Mat tmp, next;
+        multiply(r, links[k].r, tmp);
+        multiply(tmp, joint, next);
+        std::copy(&next[0][0], &next[0][0] + 9, &r[0][0]);
+    }
+    return out;
+}
+
+std::string check_observe(const Config& cfg, const std::array<double, 6>& deg) {
+    constexpr double limit[6] = {360, 360, 160, 360, 360, 360};  // M1013 관절 한계 [deg]
+    constexpr double kFlange = 121;                              // link_5 → 플랜지 [mm]
+    for (int i = 0; i < 6; ++i)
+        if (!(std::abs(deg[i]) <= limit[i])) return "관절 " + std::to_string(i + 1) + " 이 한계 ±" +
+                                                    std::to_string(int(limit[i])) + " deg 밖";
+    const double min_z = cfg.limits.travel_z;
+    for (int step = 0; step <= 100; ++step) {
+        std::array<double, 6> rad;
+        for (int i = 0; i < 6; ++i)
+            rad[i] = (cfg.home[i] + (deg[i] - cfg.home[i]) * step / 100) * M_PI / 180;
+        const ArmPose arm = arm_pose(rad);
+        const std::pair<const char*, double> heights[] = {{"손끝", arm.at({0, -(kFlange + cfg.tcp_offset_z), 0})[2]},
+                                                          {"카메라", arm.at(cfg.camera_in_link5)[2]},
+                                                          {"손목", arm.wrist[2]},
+                                                          {"팔꿈치", arm.elbow[2]}};
+        for (const auto& [name, z] : heights)
+            if (!(z >= min_z))
+                return std::string(step == 100 ? "" : "홈에서 가는 도중 ") + name + " 높이가 " +
+                       std::to_string(int(std::lround(z))) + " mm (최소 " + std::to_string(int(min_z)) + " mm)";
+    }
+    return "";
+}
+
+void CameraScene::on_joints(double stamp, const std::array<double, 6>& rad) {
+    if (!joints_.empty() && stamp < joints_.back().first) {  // 시뮬레이션이 다시 시작됐다
+        joints_.clear();
+        scene_stamp_ = not_before_ = -1;
+    }
+    joints_.emplace_back(stamp, rad);
+    while (joints_.front().first < stamp - 2) joints_.pop_front();
+}
+
+bool CameraScene::still(double from, double to) const {
+    if (joints_.empty() || joints_.front().first > from || joints_.back().first < to) return false;
+    std::array<double, 6> lo, hi;
+    lo.fill(1e9);
+    hi.fill(-1e9);
+    for (const auto& [t, q] : joints_)
+        if (t >= from - 0.05 && t <= to + 0.05)
+            for (int i = 0; i < 6; ++i) {
+                lo[i] = std::min(lo[i], q[i]);
+                hi[i] = std::max(hi[i], q[i]);
+            }
+    for (int i = 0; i < 6; ++i)
+        if (!(hi[i] - lo[i] < kStillAngle)) return false;
+    return true;
+}
+
+void CameraScene::forget() {
+    scene_stamp_ = -1;
+    repeats_ = 0;
+    if (!joints_.empty()) not_before_ = joints_.back().first;
+}
+
+void CameraScene::on_detection(double stamp, const Scene& seen) {
+    if (stamp < not_before_) return;
+    // 관절 값이 조금 늦게 올 수 있어, 영상 시각까지만 확인한다
+    if (joints_.empty() || !still(stamp - kStillTime, std::min(stamp, joints_.back().first)) ||
+        stamp > joints_.back().first + 0.2)
+        return;
+    const auto nearest = std::min_element(joints_.begin(), joints_.end(), [&](const auto& a, const auto& b) {
+        return std::abs(a.first - stamp) < std::abs(b.first - stamp);
+    });
+    for (int i = 0; i < 6; ++i)
+        if (!(std::abs(nearest->second[i] - cfg_.observe[i] * M_PI / 180) < kAtPose)) return;
+    const ArmPose arm = arm_pose(nearest->second);
+    const std::array<double, 3> pos = arm.at(cfg_.camera_in_link5);
+    // link_5 → 광학 좌표계: 영상 오른쪽(x) = +z, 아래(y) = -x, 앞(z) = -y
+    const Mat optical = {{0, -1, 0}, {0, 0, -1}, {1, 0, 0}};
+    Mat rot;
+    multiply(arm.rot, optical, rot);
+
+    Scene now;
+    for (const auto& [from, to] : {std::pair{&seen.objects, &now.objects}, std::pair{&seen.places, &now.places}})
+        for (const auto& [name, c] : *from) {
+            const auto offset = cfg_.tip_above_top.find(name.substr(name.rfind('_') + 1));
+            if (offset == cfg_.tip_above_top.end()) continue;  // 다룰 줄 모르는 모양
+            auto& p = (*to)[name];
+            for (int i = 0; i < 3; ++i) p[i] = pos[i] + rot[i][0] * c[0] + rot[i][1] * c[1] + rot[i][2] * c[2];
+            p[2] += offset->second;
+            for (double& v : p) v = std::round(v * 10) / 10;
+        }
+
+    repeats_ = same_names(now.objects, candidate_.objects) && same_names(now.places, candidate_.places) ? repeats_ + 1 : 1;
+    candidate_ = now;
+    if (repeats_ < kRepeats) return;
+    scene_ = now;
+    scene_stamp_ = stamp;
+    if (!same_names(scene_.objects, published_.objects) || !same_names(scene_.places, published_.places) ||
+        moved(scene_.objects, published_.objects) || moved(scene_.places, published_.places)) {
+        published_ = scene_;
+        changed_ = true;
+    }
+}
+
+std::string CameraScene::why_not_ready() const {
+    if (joints_.empty()) return "관절 자세를 받지 못함";
+    const double now = joints_.back().first;
+    if (!still(now - kStillTime, now)) return "로봇이 멈춰 있지 않음";
+    if (scene_stamp_ < 0) return "인식 결과를 받지 못함";
+    if (now - scene_stamp_ > kMaxAge) return "인식 결과가 오래됨";
+    return "";
+}
+
+bool CameraScene::take_changed() {
+    const bool c = changed_;
+    changed_ = false;
+    return c;
+}

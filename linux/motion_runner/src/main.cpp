@@ -1,0 +1,469 @@
+// 계속 떠 있는 실행기. 로봇 연결을 가지고, so 하나마다 자식 프로세스(motion_child)를 띄운다.
+// 명령은 ROS2 토픽(ros_link.h)과 표준 입력으로 받는다. 표준 입력은 한 줄에 하나씩:
+//   run <so 경로>   so 를 실행
+//   stop            실행 중인 so 를 멈춤
+//   quit            끝냄
+// 결과는 "RESULT <so> <상태> <이유>" 한 줄로 낸다.
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "backend.h"
+#include "config.h"
+#include "protocol.h"
+#include "scene.h"
+#include "source_check.h"
+#ifdef WITH_ROS
+#include "backend_sim.h"
+#include "ros_link.h"
+#endif
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+volatile sig_atomic_t g_quit = 0;
+double g_idle_timeout = 10;    // so 가 함수 호출 없이 계산만 할 수 있는 시간 [s]
+double g_total_timeout = 300;  // so 하나의 전체 실행 시간 [s]
+constexpr double kBuildTimeout = 30;  // [s]
+constexpr double kSceneTimeout = 10;  // 쓸 수 있는 인식 결과를 기다리는 시간 [s]
+std::filesystem::path g_exe_dir;
+
+// ---- 명령 입력 ----
+std::string g_buf;
+std::deque<std::string> g_lines;
+bool g_eof = false;
+
+void read_stdin(int timeout_ms) {
+    if (g_eof) {
+        if (timeout_ms > 0) usleep(timeout_ms * 1000);
+        return;
+    }
+    pollfd p{STDIN_FILENO, POLLIN, 0};
+    if (poll(&p, 1, timeout_ms) <= 0) return;
+    char tmp[4096];
+    const ssize_t n = read(STDIN_FILENO, tmp, sizeof tmp);
+    if (n <= 0) {
+        g_eof = true;
+        return;
+    }
+    g_buf.append(tmp, n);
+    for (size_t pos; (pos = g_buf.find('\n')) != std::string::npos; g_buf.erase(0, pos + 1))
+        g_lines.push_back(g_buf.substr(0, pos));
+}
+
+bool take_stop() {
+    for (auto it = g_lines.begin(); it != g_lines.end(); ++it)
+        if (*it == "stop") {
+            g_lines.erase(it);
+            return true;
+        }
+    return false;
+}
+
+#ifdef WITH_ROS
+RosLink* g_link = nullptr;
+#endif
+
+// 실행이나 빌드를 멈춰야 하면 이유, 아니면 빈 문자열
+std::string stop_reason() {
+    read_stdin(0);
+    bool stop = take_stop();
+#ifdef WITH_ROS
+    if (g_link) {
+        g_link->poll();
+        stop = g_link->take_stop() || stop;
+    }
+#endif
+    return stop ? "stopped" : g_quit ? "실행기 종료" : "";
+}
+
+double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
+
+struct Result {
+    std::string state;   // ok, failed, crashed, killed, error
+    std::string detail;
+};
+
+// 낮은 곳에서 바로 관절 이동을 하면 옆의 물체를 칠 수 있어 먼저 곧게 올린다. 그리퍼는 그대로 둔다
+int lift_if_low(Backend& robot, const Config& cfg, const KeepGoing& ok) {
+    double tip[3];
+    if (!robot.tip(tip)) {
+        robot.error = "현재 위치를 읽지 못함";
+        return 1;
+    }
+    if (tip[2] >= cfg.limits.travel_z) return 0;
+    std::printf("LIFT %.0f -> %.0f mm\n", tip[2], cfg.limits.travel_z);
+    return robot.lift(cfg.limits.travel_z - tip[2], ok);
+}
+
+#ifdef WITH_ROS
+// 관찰 자세로 간다. 도중에 끊기면 로봇을 멈추고 false
+bool go_observe(Backend& robot, const Config& cfg, const KeepGoing& ok) {
+    robot.error.clear();
+    std::printf("OBSERVE\n");
+    const double speed = cfg.limits.joint_speed;
+    if (lift_if_low(robot, cfg, ok) == 0 && robot.movej(cfg.observe.data(), speed, speed, ok) == 0) return true;
+    if (!ok()) robot.stop();
+    return false;
+}
+#endif
+
+// ---- so 실행 ----
+// scene: 이 실행 동안 locate 가 돌려줄 값. 도중에 바뀌지 않는다
+Result run_so(Backend& robot, const Config& cfg, const Scene& scene, const std::string& so) {
+    const std::string child_exe = g_exe_dir / "motion_child";
+    int sv[2];
+    if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) != 0) return {"error", "socketpair 실패"};
+
+    const pid_t parent = getpid();
+    const pid_t pid = fork();
+    if (pid < 0) return {"error", "fork 실패"};
+    if (pid == 0) {
+        // exec 전이므로 async-signal-safe 함수만 쓴다
+        setpgid(0, 0);
+        prctl(PR_SET_PDEATHSIG, SIGKILL);  // main 이 죽으면 같이 끝난다
+        if (getppid() != parent) _exit(127);
+        if (sv[1] == kSocketFd) fcntl(kSocketFd, F_SETFD, 0);
+        else dup2(sv[1], kSocketFd);
+        const int null = open("/dev/null", O_RDONLY);
+        dup2(null, STDIN_FILENO);  // so 가 main 의 명령 입력을 읽지 못하게 한다
+        dup2(STDERR_FILENO, STDOUT_FILENO);  // so 의 출력이 실행기의 결과 줄과 섞이지 않게 한다
+        execl(child_exe.c_str(), child_exe.c_str(), so.c_str(), nullptr);
+        _exit(127);
+    }
+    setpgid(pid, pid);
+    close(sv[1]);
+
+    const auto start = Clock::now();
+    auto last_call = start;
+
+    bool reaped = false;
+    int status = 0;
+    std::string abort;  // main 이 멈춘 이유
+    std::string why;    // 마지막 실패 이유나 so 가 남긴 기록
+    bool moving = false;
+    const auto child_dead = [&] {
+        if (!reaped && waitpid(pid, &status, WNOHANG) == pid) reaped = true;
+        return reaped;
+    };
+    // 동작을 기다리는 동안에도 계속 확인한다
+    const KeepGoing keep_going = [&] {
+        if (abort.empty()) abort = stop_reason();
+        if (abort.empty() && seconds_since(start) > g_total_timeout) abort = "전체 시간 초과";
+        return abort.empty() && !child_dead();
+    };
+
+    bool done = false;
+    int run_result = 0;
+    while (!done && keep_going()) {
+        pollfd p{sv[0], POLLIN, 0};
+        if (poll(&p, 1, 50) <= 0) {
+            if (seconds_since(last_call) > g_idle_timeout) {
+                abort = "함수 호출 없이 시간 초과 (무한 루프?)";
+                break;
+            }
+            continue;
+        }
+        Request req;
+        if (recv(sv[0], &req, sizeof req, 0) != sizeof req) {
+            usleep(20000);  // 소켓이 닫혔다: 자식이 끝나는 중
+            continue;
+        }
+        req.text[sizeof req.text - 1] = 0;
+        Reply rep{};
+        switch (req.op) {
+            case Op::MoveJ:
+            case Op::MoveL: {
+                const bool linear = req.op == Op::MoveL;
+                const double *v = req.v, vel = req.v[6], acc = req.v[7];
+                std::printf("CALL %s [%g %g %g %g %g %g] vel=%g acc=%g\n", linear ? "movel" : "movej", v[0], v[1],
+                            v[2], v[3], v[4], v[5], vel, acc);
+                robot.error.clear();
+                double from[3] = {0, 0, 0};
+                if (!linear && check_movej(cfg, v, vel, acc).empty()) {
+                    moving = true;
+                    rep.result = lift_if_low(robot, cfg, keep_going);
+                    if (rep.result != 0) {
+                        why = robot.error.empty() ? "홈으로 가기 전에 올리지 못함" : robot.error;
+                        break;
+                    }
+                }
+                if (!linear) robot.error = check_movej(cfg, v, vel, acc);
+                else if (!robot.tip(from)) robot.error = "현재 위치를 읽지 못함";
+                else robot.error = check_movel(cfg, from, v, vel, acc);
+                if (robot.error.empty()) {
+                    moving = true;
+                    rep.result = linear ? robot.movel(v, vel, acc, keep_going) : robot.movej(v, vel, acc, keep_going);
+                } else {
+                    rep.result = 1;
+                }
+                if (rep.result != 0) {
+                    why = robot.error.empty() ? "이동 실패" : robot.error;
+                    if (abort.empty() && !reaped) std::printf("FAIL %s\n", why.c_str());
+                }
+                break;
+            }
+            case Op::Gripper:
+                std::printf("CALL gripper %s\n", req.arg ? "close" : "open");
+                rep.result = robot.gripper(req.arg, keep_going);
+                break;
+            case Op::Locate:
+                std::printf("CALL locate %s\n", req.text);
+                rep.result = 1;
+                for (const auto* group : {&scene.objects, &scene.places})
+                    if (const auto it = group->find(req.text); it != group->end()) {
+                        std::copy(it->second.begin(), it->second.end(), rep.xyz);
+                        rep.result = 0;
+                    }
+                break;
+            case Op::Log:
+                std::printf("LOG %s\n", req.text);
+                // 이동 실패 이유가 이미 있으면 so 의 "movel 실패" 보다 그쪽이 자세하다
+                if (why.empty()) why = req.text;
+                break;
+            case Op::Done:
+                done = true;
+                run_result = req.arg;
+                break;
+            default:
+                rep.result = -1;
+        }
+        if (!abort.empty() || (!done && child_dead())) break;  // 동작 도중 끊겼다
+        moving = false;
+        send(sv[0], &rep, sizeof rep, MSG_NOSIGNAL);
+        last_call = Clock::now();
+    }
+
+    if (moving) robot.stop();
+    if (!reaped) {
+        if (!done) kill(-pid, SIGKILL);
+        // Done 뒤에는 바로 끝나야 한다. 2초 안에 안 끝나면 강제 종료
+        for (int i = 0; i < 100 && !child_dead(); ++i) usleep(20000);
+        if (!reaped) {
+            kill(-pid, SIGKILL);
+            waitpid(pid, &status, 0);
+        }
+    }
+    kill(-pid, SIGKILL);  // so 가 따로 띄운 프로세스가 있으면 같이 정리
+    close(sv[0]);
+
+    if (!abort.empty()) return {"killed", abort};
+    if (done) {
+        if (run_result == 0) return {"ok", "run=0"};
+        if (run_result == 1) return {"failed", "run=1 " + (why.empty() ? "동작 실패로 중단" : why)};
+        if (run_result == 2) return {"failed", "run=2 버전 불일치"};
+        return {"failed", "run=" + std::to_string(run_result)};
+    }
+    if (WIFSIGNALED(status)) {
+        const int s = WTERMSIG(status);
+        return {"crashed", "signal=" + std::to_string(s) + " " + strsignal(s)};
+    }
+    switch (WEXITSTATUS(status)) {
+        case kExitDlopenFailed: return {"error", "so 를 읽지 못함: " + why};
+        case kExitNoRunSymbol: return {"error", "so 에 run 이 없음"};
+        case kExitSandboxFailed: return {"error", "자식 프로세스의 접근 제한을 걸지 못함"};
+        case 127: return {"error", "자식 프로세스를 띄우지 못함"};
+        default: return {"crashed", "exit=" + std::to_string(WEXITSTATUS(status)) + " run 이 끝나기 전에 종료"};
+    }
+}
+
+#ifdef WITH_ROS
+std::string read_file(const std::filesystem::path& p) {
+    std::ostringstream o;
+    o << std::ifstream(p).rdbuf();
+    return o.str();
+}
+
+// 받은 코드를 검사하고 so 로 빌드한다. 성공하면 state 가 ok 이고 detail 이 so 경로
+Result build(const std::string& source) {
+    if (const std::string why = check_source(source); !why.empty()) return {"build_failed", why};
+    std::string dir = g_exe_dir / "request_XXXXXX";
+    if (!mkdtemp(dir.data())) return {"build_failed", "작업 폴더를 만들지 못함"};
+    std::ofstream(dir + "/motion.cpp") << source;
+
+    const std::string script = g_exe_dir.parent_path() / "build_motion.sh";
+    const pid_t pid = fork();
+    if (pid == 0) {
+        setpgid(0, 0);
+        const rlimit memory{2ul << 30, 2ul << 30};
+        setrlimit(RLIMIT_AS, &memory);
+        if (chdir(dir.c_str()) != 0) _exit(127);
+        dup2(open("out.txt", O_WRONLY | O_CREAT, 0644), STDOUT_FILENO);
+        dup2(open("err.txt", O_WRONLY | O_CREAT, 0644), STDERR_FILENO);
+        dup2(open("/dev/null", O_RDONLY), STDIN_FILENO);
+        execl(script.c_str(), script.c_str(), "motion.cpp", nullptr);
+        _exit(127);
+    }
+    if (pid < 0) return {"build_failed", "fork 실패"};
+    setpgid(pid, pid);
+    const auto start = Clock::now();
+    int status = 0;
+    while (waitpid(pid, &status, WNOHANG) == 0) {
+        std::string why = stop_reason();
+        if (why.empty() && seconds_since(start) > kBuildTimeout) why = "빌드 시간 초과";
+        if (!why.empty()) {
+            kill(-pid, SIGKILL);
+            waitpid(pid, &status, 0);
+            return {why == "빌드 시간 초과" ? "build_failed" : "failed", why};
+        }
+        usleep(5000);
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return {"build_failed", read_file(dir + "/err.txt")};
+    std::string so = read_file(dir + "/out.txt");
+    so.erase(so.find_last_not_of('\n') + 1);
+    return {"ok", so};
+}
+#endif
+
+void report(const std::string& so, const Result& r) {
+    std::printf("RESULT %s %s %s\n", std::filesystem::path(so).filename().c_str(), r.state.c_str(), r.detail.c_str());
+}
+
+std::string option(int argc, char** argv, const std::string& name, const std::string& fallback) {
+    for (int i = 1; i + 1 < argc; ++i)
+        if (argv[i] == name) return argv[i + 1];
+    return fallback;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) try {
+    setvbuf(stdout, nullptr, _IOLBF, 0);
+    g_idle_timeout = std::stod(option(argc, argv, "--idle-timeout", "10"));
+    g_total_timeout = std::stod(option(argc, argv, "--total-timeout", "300"));
+    const double fake_move_time = std::stod(option(argc, argv, "--fake-move-time", "0"));
+    g_exe_dir = std::filesystem::read_symlink("/proc/self/exe").parent_path();
+    Config cfg = load_config(option(argc, argv, "--objects", g_exe_dir.parent_path().parent_path() / "config/objects.yaml"),
+                                   option(argc, argv, "--config", g_exe_dir.parent_path() / "config/runner.yaml"));
+
+    std::unique_ptr<Backend> robot;
+#ifdef WITH_ROS
+    // 정지 처리는 여기서 하므로 rclcpp 의 신호 처리는 끈다
+    rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
+    const auto node = std::make_shared<rclcpp::Node>("motion_runner", "dsr01");
+    if (option(argc, argv, "--robot", "sim") == "sim") robot = make_sim_backend(node, cfg.tcp_offset_z);
+    else robot = make_fake_backend(fake_move_time);
+    // 카메라가 아니면 설정 파일의 고정 좌표
+    const std::string scene_mode = option(argc, argv, "--scene", "camera");
+    if (scene_mode != "camera" && scene_mode != "fixed") throw std::runtime_error("--scene 은 camera 나 fixed");
+    CameraScene camera(cfg);
+    const bool use_camera = scene_mode == "camera";
+    RosLink link(node, cfg, use_camera ? &camera : nullptr,
+                 option(argc, argv, "--observe-file", g_exe_dir.parent_path() / "config/observe_joints.json"));
+    g_link = &link;
+#else
+    robot = make_fake_backend(fake_move_time);
+#endif
+    signal(SIGINT, [](int) { g_quit = 1; });
+    signal(SIGTERM, [](int) { g_quit = 1; });
+
+    const Scene fixed{cfg.objects, cfg.places};
+    const auto run = [&](const std::string& so) -> Result {
+#ifdef WITH_ROS
+        if (use_camera) {
+            // 관찰 자세에서, 이 뒤에 찍은 결과가 올 때까지 기다린다
+            std::string stop;
+            const KeepGoing ok = [&] {
+                if (stop.empty()) stop = stop_reason();
+                return stop.empty();
+            };
+            if (!go_observe(*robot, cfg, ok)) {
+                if (!stop.empty()) return {"killed", stop};
+                return {"error", "관찰 자세로 가지 못함: " + robot->error};
+            }
+            camera.forget();
+            std::string why;
+            for (const auto start = Clock::now(); !(why = camera.why_not_ready()).empty(); usleep(5000)) {
+                if (!ok()) return {"killed", stop};
+                if (seconds_since(start) > kSceneTimeout) return {"error", "물체 위치를 알 수 없음: " + why};
+            }
+            const Scene frozen = camera.latest();
+            link.set_running(true);
+            const Result r = run_so(*robot, cfg, frozen, so);
+            link.set_running(false);
+            // 끝까지 수행했으면 돌아가서 테이블을 본다. 실패했거나 멈췄으면 그 자리에 둔다
+            if (r.state == "ok" && !go_observe(*robot, cfg, ok))
+                std::printf("ERROR 관찰 자세로 돌아가지 못함: %s\n", stop.empty() ? robot->error.c_str() : stop.c_str());
+            return r;
+        }
+#endif
+        return run_so(*robot, cfg, fixed, so);
+    };
+
+#ifdef WITH_ROS
+    if (use_camera) {
+        link.set_busy(true);
+        // 저장된 자세로 못 가더라도 계속 떠 있어야 자세를 다시 바꿀 수 있다
+        if (!go_observe(*robot, cfg, [] { return stop_reason().empty(); }))
+            std::printf("ERROR 관찰 자세로 가지 못함: %s\n", robot->error.c_str());
+        link.set_busy(false);
+    }
+#endif
+    std::printf("READY pid=%d\n", getpid());
+    while (!g_quit) {
+#ifdef WITH_ROS
+        link.poll();
+        if (const auto req = link.take_request()) {
+            Result r = build(req->source);
+            if (r.state == "ok") {
+                link.status(req->id, "running", "");
+                const std::string so = r.detail;
+                r = run(so);
+                report(so, r);
+                r.state = r.state == "ok" ? "done" : "failed";
+            }
+            link.status(req->id, r.state, r.detail);
+            link.set_busy(false);
+            continue;
+        }
+        if (g_eof) usleep(20000);  // 표준 입력 없이 띄웠으면 ROS2 요청만 받는다
+#else
+        if (g_eof && g_lines.empty()) break;
+#endif
+        if (g_lines.empty()) {
+            read_stdin(20);
+            continue;
+        }
+        const std::string line = g_lines.front();
+        g_lines.pop_front();
+        if (line == "quit") break;
+        if (line.rfind("run ", 0) == 0) {
+#ifdef WITH_ROS
+            link.set_busy(true);
+#endif
+            const std::string so = std::filesystem::absolute(line.substr(4));
+            report(so, run(so));
+#ifdef WITH_ROS
+            link.set_busy(false);
+#endif
+        } else if (!line.empty() && line != "stop") {
+            std::printf("ERROR 모르는 명령: %s\n", line.c_str());
+        }
+    }
+#ifdef WITH_ROS
+    usleep(300000);  // 마지막 상태가 나갈 시간
+    robot.reset();
+    rclcpp::shutdown();
+#endif
+    std::printf("BYE\n");
+    return 0;
+} catch (const std::exception& e) {
+    std::fprintf(stderr, "시작 실패: %s\n", e.what());
+    return 1;
+}
