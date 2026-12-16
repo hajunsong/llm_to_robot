@@ -42,6 +42,14 @@ Config load_config(const std::string& objects, const std::string& runner) {
     c.tip_above_top = cam["tip_above_top"].as<std::map<std::string, double>>();
     c.camera_in_link5 = cam["camera_in_link5"].as<std::array<double, 3>>();
     c.joint_topic = cam["joint_topic"].as<std::string>();
+    c.info_topic = cam["info_topic"].as<std::string>();
+    const YAML::Node reset = r["reset"];
+    const auto mm = [&](const char* key) { return reset[key].as<double>(); };
+    c.reset = {{}, range(reset["table_x"]), range(reset["table_y"]), mm("item_height"), mm("table_z"),
+               mm("table_margin"), mm("cube_gap"), mm("hole_gap")};
+    for (const auto& item : reset["items"])
+        c.reset.items.push_back({item.first.as<std::string>(), item.second["size"].as<double>(),
+                                 item.second["origin_z"].as<double>()});
     return c;
 }
 

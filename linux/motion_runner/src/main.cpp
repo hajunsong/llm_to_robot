@@ -14,19 +14,24 @@
 #include <unistd.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <optional>
+#include <random>
 #include <sstream>
 #include <string>
 
 #include "backend.h"
 #include "config.h"
+#include "layout.h"
 #include "protocol.h"
 #include "scene.h"
+#include "so_file.h"
 #include "source_check.h"
 #ifdef WITH_ROS
 #include "backend_sim.h"
@@ -121,6 +126,70 @@ bool go_observe(Backend& robot, const Config& cfg, const KeepGoing& ok) {
     if (lift_if_low(robot, cfg, ok) == 0 && robot.movej(cfg.observe.data(), speed, speed, ok) == 0) return true;
     if (!ok()) robot.stop();
     return false;
+}
+
+// 이 뒤에 찍은 인식 결과가 올 때까지 기다린다. 빈 문자열이면 성공
+std::string wait_scene(CameraScene& camera, const KeepGoing& ok) {
+    camera.forget();
+    std::string why;
+    for (const auto start = Clock::now(); !(why = camera.why_not_ready()).empty(); usleep(5000)) {
+        if (!ok()) return "멈춤";
+        if (seconds_since(start) > kSceneTimeout) return "물체 위치를 알 수 없음: " + why;
+    }
+    return "";
+}
+
+// 큐브와 홀을 무작위로 옮기고, 카메라로 모두 제자리에 보이는지 확인한다
+Result reset_items(Backend& robot, const Config& cfg, CameraScene& camera, const std::optional<CameraModel>& model) {
+    std::string stop;
+    const KeepGoing ok = [&] {
+        if (stop.empty()) stop = stop_reason();
+        return stop.empty();
+    };
+    const auto fail = [&](const std::string& why) { return Result{"failed", stop.empty() ? why : stop}; };
+    static std::mt19937 rng{std::random_device{}()};
+
+    robot.error.clear();
+    if (robot.gripper(0, ok) != 0) return fail("그리퍼를 열지 못함");
+    if (!go_observe(robot, cfg, ok)) return fail("관찰 자세로 가지 못함: " + robot.error);
+    if (const std::string why = wait_scene(camera, ok); !why.empty()) return fail(why);  // 팔이 다 멈출 때까지
+    if (!model) return fail("카메라 정보를 받지 못함");
+
+    std::string why;
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        const auto layout = random_layout(cfg, *model, rng);
+        if (!layout) return fail("지금 관찰 자세에서 조건에 맞는 자리를 찾지 못함. 아무것도 옮기지 않음");
+        std::map<std::string, std::array<double, 3>> objects;
+        std::string text;
+        for (const ResetItem& item : cfg.reset.items) {
+            const auto& p = layout->at(item.name);
+            objects[item.name] = {p[0], p[1], item.origin_z};
+            text += (text.empty() ? "" : ", ") + item.name + " (" + std::to_string(int(p[0])) + ", " +
+                    std::to_string(int(p[1])) + ")";
+        }
+        std::printf("RESET %s\n", text.c_str());
+        // 한 번에 옮기므로 홀 안에 있던 큐브와 새 자리의 물체가 겹치는 순간이 없다
+        if (!robot.place_objects(objects)) return fail("물체를 옮기지 못함: " + robot.error);
+
+        // 놓은 자리에 다섯 개가 모두 보일 때까지. 그리퍼에 가리는 등으로 안 보이면 다른 자리로 다시 한다
+        if (why = wait_scene(camera, ok); !why.empty()) return fail(why);
+        for (const auto start = Clock::now(); seconds_since(start) < 3; usleep(5000)) {
+            if (!ok()) return fail("");
+            why.clear();
+            for (const auto& [name, p] : objects) {
+                const Scene& seen = camera.latest();
+                const Positions& group = seen.objects.count(name) ? seen.objects : seen.places;
+                const auto it = group.find(name);
+                if (it == group.end()) why = name + " 이 보이지 않음";
+                else if (!(std::hypot(it->second[0] - p[0], it->second[1] - p[1]) < 10)) why = name + " 이 놓은 자리에 없음";
+            }
+            if (why.empty()) {
+                stop_reason();  // 새 /motion/scene 이 done 보다 먼저 나가게 한다
+                return {"done", text};
+            }
+        }
+    }
+    return fail("물체를 옮겼지만 확인하지 못함: " + why);
 }
 #endif
 
@@ -329,6 +398,21 @@ Result build(const std::string& source) {
     so.erase(so.find_last_not_of('\n') + 1);
     return {"ok", so};
 }
+
+// 받은 so 를 확인하고 파일로 저장한다. 다음에 받을 때 덮어쓴다. 성공하면 state 가 ok 이고 detail 이 so 경로
+Result save_so(const std::string& base64) {
+    std::string bytes;
+    if (const std::string why = decode_so(base64, bytes); !why.empty()) return {"failed", why};
+    const std::filesystem::path path = g_exe_dir / "so/received.so", tmp = g_exe_dir / "so/received.so.tmp";
+    std::error_code failed;
+    std::filesystem::create_directories(path.parent_path(), failed);
+    std::ofstream file(tmp, std::ios::binary);
+    file << bytes;
+    file.close();
+    if (file) std::filesystem::rename(tmp, path, failed);
+    if (!file || failed) return {"failed", "so 를 저장하지 못함"};
+    return {"ok", path};
+}
 #endif
 
 void report(const std::string& so, const Result& r) {
@@ -387,12 +471,8 @@ int main(int argc, char** argv) try {
                 if (!stop.empty()) return {"killed", stop};
                 return {"error", "관찰 자세로 가지 못함: " + robot->error};
             }
-            camera.forget();
-            std::string why;
-            for (const auto start = Clock::now(); !(why = camera.why_not_ready()).empty(); usleep(5000)) {
-                if (!ok()) return {"killed", stop};
-                if (seconds_since(start) > kSceneTimeout) return {"error", "물체 위치를 알 수 없음: " + why};
-            }
+            if (const std::string why = wait_scene(camera, ok); !why.empty())
+                return stop.empty() ? Result{"error", why} : Result{"killed", stop};
             const Scene frozen = camera.latest();
             link.set_running(true);
             const Result r = run_so(*robot, cfg, frozen, so);
@@ -420,8 +500,12 @@ int main(int argc, char** argv) try {
 #ifdef WITH_ROS
         link.poll();
         if (const auto req = link.take_request()) {
-            Result r = build(req->source);
-            if (r.state == "ok") {
+            Result r;
+            if (req->kind == MotionRequest::Reset) {
+                link.status(req->id, "running", "");
+                r = use_camera ? reset_items(*robot, cfg, camera, link.camera_model())
+                               : Result{"failed", "고정 좌표(--scene fixed)로 돌 때는 물체를 옮길 수 없음"};
+            } else if (r = req->kind == MotionRequest::So ? save_so(req->data) : build(req->data); r.state == "ok") {
                 link.status(req->id, "running", "");
                 const std::string so = r.detail;
                 r = run(so);

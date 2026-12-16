@@ -9,7 +9,7 @@ import time
 
 import numpy as np
 import rclpy
-from place_cubes import place
+from place_objects import place
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 

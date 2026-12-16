@@ -20,6 +20,25 @@ perception:
     cube: -28              # 윗면 90 → grasp_z 62
     hole: 25               # 벽 윗면 90 → release_z 115
   joint_topic: /dsr01/mj/joint_states   # 카메라 영상과 시계가 같은 관절 자세. 실기에서는 /dsr01/joint_states
+  info_topic: /camera/camera/color/camera_info
   # link_5 기준 카메라(광학 좌표계) 위치 [mm]. sim/model_builder.py 의 D435 마운트와 같다.
   # 실기에서는 손-눈 보정 결과로 바꾼다.
   camera_in_link5: [95, -73, 0]
+
+# 리셋(/motion/reset): 시뮬레이션의 큐브와 홀을 무작위로 옮긴다 [mm]. 간격은 중심 사이의 거리이고
+# x 나 y 가운데 한쪽만 이만큼 떨어져 있으면 된다
+reset:
+  # size: 한 변. origin_z: 테이블에 놓았을 때 씬에서 그 물체 원점의 높이
+  items:
+    blue_hole: {size: 120, origin_z: 50}
+    yellow_hole: {size: 120, origin_z: 50}
+    red_cube: {size: 40, origin_z: 70}
+    green_cube: {size: 40, origin_z: 70}
+    blue_cube: {size: 40, origin_z: 70}
+  item_height: 40          # 큐브와 홀 모두 테이블에서 윗면까지 40
+  table_x: [350, 950]
+  table_y: [-450, 450]
+  table_z: 50
+  table_margin: 20         # 물체 옆면에서 테이블 끝까지
+  cube_gap: 110            # 벌린 그리퍼가 내려가도 옆 큐브를 치지 않는 거리
+  hole_gap: 150            # 둘 가운데 하나라도 홀일 때

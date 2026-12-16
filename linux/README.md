@@ -14,7 +14,7 @@
 | Windows LLM 서버 호출 (`OLLAMA_URL`) | 완료 |
 | 수행 불가 지시 거부 (`cannot_do`) | 완료. 바꿔치기가 남는 모델이 있음 ([eval/README.md](../eval/README.md)) |
 | 모델 비교 | 공용 `eval/` 로 옮김 (과제 69개). 기본 모델은 `qwen4:35b-a3b` 로 확정 |
-| C++ 동작 코드를 ROS2 로 받아 so 로 빌드·실행 ([motion_runner/](motion_runner/)) | 시뮬레이션에서 완료 |
+| 모델PC 가 빌드한 동작 so 를 ROS2 로 받아 실행 ([motion_runner/](motion_runner/)) | 시뮬레이션에서 완료 |
 | 손목 카메라로 물체·홀 위치 인식 ([perception/](perception/)) | 시뮬레이션에서 완료 |
 | 실기 M1013 연결 | 시작 전 (사용자 허용 전에는 하지 않음) |
 

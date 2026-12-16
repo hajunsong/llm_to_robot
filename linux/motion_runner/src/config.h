@@ -3,6 +3,7 @@
 #include <array>
 #include <map>
 #include <string>
+#include <vector>
 
 struct Range {
     double min, max;
@@ -15,6 +16,18 @@ struct Limits {
     double joint_speed;   // [deg/s]
 };
 
+// 리셋할 때 물체를 놓는 조건 [mm]
+struct ResetItem {
+    std::string name;
+    double size, origin_z;
+    bool hole() const { return name.size() > 5 && name.compare(name.size() - 5, 5, "_hole") == 0; }
+};
+struct ResetConfig {
+    std::vector<ResetItem> items;  // 설정 파일의 순서대로 자리를 고른다 (큰 것부터)
+    Range table_x, table_y;
+    double item_height, table_z, table_margin, cube_gap, hole_gap;
+};
+
 struct Config {
     std::map<std::string, std::array<double, 3>> objects, places;  // locate 가 돌려주는 값 [mm]
     std::array<double, 6> home;                                    // [deg]
@@ -24,7 +37,8 @@ struct Config {
     std::array<double, 6> observe;                // 동작 전에 물체를 보는 자세 [deg]
     std::map<std::string, double> tip_above_top;  // 모양 → 윗면에서 손끝까지 [mm]
     std::array<double, 3> camera_in_link5;        // [mm]
-    std::string joint_topic;
+    std::string joint_topic, info_topic;
+    ResetConfig reset;
 };
 
 Config load_config(const std::string& objects, const std::string& runner);  // 빠진 값이 있으면 예외

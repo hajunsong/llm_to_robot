@@ -1,11 +1,11 @@
 # motion_runner: C++ 동작 코드(so) 실행기
 
-LLM 이 쓴 C++ 동작 코드를 ROS2 로 받아 so 로 빌드하고, 계속 떠 있는 실행기가 읽어 실행합니다. 지금은 시뮬레이션에서만 씁니다. 실기에 연결되어 있으면 시작하지 않습니다.
+모델PC 가 빌드한 동작 so 를 ROS2 로 받아, 계속 떠 있는 실행기가 읽어 실행합니다. C++ 코드를 받아 여기서 빌드할 수도 있습니다. 지금은 시뮬레이션에서만 씁니다. 실기에 연결되어 있으면 시작하지 않습니다.
 
 ```text
 모델PC ── /motion/request ──▶ motion_runner (계속 떠 있음, 로봇 연결과 제한을 가짐)
-       ◀── /motion/status ──      │  코드 검사 → so 빌드 → so 하나마다 새로 띄움
-                                  └─ motion_child ── dlopen(motion_NNN.so) → run(&api)
+       ◀── /motion/status ──      │  so 형식 확인(코드면 검사하고 빌드) → so 하나마다 새로 띄움
+                                  └─ motion_child ── dlopen(so) → run(&api)
                                          movej/movel/gripper/locate 는 소켓으로 motion_runner 에 요청
 ```
 
@@ -28,7 +28,7 @@ python3 ../perception/perception_node.py
 ./build/motion_runner            # --scene fixed 를 주면 인식 대신 ../config/objects.yaml 의 고정 좌표
 
 python3 tests/send_motion.py ../../motion/examples/pick_red_place_blue_hole.cpp
-python3 tests/place_cubes.py     # 큐브를 처음 자리로 (red_cube=600,-120 처럼 옮길 수도 있음)
+python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-120 처럼 옮길 수도 있음)
 ```
 
 ## 물체 위치
@@ -47,14 +47,36 @@ python3 tests/place_cubes.py     # 큐브를 처음 자리로 (red_cube=600,-120
 | 토픽 | 방향 | 내용 |
 |---|---|---|
 | `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm) |
-| `/motion/request` | 받음 | `{"id", "source"}`. 같은 id 는 한 번만 처리 |
+| `/motion/request` | 받음 | `{"id", "so"}` 또는 `{"id", "source"}`. `so` 는 so 파일의 base64 (4 MB 까지), `source` 는 C++ 코드. 둘을 함께 보내면 거부. 같은 id 는 한 번만 처리 |
 | `/motion/status` | 보냄 | `{"id", "stage", "detail"}` |
 | `/perception/objects` | 받음 | `{"stamp", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm) |
+| `/motion/reset` | 받음 | `{"id"}`. 큐브와 홀을 무작위 자리로 옮김. 회신은 `/motion/status`. 아래 [리셋](#리셋) 참고 |
 | `/motion/stop` | 받음 | `{"id"}`. id 가 달라도 실행 중이면 멈춤 |
 | `/motion/set_observe` | 받음 | `{"id", "joints"}`. 관찰 자세 바꾸기(deg). 로봇은 움직이지 않고 다음 이동부터 씀 |
 | `/motion/observe` | 보냄 | `{"joints", "id", "error"}`. 지금 쓰는 관찰 자세와 마지막 요청의 결과. transient_local, depth 1 |
 
-`stage` 는 실행을 시작할 때 `running`, 끝날 때 `build_failed` / `done` / `failed` / `busy` 가운데 하나입니다.
+`stage` 는 실행을 시작할 때 `running`, 끝날 때 `build_failed` / `done` / `failed` / `busy` 가운데 하나입니다. `build_failed` 는 `source` 로 보냈을 때만 나옵니다.
+
+받은 so 는 x86-64 공유 라이브러리인지, 잘리지 않았는지 확인하고 `build/so/received.so` 로 저장합니다(다음에 받으면 덮어씀). 잘못됐으면 로봇을 움직이지 않고 `failed` 를 보냅니다. so 는 glibc 2.39 이하에 맞추고, 다른 라이브러리는 `/usr` 아래 있는 것만 쓸 수 있습니다.
+
+## 리셋
+
+`/motion/reset` 은 시뮬레이션에서만 됩니다(`--scene fixed` 와 로봇 없는 시험에서는 `failed`).
+
+1. 그리퍼를 열고, 낮으면 곧게 올린 뒤 관찰 자세로 갑니다.
+2. 큐브 셋과 홀 둘의 새 자리를 모두 정한 다음 한 번에 옮깁니다. 자리를 못 찾으면 아무것도 옮기지 않고 `failed` 입니다. 홀에 들어 있거나 테이블에서 떨어진 큐브도 돌아옵니다.
+3. 다섯 개가 모두 새 자리에서 보이면 `/motion/scene` 을 낸 뒤 `done` 을 보냅니다. `detail` 은 새 좌표입니다.
+
+자리는 이동 범위와 테이블 안이고, 지금 관찰 자세의 카메라에 전체가 보이며, 열린 그리퍼가 옆 물체에 닿지 않을 만큼 떨어져 있습니다. 간격과 물체 크기는 `config/runner.yaml` 의 `reset` 에 있습니다. 관찰 자세가 테이블을 조금만 비추면 자리를 못 찾을 수 있습니다.
+
+리셋하는 동안 다른 요청은 `busy`, `/motion/set_observe` 는 거부됩니다. `/motion/stop` 으로 멈출 수 있습니다.
+
+홀은 옮길 수 있도록 고정하지 않고 바닥판을 50 kg 으로 했습니다.
+
+```bash
+./build/layout_test ../config/objects.yaml config/runner.yaml  # 자리 정하기만. 로봇 없이
+python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 3번은 홀에 넣기까지
+```
 
 ## 표준 입력 명령
 
@@ -76,7 +98,7 @@ python3 tests/place_cubes.py     # 큐브를 처음 자리로 (red_cube=600,-120
 - 홈이나 관찰 자세로 가기 전에 손끝이 `travel_z` 보다 낮으면 먼저 곧게 올립니다. 그리퍼는 그대로 둡니다.
 - 그리퍼가 물체를 실제로 잡았는지는 확인하지 않습니다. 놓쳐도 `done` 이 됩니다.
 - `motion_runner` 자체가 강제 종료되면 진행 중이던 이동 하나는 끝까지 갑니다.
-- 같은 네트워크의 ROS2 Node 는 누구나 `/motion/request` 로 코드를 보낼 수 있습니다. 그래서 코드는 `#include "motion.h"` 만 허용하고, so 를 돌리는 자식은 파일(`/usr` 과 so 읽기만 가능), 네트워크, 새 프로세스를 쓰지 못하게 막습니다. 로봇을 움직이는 것 자체는 막지 못합니다.
+- 같은 네트워크의 ROS2 Node 는 누구나 `/motion/request` 로 코드나 so 를 보낼 수 있습니다. `source` 는 `#include "motion.h"` 만 허용하지만, `so` 는 내용을 검사할 수 없습니다. 그래서 so 를 돌리는 자식은 so 를 읽기 전에 파일(`/usr` 과 so 읽기만 가능), 네트워크, 새 프로세스를 쓰지 못하게 막고, 실행기가 열어 둔 소켓도 닫습니다. 로봇을 움직이는 것 자체는 막지 못합니다.
 
 ## 폴더
 
@@ -85,4 +107,4 @@ python3 tests/place_cubes.py     # 큐브를 처음 자리로 (red_cube=600,-120
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
 | `src/` | 실행기와 자식 프로세스. `backend_sim.cpp` 가 시뮬레이션, `backend_fake.cpp` 가 호출만 찍는 가짜 |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |
-| `tests/` | `run_fake.py`(로봇 없이), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(코드 보내기), `place_cubes.py`(큐브 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |
+| `tests/` | `run_fake.py`(로봇 없이), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(코드나 so 보내기), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |

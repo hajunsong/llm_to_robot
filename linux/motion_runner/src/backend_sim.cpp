@@ -14,6 +14,7 @@
 #include <dsr_msgs2/srv/move_line.hpp>
 #include <dsr_msgs2/srv/move_stop.hpp>
 #include <dsr_msgs2/srv/set_robot_mode.hpp>
+#include <mujoco_ros2_control_msgs/srv/set_free_joint_state.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 
@@ -54,6 +55,8 @@ double angle_between(const double* p, const double* q) {
 }
 
 class SimBackend : public Backend {
+    using PlaceObjects = mujoco_ros2_control_msgs::srv::SetFreeJointState;
+
 public:
     SimBackend(rclcpp::Node::SharedPtr node, double tcp_offset_z) : node_(std::move(node)), tcp_offset_z_(tcp_offset_z) {
         movej_ = node_->create_client<srv::MoveJoint>("/dsr01/motion/move_joint");
@@ -61,6 +64,7 @@ public:
         stop_ = node_->create_client<srv::MoveStop>("/dsr01/motion/move_stop");
         posj_ = node_->create_client<srv::GetCurrentPosj>("/dsr01/aux_control/get_current_posj");
         posx_ = node_->create_client<srv::GetCurrentPosx>("/dsr01/aux_control/get_current_posx");
+        place_ = node_->create_client<PlaceObjects>("/dsr01/mj/mujoco_ros2_control_node/set_free_joint_state");
         grip_ = node_->create_publisher<std_msgs::msg::Float64MultiArray>(
             "/dsr01/mj/left_knuckle_position_controller/commands", 10);
 
@@ -118,6 +122,24 @@ public:
         xyz[1] = p[1] + tcp_offset_z_ * std::sin(rad(p[3])) * std::sin(rad(p[4]));
         xyz[2] = p[2] + tcp_offset_z_ * std::cos(rad(p[4]));
         return true;
+    }
+
+    bool place_objects(const std::map<std::string, std::array<double, 3>>& objects) override {
+        auto req = std::make_shared<PlaceObjects::Request>();
+        for (const auto& [name, p] : objects) {
+            mujoco_ros2_control_msgs::msg::FreeJointState s;  // 방향은 돌리지 않고 속도는 0 (기본값)
+            s.name = name;
+            s.pose.header.frame_id = "world";  // 월드 원점 = 로봇 베이스
+            s.pose.pose.position.x = p[0] / 1000;
+            s.pose.pose.position.y = p[1] / 1000;
+            s.pose.pose.position.z = p[2] / 1000;
+            req->free_joints.push_back(s);
+        }
+        // 응답이 사라지는 일이 있어 다시 보낸다. 여러 번 보내도 결과는 같다
+        for (int i = 0; i < 2; ++i)
+            if (const auto res = call(place_, req); res->success) return true;
+            else error = res->message.empty() ? "물체를 옮기는 서비스가 응답하지 않음" : res->message;
+        return false;
     }
 
     void stop() override {
@@ -208,6 +230,7 @@ private:
     rclcpp::Client<srv::MoveStop>::SharedPtr stop_;
     rclcpp::Client<srv::GetCurrentPosj>::SharedPtr posj_;
     rclcpp::Client<srv::GetCurrentPosx>::SharedPtr posx_;
+    rclcpp::Client<PlaceObjects>::SharedPtr place_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr grip_;
     bool moving_ = false;
     int result_ = 0;

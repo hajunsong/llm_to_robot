@@ -64,7 +64,9 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* camera,
     status_ = node_->create_publisher<String>("/motion/status", qos);
     scene_ = node_->create_publisher<String>("/motion/scene", rclcpp::QoS(10).reliable().transient_local());
     request_ = node_->create_subscription<String>("/motion/request", qos,
-                                                  [this](const String& m) { on_request(m.data); });
+                                                  [this](const String& m) { on_request(m.data, false); });
+    reset_ = node_->create_subscription<String>("/motion/reset", qos,
+                                                [this](const String& m) { on_request(m.data, true); });
     stop_ = node_->create_subscription<String>("/motion/stop", qos, [this](const String&) {
         // 늦게 도착했거나 id 가 다른 정지 요청이라도 멈추는 쪽이 안전하다
         if (busy_) stop_requested_ = true;
@@ -83,6 +85,10 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* camera,
     publish_scene({});  // 인식 결과가 오기 전에는 이름이 없다
     perception_ = node_->create_subscription<String>("/perception/objects", qos,
                                                      [this](const String& m) { on_perception(m.data); });
+    info_ = node_->create_subscription<sensor_msgs::msg::CameraInfo>(
+        cfg.info_topic, rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::CameraInfo& m) {
+            camera_model_ = CameraModel{m.k[0], m.k[4], m.k[2], m.k[5], int(m.width), int(m.height)};
+        });
     joints_ = node_->create_subscription<sensor_msgs::msg::JointState>(
         cfg.joint_topic, rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::JointState& m) {
             std::array<double, 6> q{};
@@ -183,7 +189,7 @@ void RosLink::publish_scene(const Scene& s) {
     std::printf("SCENE %s\n", m.data.c_str());
 }
 
-void RosLink::on_request(const std::string& text) {
+void RosLink::on_request(const std::string& text, bool reset) {
     Json::Value v;
     if (!parse(text, v) || !v["id"].isString() || v["id"].asString().empty() || v["id"].asString().size() > 100) {
         std::printf("ERROR 형식이 잘못된 요청을 무시함\n");
@@ -191,11 +197,14 @@ void RosLink::on_request(const std::string& text) {
     }
     const std::string id = clean(v["id"].asString());
     if (!seen_.insert(id).second) return;  // 같은 요청이 두 번 왔다
-    if (!v["source"].isString()) return status(id, "failed", "source 가 없음");
+    const bool source = v["source"].isString(), so = v["so"].isString();
+    if (!reset && source == so) return status(id, "failed", so ? "so 와 source 를 함께 보냄" : "so 나 source 가 없음");
     if (busy_) return status(id, "busy", "다른 요청을 처리하는 중");
     busy_ = true;
     stop_requested_ = false;
-    waiting_ = MotionRequest{id, v["source"].asString()};
+    if (reset) waiting_ = MotionRequest{id, MotionRequest::Reset, ""};
+    else if (so) waiting_ = MotionRequest{id, MotionRequest::So, v["so"].asString()};
+    else waiting_ = MotionRequest{id, MotionRequest::Source, v["source"].asString()};
 }
 
 std::optional<MotionRequest> RosLink::take_request() {

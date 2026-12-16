@@ -60,16 +60,19 @@
       <geom name="blue_cube" class="cube" material="blue"/>
     </body>
 
-    <!-- 홀: 바닥판 120x120x10mm + 높이 30mm 벽(윗면 z = 0.09), 안쪽 개구 76x76mm. 테이블에 고정 -->
+    <!-- 홀: 바닥판 120x120x10mm + 높이 30mm 벽(윗면 z = 0.09), 안쪽 개구 76x76mm.
+         리셋할 때 옮길 수 있게 freejoint 로 두고, 평소에는 밀리지 않게 바닥판을 50kg 으로 한다 -->
     <body name="blue_hole" pos="0.55 0.22 0.05">
-      <geom class="hole_wall" name="blue_hole_base" size="0.06 0.06 0.005" pos="0 0 0.005" material="blue"/>
+      <freejoint/>
+      <geom class="hole_wall" name="blue_hole_base" mass="50" solref="0.01 1" size="0.06 0.06 0.005" pos="0 0 0.005" material="blue"/>
       <geom class="hole_wall" size="0.011 0.06 0.015" pos=" 0.049 0 0.025" material="blue"/>
       <geom class="hole_wall" size="0.011 0.06 0.015" pos="-0.049 0 0.025" material="blue"/>
       <geom class="hole_wall" size="0.038 0.011 0.015" pos="0  0.049 0.025" material="blue"/>
       <geom class="hole_wall" size="0.038 0.011 0.015" pos="0 -0.049 0.025" material="blue"/>
     </body>
     <body name="yellow_hole" pos="0.75 0.22 0.05">
-      <geom class="hole_wall" name="yellow_hole_base" size="0.06 0.06 0.005" pos="0 0 0.005" material="yellow"/>
+      <freejoint/>
+      <geom class="hole_wall" name="yellow_hole_base" mass="50" solref="0.01 1" size="0.06 0.06 0.005" pos="0 0 0.005" material="yellow"/>
       <geom class="hole_wall" size="0.011 0.06 0.015" pos=" 0.049 0 0.025" material="yellow"/>
       <geom class="hole_wall" size="0.011 0.06 0.015" pos="-0.049 0 0.025" material="yellow"/>
       <geom class="hole_wall" size="0.038 0.011 0.015" pos="0  0.049 0.025" material="yellow"/>

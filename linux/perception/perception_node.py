@@ -54,17 +54,17 @@ class Perception(Node):
     @staticmethod
     def keep(store: dict, m: Image):
         store[stamp(m)] = m
-        for old in sorted(store)[:-5]:
+        for old in list(store)[:-5]:  # 받은 순서. 시뮬레이션을 다시 띄우면 시각이 0 으로 돌아간다
             del store[old]
 
     def on_info(self, m: CameraInfo):
         self.k = np.array(m.k).reshape(3, 3)
 
     def tick(self):
-        both = self.color.keys() & self.depth.keys()  # 같은 시각의 색상과 뎁스만 쓴다
-        if self.k is None or not both or max(both) == self.last:
+        both = [t for t in self.color if t in self.depth]  # 같은 시각의 색상과 뎁스만 쓴다
+        if self.k is None or not both or both[-1] == self.last:
             return
-        self.last = max(both)
+        self.last = both[-1]
         color = self.color[self.last]
         found = detect(rgb_image(color), depth_mm(self.depth[self.last]), self.k)
 

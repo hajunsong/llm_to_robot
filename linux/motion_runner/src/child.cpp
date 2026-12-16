@@ -62,6 +62,7 @@ void api_log(void*, const char* text) {
 int main(int argc, char** argv) {
     if (argc != 2) return kExitDlopenFailed;
     prctl(PR_SET_DUMPABLE, 0);  // 코어 덤프를 만들지 않는다 (만드는 데 약 1초 걸린다)
+    close_range(kSocketFd + 1, ~0u, 0);  // 실행기의 ROS2 소켓 등을 so 가 쓰지 못하게 닫는다
     if (!enter_sandbox(argv[1])) return kExitSandboxFailed;
     void* so = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!so) {

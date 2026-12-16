@@ -1,7 +1,8 @@
 """동작 코드 파일을 /motion/request 로 보내고 끝날 때까지 /motion/status 를 출력한다.
 
-사용: python3 tests/send_motion.py x.cpp [몇 초 뒤 정지]
+사용: python3 tests/send_motion.py x.cpp 또는 x.so [몇 초 뒤 정지]
 """
+import base64
 import json
 import sys
 import time
@@ -31,7 +32,9 @@ while not (request.get_subscription_count() and stop.get_subscription_count()):
     rclpy.spin_once(node, timeout_sec=0.1)
 time.sleep(0.5)
 t0 = time.time()
-request.publish(String(data=json.dumps({"id": id, "source": open(sys.argv[1]).read()})))
+data = open(sys.argv[1], "rb").read()
+body = {"so": base64.b64encode(data).decode()} if sys.argv[1].endswith(".so") else {"source": data.decode()}
+request.publish(String(data=json.dumps({"id": id, **body})))
 stop_at = t0 + float(sys.argv[2]) if len(sys.argv) > 2 else None
 while not end:
     rclpy.spin_once(node, timeout_sec=0.05)

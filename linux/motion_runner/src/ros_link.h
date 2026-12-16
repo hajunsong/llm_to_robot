@@ -1,6 +1,7 @@
 // 모델PC 와의 ROS2 연결. 모두 std_msgs/String 이고 내용은 JSON.
 //   /motion/scene   (보냄) 물체·위치 좌표와 제한
-//   /motion/request (받음) {"id", "source"}
+//   /motion/request (받음) {"id", "so"} 모델PC 가 빌드한 so (base64), 또는 {"id", "source"} C++ 코드
+//   /motion/reset   (받음) {"id"} 시뮬레이션의 큐브와 홀을 무작위로 옮기기. 회신은 /motion/status
 //   /motion/status  (보냄) {"id", "stage", "detail"}
 //   /motion/stop    (받음) {"id"}
 //   /motion/set_observe (받음) {"id", "joints"} 관찰 자세 바꾸기 [deg]. 로봇은 움직이지 않고 다음 이동부터 쓴다
@@ -8,6 +9,7 @@
 //   /perception/objects (받음, 카메라를 쓸 때) {"stamp", "objects", "places"} 카메라 기준 [mm]
 #pragma once
 #include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <std_msgs/msg/string.hpp>
 
@@ -16,10 +18,14 @@
 #include <string>
 
 #include "config.h"
+#include "layout.h"
 #include "scene.h"
 
 struct MotionRequest {
-    std::string id, source;
+    enum Kind { Source, So, Reset };
+    std::string id;
+    Kind kind;
+    std::string data;  // Source 면 C++ 코드, So 면 base64, Reset(물체만 옮기기)이면 비어 있다
 };
 
 class RosLink {
@@ -29,6 +35,7 @@ public:
     RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* camera, std::string observe_file);
     void poll();
     std::optional<MotionRequest> take_request();
+    const std::optional<CameraModel>& camera_model() const { return camera_model_; }
     bool take_stop();              // 정지 요청이 와 있었으면 true
     void set_busy(bool busy) { busy_ = busy; }  // true 인 동안 온 요청은 "busy" 로 거부한다
     void set_running(bool running) { running_ = running; }  // true 인 동안 인식 결과를 받지 않는다
@@ -36,7 +43,7 @@ public:
 
 private:
     using String = std_msgs::msg::String;
-    void on_request(const std::string& text);
+    void on_request(const std::string& text, bool reset);
     void on_perception(const std::string& text);
     void load_observe();
     void on_set_observe(const std::string& text);
@@ -48,7 +55,9 @@ private:
     CameraScene* camera_;
     std::string observe_file_;
     rclcpp::Publisher<String>::SharedPtr scene_, status_, observe_;
-    rclcpp::Subscription<String>::SharedPtr request_, stop_, perception_, set_observe_;
+    rclcpp::Subscription<String>::SharedPtr request_, stop_, perception_, set_observe_, reset_;
+    rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr info_;
+    std::optional<CameraModel> camera_model_;
     rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joints_;
     std::optional<MotionRequest> waiting_;
     std::set<std::string> seen_;
