@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="910" viewBox="0 0 1760 910" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <style>
+      .box{fill:#4472C4;stroke:#2F528F;stroke-width:1.5}
+      .t{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle}
+      .s{fill:#fff;font-size:15px;text-anchor:middle}
+      .ln{stroke:#222;stroke-width:2;fill:none}
+      .lb{fill:#fff;stroke:#222;stroke-width:1.2}
+      .lt{fill:#111;font-size:15px;text-anchor:middle;dominant-baseline:central}
+      .rg{fill:#F3F5F9;stroke:#8A94A6;stroke-width:1.5;stroke-dasharray:8 6}
+      .rt{fill:#4A5568;font-size:18px;font-weight:700}
+    </style>
+  </defs>
+  <rect width="1760" height="910" fill="#fff"/>
+
+  <!-- PC 영역 -->
+  <rect class="rg" x="30" y="290" width="990" height="430" rx="14"/>
+  <text class="rt" x="48" y="320">모델PC (Windows) · ROS2 필요</text>
+  <rect class="rg" x="1395" y="110" width="335" height="770" rx="14"/>
+  <text class="rt" x="1413" y="140">심PC (Linux) · ROS2</text>
+
+  <!-- 선 -->
+  <path class="ln" d="M320,485 H640" marker-end="url(#ah)"/>
+  <path class="ln" d="M640,535 H320" marker-end="url(#ah)"/>
+  <path class="ln" d="M980,450 H1160 V240 H1420" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M980,510 H1420" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M1420,780 H1160 V570 H980" marker-end="url(#ah)"/>
+
+  <!-- 상자 -->
+  <g>
+    <rect class="box" x="60" y="450" width="260" height="120" rx="22"/>
+    <text class="t" x="190" y="519">User</text>
+
+    <rect class="box" x="640" y="360" width="340" height="300" rx="22"/>
+    <text class="t" x="810" y="425">LLM Node</text>
+    <text class="s" x="810" y="468">생성기 · LLM (Ollama) · 검사기</text>
+    <text class="s" x="810" y="494">실행기 (순서대로 실행)</text>
+    <text class="s" x="810" y="520">Skill (pick · place · move_home)</text>
+    <text class="s" x="810" y="546">물체·위치 정보</text>
+    <text x="810" y="600" font-size="13" fill="#DCE6F7" text-anchor="middle">아래 세 줄은 Core Node 에서 옮겨 옴</text>
+
+    <rect class="box" x="1420" y="180" width="280" height="120" rx="22"/>
+    <text class="t" x="1560" y="235">Robot Node</text>
+    <text class="s" x="1560" y="265">Controller + M1013</text>
+
+    <rect class="box" x="1420" y="450" width="280" height="120" rx="22"/>
+    <text class="t" x="1560" y="505">Gripper Node</text>
+    <text class="s" x="1560" y="535">2F-85</text>
+
+    <rect class="box" x="1420" y="720" width="280" height="120" rx="22"/>
+    <text class="t" x="1560" y="775">Camera Node</text>
+    <text class="s" x="1560" y="805">D435</text>
+  </g>
+
+  <!-- 선 라벨 -->
+  <g>
+    <rect class="lb" x="364" y="470" width="232" height="30"/>
+    <text class="lt" x="480" y="485">지시문 · 실행 확인 (y/N)</text>
+
+    <rect class="lb" x="364" y="520" width="232" height="30"/>
+    <text class="lt" x="480" y="535">단계 목록 · 결과 · 수행 불가</text>
+
+    <rect class="lb" x="1190" y="225" width="190" height="30"/>
+    <text class="lt" x="1285" y="240">movej / movel · 상태</text>
+
+    <rect class="lb" x="1190" y="495" width="190" height="30"/>
+    <text class="lt" x="1285" y="510">열기·닫기 · 잡힘 여부</text>
+
+    <rect class="lb" x="1210" y="765" width="150" height="30"/>
+    <text class="lt" x="1285" y="780">컬러·뎁스 영상</text>
+  </g>
+
+  <!-- 설명 -->
+  <rect x="30" y="30" width="1100" height="220" rx="10" fill="#FFF8E6" stroke="#C8A24A" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <text x="52" y="66" font-size="18" font-weight="700" fill="#6B5210">제안 구성 (아직 만들지 않음)</text>
+  <text x="52" y="104" font-size="15" fill="#333">· Core Node 상자는 없앰. 하던 일(실행기, Skill, 물체·위치 정보)은 없어지지 않아 LLM Node 안으로 옮김</text>
+  <text x="52" y="134" font-size="15" fill="#333">· LLM Node 가 Robot·Gripper·Camera Node 와 ROS2 로 직접 주고받음. 처음 그리신 그림(LLM Node → Controller)과 같은 형태</text>
+  <text x="52" y="164" font-size="15" fill="#333">· 모델PC 에 ROS2 가 필요함. Jazzy 의 공식 지원은 Windows 10 이라, Windows 11 에 설치되는지 먼저 확인해야 함</text>
+  <text x="52" y="194" font-size="15" fill="#333">· 지금은 Robot·Gripper·Camera Node 의 역할을 심PC 의 두산 에뮬레이터와 MuJoCo 가 대신함</text>
+  <text x="52" y="224" font-size="15" fill="#333">· 지금 없는 것: 잡힘 여부 회신, 영상 인식 (물체·위치 정보는 objects.yaml 고정값)</text>
+</svg>

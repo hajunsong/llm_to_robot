@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1990" height="770" viewBox="0 0 1990 770" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <style>
+      .box{fill:#4472C4;stroke:#2F528F;stroke-width:1.5}
+      .t{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle}
+      .s{fill:#fff;font-size:15px;text-anchor:middle}
+      .ln{stroke:#222;stroke-width:2;fill:none}
+      .lb{fill:#fff;stroke:#222;stroke-width:1.2}
+      .lt{fill:#111;font-size:15px;text-anchor:middle;dominant-baseline:central}
+      .rg{fill:#F3F5F9;stroke:#8A94A6;stroke-width:1.5;stroke-dasharray:8 6}
+      .rt{fill:#4A5568;font-size:18px;font-weight:700}
+    </style>
+  </defs>
+  <rect width="1990" height="770" fill="#fff"/>
+
+  <!-- PC 영역 -->
+  <rect class="rg" x="30" y="30" width="870" height="480" rx="14"/>
+  <text class="rt" x="48" y="60">모델PC (Windows) · User 가 앉는 PC</text>
+  <rect class="rg" x="1180" y="30" width="780" height="710" rx="14"/>
+  <text class="rt" x="1198" y="60">심PC (Linux)</text>
+
+  <!-- 선 -->
+  <path class="ln" d="M280,125 H600" marker-end="url(#ah)"/>
+  <path class="ln" d="M600,185 H280" marker-end="url(#ah)"/>
+  <path class="ln" d="M640,210 V340" marker-end="url(#ah)"/>
+  <path class="ln" d="M800,340 V210" marker-end="url(#ah)"/>
+  <path class="ln" d="M170,210 V400 H600" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M880,400 H1220" marker-end="url(#ah)"/>
+  <path class="ln" d="M1640,150 H880" marker-end="url(#ah)"/>
+  <path class="ln" d="M1780,210 V340" marker-end="url(#ah)"/>
+  <path class="ln" d="M1500,400 H1640" marker-end="url(#ah)"/>
+  <path class="ln" d="M1840,460 V590" marker-end="url(#ah)"/>
+  <path class="ln" d="M1700,460 V510 H1360 V590" stroke-dasharray="7 5" marker-end="url(#ah)"/>
+  <path class="ln" d="M1640,650 H1500" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+  <!-- 상자 -->
+  <g>
+    <rect class="box" x="60" y="90" width="220" height="120" rx="22"/>
+    <text class="t" x="170" y="159">User</text>
+
+    <rect class="box" x="600" y="90" width="280" height="120" rx="22"/>
+    <text class="t" x="740" y="145">LLM Node</text>
+    <text class="s" x="740" y="175">생성기 + LLM (Ollama)</text>
+
+    <rect class="box" x="600" y="340" width="280" height="120" rx="22"/>
+    <text class="t" x="740" y="395">검사기</text>
+    <text class="s" x="740" y="425">program_check.py</text>
+
+    <rect class="box" x="1640" y="90" width="280" height="120" rx="22"/>
+    <text class="t" x="1780" y="145">물체·위치 정보</text>
+    <text class="s" x="1780" y="175">objects.yaml (고정 좌표)</text>
+
+    <rect class="box" x="1220" y="340" width="280" height="120" rx="22"/>
+    <text class="t" x="1360" y="395">실행기</text>
+    <text class="s" x="1360" y="425">run_program.py (재검사 후 실행)</text>
+
+    <rect class="box" x="1640" y="340" width="280" height="120" rx="22"/>
+    <text class="t" x="1780" y="395">Skill</text>
+    <text class="s" x="1780" y="425">pick · place · move_home</text>
+
+    <rect class="box" x="1220" y="590" width="280" height="120" rx="22"/>
+    <text class="t" x="1360" y="645">Robot</text>
+    <text class="s" x="1360" y="675">현재: MuJoCo (실기 M1013 시작 전)</text>
+
+    <rect class="box" x="1640" y="590" width="280" height="120" rx="22"/>
+    <text class="t" x="1780" y="645">Controller</text>
+    <text class="s" x="1780" y="675">현재: 두산 에뮬레이터</text>
+  </g>
+
+  <!-- 선 라벨 -->
+  <g>
+    <rect class="lb" x="312" y="100" width="256" height="50"/>
+    <text class="lt" x="440" y="114">지시문</text>
+    <text class="lt" x="440" y="136">“pick red cube, place blue hole”</text>
+
+    <rect class="lb" x="350" y="170" width="180" height="30"/>
+    <text class="lt" x="440" y="185">수행 불가 · 생성 실패</text>
+
+    <rect class="lb" x="574" y="260" width="116" height="30"/>
+    <text class="lt" x="632" y="275">스킬 프로그램</text>
+
+    <rect class="lb" x="712" y="260" width="176" height="30"/>
+    <text class="lt" x="800" y="275">오류 → 재생성 (3회)</text>
+
+    <rect class="lb" x="280" y="385" width="210" height="30"/>
+    <text class="lt" x="385" y="400">단계 확인 후 전송 (y/N)</text>
+
+    <rect class="lb" x="940" y="375" width="220" height="50"/>
+    <text class="lt" x="1050" y="389">검사 통과한 스킬 프로그램</text>
+    <text class="lt" x="1050" y="411">ROS2 또는 MQTT</text>
+
+    <rect class="lb" x="940" y="125" width="220" height="50"/>
+    <text class="lt" x="1050" y="139">물체·위치 이름</text>
+    <text class="lt" x="1050" y="161">(두 PC 가 같아야 함)</text>
+
+    <rect class="lb" x="1752" y="260" width="56" height="30"/>
+    <text class="lt" x="1780" y="275">좌표</text>
+
+    <rect class="lb" x="1528" y="385" width="84" height="30"/>
+    <text class="lt" x="1570" y="400">스킬 호출</text>
+
+    <rect class="lb" x="1778" y="528" width="124" height="30"/>
+    <text class="lt" x="1840" y="543">movej / movel</text>
+
+    <rect class="lb" x="1425" y="495" width="210" height="30"/>
+    <text class="lt" x="1530" y="510">그리퍼 토픽 (컨트롤러 우회)</text>
+  </g>
+
+  <!-- 정해야 할 것 -->
+  <rect x="30" y="540" width="870" height="200" rx="10" fill="#FFF8E6" stroke="#C8A24A" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <text x="52" y="574" font-size="18" font-weight="700" fill="#6B5210">제안 구성 (아직 만들지 않음)</text>
+  <text x="52" y="610" font-size="15" fill="#333">· LLM Node 안: 생성기가 지시문을 프롬프트로 만들어 LLM(Ollama)을 부름 (같은 PC 안 HTTP)</text>
+  <text x="52" y="638" font-size="15" fill="#333">· 정할 것: PC 사이 통신을 ROS2 로 할지 MQTT 로 할지</text>
+  <text x="52" y="666" font-size="15" fill="#333">· 정할 것: objects.yaml 의 이름 목록을 두 PC 에 같게 유지하는 방법</text>
+  <text x="52" y="694" font-size="15" fill="#333">· 정할 것: 실행 확인(y/N)을 어느 PC 에서 할지 (그림은 모델PC 에서 전송 전에 확인)</text>
+  <text x="52" y="722" font-size="15" fill="#333">· 그림에 없는 것: 실행 결과를 User 에게 돌려주는 경로, 카메라·VLM 인식, 실기 M1013</text>
+</svg>

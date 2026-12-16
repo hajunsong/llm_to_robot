@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3440" height="1270" viewBox="0 0 3440 1270" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <style>
+      .box{fill:#4472C4;stroke:#2F528F;stroke-width:1.5}
+      .t{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle}
+      .s{fill:#fff;font-size:15px;text-anchor:middle}
+      .ln{stroke:#222;stroke-width:2;fill:none}
+      .lb{fill:#fff;stroke:#222;stroke-width:1.2}
+      .lt{fill:#111;font-size:15px;text-anchor:middle;dominant-baseline:central}
+      .rg{fill:#F3F5F9;stroke:#8A94A6;stroke-width:1.5;stroke-dasharray:8 6}
+      .rt{fill:#4A5568;font-size:18px;font-weight:700}
+      .ct{fill:#fff;stroke:#2F528F;stroke-width:2.5}
+      .cl{fill:#2F528F;font-size:21px;font-weight:700}
+      .pl{fill:#E3ECFB;stroke:#2F528F;stroke-width:1.5}
+      .pt{fill:#2F528F;font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+      .nb{fill:#FFF8E6;stroke:#C8A24A;stroke-width:1.2;stroke-dasharray:6 5}
+      .nh{fill:#6B5210;font-size:18px;font-weight:700}
+      .nt{fill:#333;font-size:15px}
+    </style>
+  </defs>
+  <rect width="3440" height="1270" fill="#fff"/>
+  <rect class="rg" x="30" y="30" width="1760" height="920" rx="14"/>
+  <text class="rt" x="48" y="60">모델PC (Windows) · ROS2 Jazzy</text>
+  <rect class="rg" x="2070" y="330" width="1340" height="620" rx="14"/>
+  <text class="rt" x="2088" y="360">심PC (Linux) · ROS2 Jazzy</text>
+  <rect class="rg" x="2530" y="30" width="880" height="245" rx="14"/>
+  <text class="rt" x="2548" y="60">카메라·인식 PC: 지금은 심PC, 나중에 다른 PC 가능</text>
+  <rect class="ct" x="560" y="80" width="560" height="740" rx="18"/>
+  <text class="cl" x="582" y="113">LLM Node</text>
+  <path class="ln" d="M280,415 H600" marker-end="url(#ah)"/>
+  <path class="ln" d="M600,475 H280" marker-end="url(#ah)"/>
+  <path class="ln" d="M740,250 V380" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M660,510 V640" marker-end="url(#ah)"/>
+  <path class="ln" d="M820,640 V510" marker-end="url(#ah)"/>
+  <path class="ln" d="M220,510 V695 H600" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M2570,185 H1010 V400 H880" marker-end="url(#ah)"/>
+  <path class="ln" d="M1470,445 H880" marker-end="url(#ah)"/>
+  <path class="ln" d="M880,695 H1010 V490 H1470" marker-end="url(#ah)"/>
+  <path class="ln" d="M2250,750 V895 H120 V510" marker-end="url(#ah)"/>
+  <path class="ln" d="M3090,185 H2850" marker-end="url(#ah)"/>
+  <path class="ln" d="M2710,250 V665 H2390" marker-end="url(#ah)"/>
+  <path class="ln" d="M2390,695 H2880 V575 H3090" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M2390,725 H2880 V815 H3090" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M1750,445 H2250 V640" marker-end="url(#ah)"/>
+  <rect class="box" x="60" y="380" width="220" height="130" rx="22"/>
+  <text class="t" x="170" y="454">User</text>
+  <rect class="box" x="600" y="130" width="280" height="120" rx="22"/>
+  <text class="t" x="740" y="186">LLM</text>
+  <text class="s" x="740" y="215">Ollama · qwen4:35b-a3b</text>
+  <rect class="box" x="600" y="380" width="280" height="130" rx="22"/>
+  <text class="t" x="740" y="441">생성기</text>
+  <text class="s" x="740" y="470">API 설명 + 이름 목록 + 지시문</text>
+  <rect class="box" x="600" y="640" width="280" height="110" rx="22"/>
+  <text class="t" x="740" y="691">검사기</text>
+  <text class="s" x="740" y="720">허용한 API 만 썼는지 확인</text>
+  <rect class="box" x="1470" y="380" width="280" height="130" rx="22"/>
+  <text class="t" x="1610" y="428">빌드</text>
+  <text class="s" x="1610" y="457">Linux 용 크로스 컴파일러</text>
+  <text class="s" x="1610" y="480">C++ 소스 → so</text>
+  <rect class="box" x="2110" y="640" width="280" height="110" rx="22"/>
+  <text class="t" x="2250" y="678">실행기</text>
+  <text class="s" x="2250" y="707">so 를 열어 실행 (별도 프로세스)</text>
+  <text class="s" x="2250" y="730">카메라 → 베이스 좌표 변환</text>
+  <rect class="box" x="2570" y="130" width="280" height="120" rx="22"/>
+  <text class="t" x="2710" y="173">인식 Node</text>
+  <text class="s" x="2710" y="202">물체 이름 + 카메라 기준 좌표</text>
+  <text class="s" x="2710" y="225">항상 실행</text>
+  <rect class="box" x="3090" y="130" width="280" height="120" rx="22"/>
+  <text class="t" x="3230" y="173">Camera Node</text>
+  <text class="s" x="3230" y="202">D435 (지금은 손목)</text>
+  <text class="s" x="3230" y="225">항상 실행</text>
+  <rect class="box" x="3090" y="520" width="280" height="110" rx="22"/>
+  <text class="t" x="3230" y="558">Robot Node</text>
+  <text class="s" x="3230" y="587">Controller + M1013 · 자세 항상 발행</text>
+  <text class="s" x="3230" y="610">작업 영역·높이·속도 제한</text>
+  <rect class="box" x="3090" y="760" width="280" height="110" rx="22"/>
+  <text class="t" x="3230" y="811">Gripper Node</text>
+  <text class="s" x="3230" y="840">2F-85</text>
+  <rect class="lb" x="305" y="389" width="230" height="52"/>
+  <text class="lt" x="420" y="404">① 지시문</text>
+  <text class="lt" x="420" y="426">“빨간 큐브를 파란 홀에”</text>
+  <rect class="lb" x="330" y="460" width="180" height="30"/>
+  <text class="lt" x="420" y="475">수행 불가 · 생성 실패</text>
+  <rect class="lb" x="630" y="300" width="220" height="30"/>
+  <text class="lt" x="740" y="315">② 프롬프트 ↔ C++ 코드</text>
+  <rect class="lb" x="600" y="560" width="120" height="30"/>
+  <text class="lt" x="660" y="575">③ C++ 코드</text>
+  <rect class="lb" x="755" y="560" width="130" height="30"/>
+  <text class="lt" x="820" y="575">오류 → 재생성</text>
+  <rect class="lb" x="305" y="680" width="190" height="30"/>
+  <text class="lt" x="400" y="695">④ 코드 확인 (y/N)</text>
+  <rect class="pl" x="1800" y="170" width="68" height="30" rx="15"/>
+  <text class="pt" x="1834" y="185">ROS2</text>
+  <rect class="lb" x="1879" y="170" width="170" height="30"/>
+  <text class="lt" x="1964" y="185">상시 · 이름 목록</text>
+  <rect class="lb" x="1205" y="430" width="170" height="30"/>
+  <text class="lt" x="1290" y="445">빌드 오류 → 재생성</text>
+  <rect class="lb" x="1205" y="475" width="170" height="30"/>
+  <text class="lt" x="1290" y="490">⑤ C++ 소스</text>
+  <rect class="pl" x="1800" y="880" width="68" height="30" rx="15"/>
+  <text class="pt" x="1834" y="895">ROS2</text>
+  <rect class="lb" x="1879" y="880" width="170" height="30"/>
+  <text class="lt" x="1964" y="895">⑧ 실행 결과</text>
+  <rect class="lb" x="2885" y="170" width="170" height="30"/>
+  <text class="lt" x="2970" y="185">상시 · 컬러·뎁스 영상</text>
+  <rect class="lb" x="2610" y="430" width="200" height="30"/>
+  <text class="lt" x="2710" y="445">상시 · 이름 + 카메라 좌표</text>
+  <rect class="pl" x="2676" y="287" width="68" height="30" rx="15"/>
+  <text class="pt" x="2710" y="302">ROS2</text>
+  <rect class="lb" x="2891" y="560" width="168" height="30"/>
+  <text class="lt" x="2975" y="575">⑦ movej·movel, 상태</text>
+  <rect class="lb" x="2891" y="800" width="168" height="30"/>
+  <text class="lt" x="2975" y="815">⑦ 열기·닫기, 잡힘</text>
+  <rect class="pl" x="1800" y="430" width="68" height="30" rx="15"/>
+  <text class="pt" x="1834" y="445">ROS2</text>
+  <rect class="lb" x="1879" y="430" width="170" height="30"/>
+  <text class="lt" x="1964" y="445">⑥ so 파일</text>
+  <rect class="nb" x="30" y="980" width="3380" height="260" rx="10"/>
+  <text class="nh" x="52" y="1016">초안 16 (2단계, 적용): 모델PC 에서 크로스 컴파일하고 so 파일을 심PC 로 보내는 구성 (아직 만들지 않음)</text>
+  <text class="nt" x="52" y="1052">· 빌드 PC 는 모델PC (사용자 결정 2026-12-16). 일반 Windows 컴파일러는 dll 을 만들므로 Linux 용 so 를 만드는 크로스 컴파일러를 설치해야 함. 소스와 빌드 오류는 모델PC 안에서 끝남</text>
+  <text class="nt" x="52" y="1082">· so 는 ROS2 나 두산 라이브러리를 링크하지 않고, 실행기가 넘겨주는 함수 목록으로만 로봇을 움직임. 크로스 컴파일에는 공통 헤더와 C++ 기본 라이브러리만 필요함</text>
+  <text class="nt" x="52" y="1112">· Camera Node 와 인식 Node 는 따로 묶어 ROS2 로만 연결함. 시뮬레이션에서는 영상을 MuJoCo 가 만들어 Camera Node 는 심PC 에서 돎. 다른 PC 로 옮겨도 나머지 구성은 그대로</text>
+  <text class="nt" x="52" y="1142">· 번호는 지시문 하나가 처리되는 순서. ⑦ 은 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 발행되는 것. 번호 없는 나머지 선은 실패했을 때만 지나감</text>
+  <text class="nt" x="52" y="1172">· 제안: so 가 죽으면 실행기도 같이 죽으므로, 제한을 벗어난 명령의 거부와 실행기가 죽었을 때의 로봇 정지는 Robot Node 가 맡음</text>
+  <text class="nt" x="52" y="1202">· 좌표 변환은 so 실행을 시작할 때, 로봇이 움직이기 전에 1회 계산 (카메라가 손목에 있기 때문)</text>
+</svg>

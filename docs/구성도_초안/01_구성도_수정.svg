@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="1020" viewBox="0 0 1720 1020" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <style>
+      .box{fill:#4472C4;stroke:#2F528F;stroke-width:1.5}
+      .t{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle}
+      .s{fill:#fff;font-size:15px;text-anchor:middle}
+      .ln{stroke:#222;stroke-width:2;fill:none}
+      .lb{fill:#fff;stroke:#222;stroke-width:1.2}
+      .lt{fill:#111;font-size:15px;text-anchor:middle;dominant-baseline:central}
+      .rg{fill:#F3F5F9;stroke:#8A94A6;stroke-width:1.5;stroke-dasharray:8 6}
+      .rt{fill:#4A5568;font-size:18px;font-weight:700}
+    </style>
+  </defs>
+  <rect width="1720" height="1020" fill="#fff"/>
+
+  <!-- PC 영역 -->
+  <rect class="rg" x="520" y="30" width="780" height="960" rx="14"/>
+  <text class="rt" x="538" y="60">심PC (Linux)</text>
+  <rect class="rg" x="1360" y="30" width="340" height="220" rx="14"/>
+  <text class="rt" x="1378" y="60">모델PC (Windows)</text>
+
+  <!-- 선 -->
+  <path class="ln" d="M230,125 H560" marker-end="url(#ah)"/>
+  <path class="ln" d="M560,185 H230" marker-end="url(#ah)"/>
+  <path class="ln" d="M840,130 H1400" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M620,210 V340" marker-end="url(#ah)"/>
+  <path class="ln" d="M780,340 V210" marker-end="url(#ah)"/>
+  <path class="ln" d="M1120,340 V185 H840" marker-end="url(#ah)"/>
+  <path class="ln" d="M980,400 H840" marker-end="url(#ah)"/>
+  <path class="ln" d="M1120,460 V590" marker-end="url(#ah)"/>
+  <path class="ln" d="M700,460 V590" marker-end="url(#ah)"/>
+  <path class="ln" d="M130,210 V650 H560" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ln" d="M840,650 H980" marker-end="url(#ah)"/>
+  <path class="ln" d="M1180,710 V840" marker-end="url(#ah)"/>
+  <path class="ln" d="M1040,710 V760 H700 V840" stroke-dasharray="7 5" marker-end="url(#ah)"/>
+  <path class="ln" d="M980,900 H840" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+  <!-- 상자 -->
+  <g>
+    <rect class="box" x="30" y="90" width="200" height="120" rx="22"/>
+    <text class="t" x="130" y="159">User</text>
+
+    <rect class="box" x="560" y="90" width="280" height="120" rx="22"/>
+    <text class="t" x="700" y="145">생성기</text>
+    <text class="s" x="700" y="175">generate.py</text>
+
+    <rect class="box" x="1400" y="90" width="280" height="120" rx="22"/>
+    <text class="t" x="1540" y="145">Ollama 모델</text>
+    <text class="s" x="1540" y="175">qwen · gemma</text>
+
+    <rect class="box" x="560" y="340" width="280" height="120" rx="22"/>
+    <text class="t" x="700" y="395">검사기</text>
+    <text class="s" x="700" y="425">program_check.py</text>
+
+    <rect class="box" x="980" y="340" width="280" height="120" rx="22"/>
+    <text class="t" x="1120" y="395">물체·위치 정보</text>
+    <text class="s" x="1120" y="425">objects.yaml (고정 좌표)</text>
+
+    <rect class="box" x="560" y="590" width="280" height="120" rx="22"/>
+    <text class="t" x="700" y="645">실행기</text>
+    <text class="s" x="700" y="675">run_program.py</text>
+
+    <rect class="box" x="980" y="590" width="280" height="120" rx="22"/>
+    <text class="t" x="1120" y="645">Skill</text>
+    <text class="s" x="1120" y="675">pick · place · move_home</text>
+
+    <rect class="box" x="560" y="840" width="280" height="120" rx="22"/>
+    <text class="t" x="700" y="895">Robot</text>
+    <text class="s" x="700" y="925">현재: MuJoCo (실기 M1013 시작 전)</text>
+
+    <rect class="box" x="980" y="840" width="280" height="120" rx="22"/>
+    <text class="t" x="1120" y="895">Controller</text>
+    <text class="s" x="1120" y="925">현재: 두산 에뮬레이터</text>
+  </g>
+
+  <!-- 선 라벨 -->
+  <g>
+    <rect class="lb" x="262" y="100" width="256" height="50"/>
+    <text class="lt" x="390" y="114">지시문</text>
+    <text class="lt" x="390" y="136">“pick red cube, place blue hole”</text>
+
+    <rect class="lb" x="300" y="170" width="180" height="30"/>
+    <text class="lt" x="390" y="185">수행 불가 · 생성 실패</text>
+
+    <rect class="lb" x="1010" y="115" width="220" height="30"/>
+    <text class="lt" x="1120" y="130">HTTP: 프롬프트 ↔ 답</text>
+
+    <rect class="lb" x="562" y="260" width="116" height="30"/>
+    <text class="lt" x="620" y="275">스킬 프로그램</text>
+
+    <rect class="lb" x="690" y="260" width="190" height="30"/>
+    <text class="lt" x="785" y="275">오류 → 재생성 (최대 3회)</text>
+
+    <rect class="lb" x="1050" y="247" width="140" height="30"/>
+    <text class="lt" x="1120" y="262">물체·위치 이름</text>
+
+    <rect class="lb" x="882" y="385" width="56" height="30"/>
+    <text class="lt" x="910" y="400">이름</text>
+
+    <rect class="lb" x="1092" y="510" width="56" height="30"/>
+    <text class="lt" x="1120" y="525">좌표</text>
+
+    <rect class="lb" x="620" y="510" width="160" height="30"/>
+    <text class="lt" x="700" y="525">프로그램 파일 저장</text>
+
+    <rect class="lb" x="225" y="635" width="210" height="30"/>
+    <text class="lt" x="330" y="650">단계 확인 후 실행 (y/N)</text>
+
+    <rect class="lb" x="868" y="635" width="84" height="30"/>
+    <text class="lt" x="910" y="650">스킬 호출</text>
+
+    <rect class="lb" x="1118" y="778" width="124" height="30"/>
+    <text class="lt" x="1180" y="793">movej / movel</text>
+
+    <rect class="lb" x="765" y="745" width="210" height="30"/>
+    <text class="lt" x="870" y="760">그리퍼 토픽 (컨트롤러 우회)</text>
+  </g>
+
+  <!-- 아직 없는 것 -->
+  <rect x="30" y="790" width="440" height="170" rx="10" fill="#FFF8E6" stroke="#C8A24A" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <text x="50" y="822" font-size="17" font-weight="700" fill="#6B5210">아직 없는 것 (그림에 넣지 않음)</text>
+  <text x="50" y="856" font-size="15" fill="#333">· 카메라·VLM 인식 → 물체·위치 정보</text>
+  <text x="50" y="884" font-size="15" fill="#333">· 로봇 실행 결과 → 생성기 되먹임</text>
+  <text x="50" y="912" font-size="15" fill="#333">· 지시문과 프로그램의 대조 검사</text>
+  <text x="50" y="940" font-size="15" fill="#333">· 실기 M1013 과 실기용 그리퍼 경로</text>
+</svg>
