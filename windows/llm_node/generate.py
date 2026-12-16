@@ -1,7 +1,7 @@
 """지시문 → C++ 동작 코드 (motion.h 를 쓰는 motion() 함수 하나).
 
-LLM 에는 로봇 API 설명과 이름 목록만 보낸다. 나온 코드는 cpp_check(허용한 문법만) → dry_run(빌드와 모의 실행)을
-거치고, 걸리면 오류를 돌려주며 다시 만든다. 파일로 저장만 하고 로봇은 움직이지 않는다.
+LLM 에는 로봇 API 설명과 이름 목록만 보낸다. 나온 코드는 cpp_check(허용한 문법만) → dry_run(빌드와 모의 실행) →
+cross_build(심PC 용 so)를 거치고, 걸리면 오류를 돌려주며 다시 만든다. 파일로 저장만 하고 로봇은 움직이지 않는다.
 
 사용: python generate.py "pick red cube, place blue hole"
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 import cpp_check
+import cross_build
 import dry_run
 
 HERE = Path(__file__).resolve().parent
@@ -116,13 +117,22 @@ def chat(model: str, messages: list[dict]) -> str:
         return json.loads(r.read())["message"]["content"]
 
 
-def generate(task: str, model: str, scene: dict, messages: list[dict] | None = None) -> dict:
-    """status: ok / refused / failed. ok 이면 code, steps(모의 실행 동작), pairs(집어서 놓은 쌍)가 있다.
-    messages 에 앞 대화를 주면 이어서 고친다 (심PC 빌드 오류를 돌려줄 때)."""
+def build_so(code: str) -> str:
+    """심PC 로 보낼 so 를 generated/so/ 에 만들고 경로를 돌려준다."""
+    folder = HERE / "generated" / "so"
+    folder.mkdir(parents=True, exist_ok=True)
+    source = folder / f"{datetime.now():%Y%m%d_%H%M%S_%f}.cpp"
+    source.write_text(code + "\n", encoding="utf-8")
+    return str(cross_build.build(source, source.with_suffix(".so")))
+
+
+def generate(task: str, model: str, scene: dict) -> dict:
+    """status: ok / refused / failed. ok 이면 code, so(code 를 빌드한 파일 경로), steps(모의 실행 동작),
+    pairs(집어서 놓은 쌍)가 있다."""
     # 심PC 가 보내지 않은 제한은 scene.yaml 의 값을 쓴다
     scene = {**scene, "limits": {**load_scene()["limits"], **scene["limits"]}}
     names = [*scene["objects"], *scene["places"]]
-    messages = messages or [{"role": "user", "content": PROMPT.format(
+    messages = [{"role": "user", "content": PROMPT.format(
         objects=", ".join(scene["objects"]), places=", ".join(scene["places"]), task=task)}]
     result = {"status": "failed", "task": task, "model": model, "attempts": []}
     for _ in range(MAX_ATTEMPTS):
@@ -139,12 +149,11 @@ def generate(task: str, model: str, scene: dict, messages: list[dict] | None = N
             cpp_check.check(code, names)
             steps = dry_run.trace(code, scene)
             pairs = dry_run.analyze(steps, scene)
-            return {**result, "status": "ok", "code": code, "steps": steps, "pairs": pairs,
-                    "messages": messages + [{"role": "assistant", "content": reply}]}
+            return {**result, "status": "ok", "code": code, "so": build_so(code), "steps": steps, "pairs": pairs}
         except cpp_check.UnknownNameError as e:
             entry["error"] = str(e)
             return result
-        except (cpp_check.CheckError, dry_run.BuildError, dry_run.MotionError) as e:
+        except (cpp_check.CheckError, dry_run.BuildError, dry_run.MotionError, cross_build.CrossBuildError) as e:
             entry["error"] = f"{type(e).__name__}: {e}"
         messages += [{"role": "assistant", "content": reply},
                      {"role": "user", "content": f"The code was rejected: {entry['error']}\nFix it and output only the code."}]
@@ -174,7 +183,7 @@ def main() -> int:
     (out / f"{stem}.cpp").write_text(r["code"] + "\n", encoding="utf-8")
     print(r["code"])
     print("\n모의 실행:", *("  " + " ".join(s) for s in r["steps"]), sep="\n")
-    print("집어서 놓은 것:", r["pairs"], "\n저장:", out / f"{stem}.cpp")
+    print("집어서 놓은 것:", r["pairs"], "\n저장:", out / f"{stem}.cpp", "\nso:", r["so"])
     return 0
 
 

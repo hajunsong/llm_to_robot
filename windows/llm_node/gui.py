@@ -28,14 +28,12 @@ from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import Float64MultiArray
 
 import generate
-from robot_link import RobotLink, tip_height
+from robot_link import GRIPPER_CLOSED, GRIPPER_TOPIC, RobotLink, tip_height
 
 CAMERAS = {"전체 뷰 (로봇)": "/dsr01/mj/d435/overview/color", "손목 카메라 (D435)": "/camera/camera/color/image_raw"}
 ARM_TOPIC = "/dsr01/joint_states"
 SIM_TOPIC = "/dsr01/mj/joint_states"  # 팔과 그리퍼 관절이 함께 들어 있다
-GRIPPER_TOPIC = "/dsr01/mj/left_knuckle_position_controller/commands"
 GRIPPER_JOINT = "left_driver_joint"
-GRIPPER_CLOSED = 0.8  # rad
 GRIPPER_WIDTH = 85    # mm, 2F-85 최대 폭
 WINDOW_FILE = Path(__file__).resolve().parent / "gui_window.ini"  # 마지막 창 크기와 위치
 OBSERVE_SPEED = 30    # 관찰 자세로 갈 때의 관절 속도 [deg/s]
@@ -154,12 +152,13 @@ class GripperView(QWidget):
 class JogPanel(QGroupBox):
     """조그 모드. 제목의 체크를 켜야 버튼이 눌린다. 누르는 동안 움직이고, 떼면 멈춘다."""
     command = pyqtSignal(int, int, float)  # jog_axis, move_reference, 속도 [%] (0 이면 정지)
+    gripper = pyqtSignal(float)            # 속도 [%]. + 닫기, - 열기, 0 정지
 
     def __init__(self):
         super().__init__("조그 모드")
         self.setCheckable(True)
         self.setChecked(False)
-        self.active = None  # 움직이는 중인 (jog_axis, move_reference)
+        self.active = None  # 움직이는 중인 (jog_axis, move_reference), 그리퍼면 "gripper"
         self.mode, self.speed, self.note = QComboBox(), QSpinBox(), QLabel("누르는 동안 움직이고, 떼면 멈춥니다.\n높이 제한이 없으니 테이블에 주의하세요.")
         self.mode.addItems(JOG_MODES)
         self.speed.setRange(1, JOG_MAX)
@@ -182,8 +181,16 @@ class JogPanel(QGroupBox):
                 b.released.connect(self.stop)
                 grid.addWidget(b, i + 2, col)
                 self.buttons.append(b)
-        grid.addWidget(self.note, 8, 0, 1, 3)
-        grid.setRowStretch(9, 1)
+        grid.addWidget(QLabel("그리퍼"), 8, 0)
+        for col, (text, sign) in enumerate((("열기", -1), ("닫기", 1)), start=1):
+            b = QPushButton(text)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.pressed.connect(lambda sign=sign: self.begin_gripper(sign))
+            b.released.connect(self.stop)
+            grid.addWidget(b, 8, col)
+            self.buttons.append(b)
+        grid.addWidget(self.note, 9, 0, 1, 3)
+        grid.setRowStretch(10, 1)
         self.mode.currentTextChanged.connect(self.change_mode)
         self.toggled.connect(self.stop)
         self.change_mode()
@@ -199,10 +206,17 @@ class JogPanel(QGroupBox):
         self.active = (first + index, reference)
         self.command.emit(*self.active, float(sign * self.speed.value()))
 
+    def begin_gripper(self, sign):
+        self.stop()
+        self.active = "gripper"
+        self.gripper.emit(float(sign * self.speed.value()))
+
     def stop(self):
-        if self.active:
-            axis_reference, self.active = self.active, None
-            self.command.emit(*axis_reference, 0.0)
+        active, self.active = self.active, None
+        if active == "gripper":
+            self.gripper.emit(0.0)
+        elif active:
+            self.command.emit(*active, 0.0)
 
     def check_held(self):
         """버튼 밖으로 끌어낸 뒤 떼면 released 신호가 오지 않을 수 있어, 눌린 버튼이 없으면 멈춘다."""
@@ -219,7 +233,6 @@ class Window(QWidget):
         self.started = None
         self.result = None        # 마지막으로 만든 코드
         self.live_scene = False   # 심PC 의 물체 목록으로 만든 코드인지
-        self.fixes = 0            # 심PC 빌드 오류로 다시 만든 횟수
         self.link = RobotLink(receiver.node)
         self.setWindowTitle("LLM to Robot")
         self.resize(1400, 900)
@@ -277,6 +290,9 @@ class Window(QWidget):
         self.run.setEnabled(False)
         self.run.setToolTip("아래 코드를 심PC 로 보내 로봇을 움직입니다")
         self.run.clicked.connect(self.execute)
+        self.reset = QPushButton("리셋")
+        self.reset.setToolTip("큐브 3개와 구멍 2개를 무작위 위치로 옮깁니다. 로봇은 그리퍼를 열고 관찰 자세로 갑니다")
+        self.reset.clicked.connect(self.link.reset)
         self.task.returnPressed.connect(lambda: self.start())
         self.make.clicked.connect(lambda: self.start())
         self.generated.connect(self.finish)
@@ -292,7 +308,7 @@ class Window(QWidget):
         self.link_note = QLabel()      # 심PC 연결 상태
         self.link.note.connect(self.robot_command.setText)
         self.link.finished.connect(self.executed)
-        for w in (self.task, self.make, self.run, self.halt):
+        for w in (self.task, self.make, self.run, self.reset, self.halt):
             command.addWidget(w)
         self.state = QLabel("명령을 입력하세요. 코드를 만든 뒤 로봇 실행을 눌러야 로봇이 움직입니다.")
         self.state.setWordWrap(True)
@@ -309,6 +325,7 @@ class Window(QWidget):
         self.jog = JogPanel()
         self.jog.setFixedWidth(200)
         self.jog.command.connect(self.send_jog)
+        self.jog.gripper.connect(self.link.jog_gripper)
         bottom.addWidget(self.jog)
         side = QWidget()
         side.setLayout(status)
@@ -368,12 +385,10 @@ class Window(QWidget):
 
     # ---- 명령 → 코드 ----
 
-    def start(self, fix=None):
-        """fix: 심PC 빌드 오류를 돌려주며 이어서 고칠 때의 앞 대화."""
-        task = self.result["task"] if fix else self.task.text().strip()
+    def start(self):
+        task = self.task.text().strip()
         if not task or self.started:
             return
-        self.fixes = self.fixes + 1 if fix else 0
         self.result = None
         self.run.setEnabled(False)
         self.live_scene = self.link.scene is not None
@@ -383,11 +398,11 @@ class Window(QWidget):
         self.task.setEnabled(False)
         self.code.clear()
         self.steps.clear()
-        threading.Thread(target=self._generate, args=(task, scene, fix), daemon=True).start()
+        threading.Thread(target=self._generate, args=(task, scene), daemon=True).start()
 
-    def _generate(self, task, scene, fix):
+    def _generate(self, task, scene):
         try:
-            r = generate.generate(task, generate.DEFAULT_MODEL, scene, fix)
+            r = generate.generate(task, generate.DEFAULT_MODEL, scene)
             out = generate.HERE / "generated"
             out.mkdir(exist_ok=True)
             stem = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -408,7 +423,7 @@ class Window(QWidget):
         tries = "\n".join(f"[시도 {i}] {a['error'] or '통과'}" for i, a in enumerate(r["attempts"], start=1))
         if r["status"] == "ok":
             pairs = ", ".join(f"{a} → {b}" for a, b in r["pairs"]) or "없음"
-            self.state.setText(f"코드 생성됨, 모의 실행 통과 ({seconds:.0f}초). 집어서 놓은 것: {pairs}. "
+            self.state.setText(f"코드 생성됨, 모의 실행과 so 빌드 통과 ({seconds:.0f}초). 집어서 놓은 것: {pairs}. "
                                f"저장: generated/{r['file']}.cpp")
             self.result = r
             if not self.live_scene:
@@ -428,15 +443,16 @@ class Window(QWidget):
 
     def execute(self):
         if self.result and self.live_scene:  # 버튼이 꺼지기 전에 눌릴 수 있다
-            self.link.execute(self.result["code"])
+            self.link.execute(self.result["so"])
 
-    def executed(self, stage, detail):
-        text = {"done": "실행을 마쳤습니다", "failed": "실행이 중단됐습니다", "busy": "심PC 가 다른 코드를 실행 중이라 거부했습니다",
-                "build_failed": "심PC 에서 빌드하지 못했습니다 (로봇은 움직이지 않음)"}.get(stage, "결과를 알 수 없습니다")
+    def executed(self, kind, stage, detail):
+        if kind == "reset":
+            text = {"done": "물체를 다시 배치했습니다", "failed": "물체 배치가 중단됐습니다",
+                    "busy": "심PC 가 다른 작업 중이라 거부했습니다"}.get(stage, "결과를 알 수 없습니다")
+            self.robot_command.setText(f"{text}: {detail}" if detail else text)
+            return
+        text = {"done": "실행을 마쳤습니다", "failed": "실행이 중단됐습니다", "busy": "심PC 가 다른 코드를 실행 중이라 거부했습니다"}.get(stage, "결과를 알 수 없습니다")
         self.robot_command.setText(f"{text}: {detail}" if detail else text)
-        if stage == "build_failed" and self.result and self.fixes < generate.MAX_ATTEMPTS - 1:
-            self.start(self.result["messages"] + [{"role": "user", "content":
-                       f"The code did not compile on the robot PC:\n{detail[:1500]}\nFix it and output only the code."}])
 
     # ---- 상태 표시 ----
 
@@ -466,6 +482,7 @@ class Window(QWidget):
         self.observe_note.setText("관찰 자세: " + (", ".join(f"{d:.1f}" for d in pose) if pose else "심PC 에서 받지 못함")
                                   + "\n찾은 물체: " + (", ".join([*scene["objects"], *scene["places"]]) if scene else "-"))
         self.run.setEnabled(idle and self.link.runner_ready() and self.live_scene and self.result is not None)
+        self.reset.setEnabled(self.link.can_reset())
         self.link_note.setText(self.link.describe())
         for (bar, value), (_, rad) in zip(self.joints, joints):
             bar.setEnabled(live)
@@ -491,6 +508,8 @@ class Window(QWidget):
                 lines.append("그리퍼 관절을 찾지 못함: " + (", ".join(fingers) or "팔 관절만 있음"))
         if command is not None and command.data:
             lines.append(f"마지막 명령: {command.data[0]:.2f} rad ({'닫기' if command.data[0] > 0.4 else '열기'})")
+        self.link.finger = fingers.get(GRIPPER_JOINT) if ratio is not None else None
+        self.link.finger_command = command.data[0] if command is not None and command.data else None
         self.gripper_view.set_ratio(ratio)
         self.gripper_note.setText("\n".join(lines))
 

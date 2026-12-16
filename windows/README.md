@@ -14,6 +14,7 @@ Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다. 
 | 기본 모델 | `qwen4:35b-a3b`, 생각(thinking) 수준은 모델 기본값(high). 2026-12-14 사용자 결정 |
 | 받아 둔 다른 모델 | `gemma3:12b`, `qwen2.5-coder:14b`, `qwen3:8b` (비교용) |
 | ROS2 | Jazzy (2026-01-28 Windows 바이너리), 저장소 아래 `pixi_ws/`. `dsr_msgs2` 포함 |
+| 크로스 컴파일러 | Zig 0.17.1, 저장소 아래 `cross_ws/`. 생성된 C++ 를 심PC 용 so 로 빌드 |
 
 ## 모델 측정값 (RTX 4080 16GB, RAM 32GB)
 
@@ -152,6 +153,39 @@ Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*\pixi_ws\*'
   Get-NetFirewallRule | Set-NetFirewallRule -RemoteAddress <LAN 대역>/24
 ```
 
+## so 크로스 컴파일 (2026-12-16)
+
+LLM 이 만든 C++ 코드를 이 PC 에서 Linux 용 so 로 빌드하고, so 파일만 심PC 로 보냅니다(초안 16). 심PC 에는 컴파일할 소스가 가지 않습니다.
+
+```text
+LLM → C++ 코드 → 검사(cpp_check) → 모의 실행(dry_run, Visual Studio) → so 빌드(cross_build, Zig) → 사람 확인 → /motion/request 의 "so"
+                     └────────────── 걸리면 오류를 돌려주며 다시 생성 ──────────────┘
+```
+
+- `/motion/request` 의 내용은 `{"id", "so"}` 이고 `so` 는 파일을 base64 로 적은 문자열입니다. 예제의 so 는 약 217 KB 입니다.
+- 사람이 확인하기 전에 so 를 만들어 두므로, 화면에서 확인한 코드와 보내는 so 가 같습니다. 파일은 `llm_node/generated/so/` 에 남습니다.
+- C++ 기본 라이브러리는 so 안에 들어갑니다. so 가 쓰는 것은 심PC 의 libc 뿐이고, 빌드 대상은 심PC 의 glibc 2.39 입니다. 심PC 의 OS 를 바꾸면 `cross_build.py` 의 `TARGET` 을 맞춥니다.
+- 빌드 시간은 새 코드가 약 0.8초, 같은 코드를 다시 빌드하면 약 0.4초입니다. 설치 뒤 첫 빌드는 더 걸립니다.
+- 심PC 는 so 의 내용을 검사할 수 없습니다. 심PC 에서 막는 것은 so 를 돌리는 프로세스의 접근 제한(파일, 네트워크, 새 프로세스)과 실행기의 이동 제한입니다.
+
+LLM 없이 C++ 파일을 빌드해 보내 볼 때는 `pixi_ws` 폴더에서 아래처럼 합니다. 기본은 도메인 77 의 가짜 로봇 실행기이고, `--robot` 을 주면 지금 도메인의 실행기로 보내 **로봇이 움직입니다**.
+
+```powershell
+pixi run .\ros2env.bat python ..\windows\llm_node\send_so.py ..\motion\examples\pick_red_place_blue_hole.cpp
+```
+
+2026-12-16 에 심PC 의 가짜 로봇 실행기로 확인한 결과입니다.
+
+| 코드 | 결과 |
+|---|---|
+| 예제 (빨간 큐브 → 파란 구멍) | `done` |
+| 없는 이름 (`unknown_name`) | `failed`, 찾을 수 없음: purple_cube |
+| 범위 밖 이동 (`limit_range`) | `failed`, x=950 이 범위 밖 |
+| `segfault` | `failed`, signal=11. 실행기는 계속 동작 |
+| `infinite_loop` | `failed`, 10초 뒤 시간 초과. 정지를 보내면 바로 멈춤 |
+
+같은 날 시뮬레이션에서도 모델PC 가 만든 so 로 파란 큐브를 노란 구멍에 넣었습니다(`done`, 45초).
+
 ## 다시 설치할 때
 
 ```powershell
@@ -161,6 +195,17 @@ winget install --id Ollama.Ollama -e
 ollama pull qwen4:35b-a3b    # 기본 모델, 36 GB
 # 관리자 PowerShell에서 방화벽 범위를 좁힙니다
 Set-NetFirewallRule -DisplayName 'ollama.exe' -EdgeTraversalPolicy Block -RemoteAddress <LAN 대역>/24
+```
+
+### 크로스 컴파일러 (Zig)
+
+`cross_ws/` 는 저장소에 올라가지 않으므로 다시 받습니다. 받는 파일은 100 MB, 풀면 약 400 MB 이고 빌드 캐시도 `cross_ws\cache` 에 쌓입니다.
+
+```powershell
+mkdir <저장소>\cross_ws; cd <저장소>\cross_ws
+# SHA256 b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e
+curl.exe -L -O https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip
+Expand-Archive zig-x86_64-windows-0.17.1.zip -DestinationPath .
 ```
 
 ### ROS2 Jazzy

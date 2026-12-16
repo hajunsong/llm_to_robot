@@ -21,3 +21,6 @@ eval/results/
 windows/llm_node/gui_window.ini
 # 지시문마다 쌓이는 생성 코드와 평가 기록
 windows/llm_node/generated/
+
+# 크로스 컴파일러 (zig) 와 빌드 캐시
+cross_ws/

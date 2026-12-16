@@ -17,9 +17,10 @@ from dsr_msgs2.srv import GetRobotSystem, MoveJoint, MoveStop
 from PyQt5.QtCore import QObject, pyqtSignal
 from rclpy.action import ActionClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from std_msgs.msg import String
+from std_msgs.msg import Float64MultiArray, String
 from unique_identifier_msgs.msg import UUID
 
+import cross_build
 from llm_node import ACCEPT_TIMEOUT, FINAL, RUN_TIMEOUT
 
 STOP_MODE = 1         # DR_QSTOP
@@ -28,6 +29,9 @@ ARRIVED = 0.5         # 이 각도 [deg] 안이면 도착
 STEADY = 0.2          # 이 시간 [s] 동안 관절이 그대로면 멈춘 것으로 본다
 REPLY_TIMEOUT = 3.0   # 서비스 응답을 기다리는 시간 [s]
 KEEPALIVE = 0.03      # 조그 중 생존 신호 간격 [s]. 200 ms 동안 끊기면 로봇이 스스로 멈춘다
+GRIPPER_TOPIC = "/dsr01/mj/left_knuckle_position_controller/commands"
+GRIPPER_CLOSED = 0.8  # 다 닫은 값 [rad]. 0 이면 다 연 것
+GRIPPER_RATE = 1.6    # 조그 속도 100 % 일 때 [rad/s]
 TRAVEL_Z = 110        # 손끝이 이보다 낮으면 [mm] 관절 이동을 막는다 (물체를 칠 수 있다)
 
 
@@ -40,7 +44,7 @@ def tip_height(deg):
 
 class RobotLink(QObject):
     note = pyqtSignal(str)            # 화면에 보여 줄 문구
-    finished = pyqtSignal(str, str)   # 코드 실행이 끝남: stage, detail
+    finished = pyqtSignal(str, str, str)  # 심PC 작업이 끝남: kind, stage, detail
     _status = pyqtSignal(str)         # 아래 넷은 ROS 스레드 → 화면 스레드
     _replied = pyqtSignal(str, object)
     _jog_ended = pyqtSignal(object, str)
@@ -52,10 +56,13 @@ class RobotLink(QObject):
         self.observe = None       # 실행기가 쓰는 관찰 자세, 관절각 [deg]
         self.setting = None       # 관찰 자세 변경 요청 (id, 보낸 시각)
         self.system = None        # 0 실제, 1 가상, None 모름
-        self.run = None           # 내가 보낸 실행 {"id", "sent", "accepted"}
+        self.run = None           # 심PC 실행기에 시킨 작업 {"id", "kind": "code"/"reset", "sent", "accepted"}
         self.other = None         # 다른 프로그램이 시킨 실행 (id, 마지막 소식 시각)
         self.move = None          # 관절 이동 {"target", "until"}
         self.jogging = None       # 조그 {"id", "handle", "released"}
+        self.gripping = None      # 그리퍼 조그 {"target", "rate", "at"}
+        self.finger = None        # 지금 그리퍼 각도 [rad]
+        self.finger_command = None  # 그리퍼에 마지막으로 간 명령 [rad] (누가 보냈든)
         self.joints = None        # 지금 관절각 [deg]
         self.changed = 0.0        # 관절이 마지막으로 움직인 시각
         self.checked = 0.0        # robot_system 을 마지막으로 물은 시각
@@ -77,12 +84,14 @@ class RobotLink(QObject):
         node.create_subscription(String, "/motion/observe", lambda m: self._observed.emit(m.data), latched)
         self.set_observe = node.create_publisher(String, "/motion/set_observe", reliable)
         self.request = node.create_publisher(String, "/motion/request", reliable)
+        self.reset_request = node.create_publisher(String, "/motion/reset", reliable)
         self.halt = node.create_publisher(String, "/motion/stop", reliable)
         self.services = {
             "system": node.create_client(GetRobotSystem, "/dsr01/system/get_robot_system"),
             "move": node.create_client(MoveJoint, "/dsr01/motion/move_joint"),
             "stop": node.create_client(MoveStop, "/dsr01/motion/move_stop"),
         }
+        self.gripper = node.create_publisher(Float64MultiArray, GRIPPER_TOPIC, 10)
         self.jog_client = ActionClient(node, JogH2r, "/dsr01/motion/jog_h2r")
         self.keepalive = node.create_publisher(
             UUID, "/dsr01/motion/h2r_keepalive", QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT))
@@ -110,6 +119,8 @@ class RobotLink(QObject):
         if self.system != VIRTUAL:
             return "실제 로봇이라 움직이는 명령을 막음"
         if self.run or self.other:
+            if self.run and self.run["kind"] == "reset":
+                return "물체 다시 배치하는 중"
             return "코드 실행 중" + ("" if self.run else " (다른 프로그램이 시킨 것)")
         if self.joints is None:
             return "로봇 상태가 들어오지 않음"
@@ -120,13 +131,27 @@ class RobotLink(QObject):
 
     # ---- 명령 ----
 
-    def execute(self, source):
+    def execute(self, so):
+        """so: 생성된 코드를 빌드한 파일 경로."""
         if not (self.can_move() and self.runner_ready()):
             return self._refuse()
+        self._send(self.request, "code", so=cross_build.encode(so))
+        self.note.emit("빌드한 코드(so)를 심PC 로 보냈습니다")
+
+    def can_reset(self):
+        return self.idle() and self.reset_request.get_subscription_count() > 0
+
+    def reset(self):
+        """심PC 에 큐브와 구멍을 무작위 위치로 옮겨 달라고 한다. 로봇은 그리퍼를 열고 관찰 자세로 간다."""
+        if not (self.can_move() and self.can_reset()):
+            return self._refuse()
+        self._send(self.reset_request, "reset")
+        self.note.emit("물체를 다시 배치해 달라고 심PC 로 보냈습니다")
+
+    def _send(self, publisher, kind, **content):
         rid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        self.run = {"id": rid, "sent": time.monotonic(), "accepted": False}
-        self.request.publish(String(data=json.dumps({"id": rid, "source": source}, ensure_ascii=False)))
-        self.note.emit("코드를 심PC 로 보냈습니다")
+        self.run = {"id": rid, "kind": kind, "sent": time.monotonic(), "accepted": False}
+        publisher.publish(String(data=json.dumps({"id": rid, **content}, ensure_ascii=False)))
 
     def change_observe(self):
         """지금 자세를 실행기의 관찰 자세로 바꿔 달라고 보낸다. 로봇은 움직이지 않는다."""
@@ -179,6 +204,18 @@ class RobotLink(QObject):
 
         future.add_done_callback(accepted)
 
+    def jog_gripper(self, speed):
+        """speed [%], + 는 닫기, - 는 열기. 0 이면 지금 자리에서 멈춘다."""
+        self.gripping = None
+        if speed == 0:
+            return
+        if not self.idle() or self.jogging or self.finger is None:
+            return self._refuse()
+        start = self.finger
+        if speed > 0 and self.finger_command is not None:
+            start = max(start, self.finger_command)  # 물체를 물고 있을 때 쥐는 힘이 풀리지 않게
+        self.gripping = {"target": start, "rate": speed / 100 * GRIPPER_RATE, "at": time.monotonic()}
+
     def _end_jog(self):
         jog = self.jogging
         if jog and not jog["released"]:
@@ -199,6 +236,7 @@ class RobotLink(QObject):
         quiet: 정지한 이유를 따로 알릴 때. "정지했습니다" 가 그 안내를 덮지 않게 한다."""
         self.quiet = quiet
         self._end_jog()
+        self.gripping = None
         # 실행기는 일하는 중이면 id 와 상관없이 멈추고, 쉬는 중이면 무시한다
         self.halt.publish(String(data=json.dumps({"id": self.run["id"] if self.run else ""})))
         self.move = None
@@ -271,8 +309,8 @@ class RobotLink(QObject):
             self.other = None
 
     def _finish(self, stage, detail):
-        self.run = None
-        self.finished.emit(stage, detail)
+        kind, self.run = self.run["kind"], None
+        self.finished.emit(kind, stage, detail)
 
     # ---- 주기 확인 ----
 
@@ -317,6 +355,14 @@ class RobotLink(QObject):
             elif now > self.move["until"]:
                 self.stop(quiet=True)
                 self.note.emit("관찰 자세에 도착하지 못해 정지를 보냈습니다")
+
+        if self.gripping and not self.idle():
+            self.gripping = None
+        if self.gripping:
+            g = self.gripping
+            g["target"] = min(max(g["target"] + g["rate"] * min(now - g["at"], 0.2), 0.0), GRIPPER_CLOSED)
+            g["at"] = now
+            self.gripper.publish(Float64MultiArray(data=[g["target"]]))
 
         if self.jogging and self.jogging["released"] and now - self.jogging["released"] > 1:
             self.jogging = None
