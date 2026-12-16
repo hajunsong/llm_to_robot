@@ -1,6 +1,6 @@
 // 모델PC 와의 ROS2 연결. 모두 std_msgs/String 이고 내용은 JSON.
 //   /motion/scene   (보냄) 물체·위치 좌표와 제한
-//   /motion/request (받음) {"id", "so"} 모델PC 가 빌드한 so (base64), 또는 {"id", "source"} C++ 코드
+//   /motion/request (받음) {"id", "so"} 모델PC 가 빌드한 so (base64)
 //   /motion/reset   (받음) {"id"} 시뮬레이션의 큐브와 홀을 무작위로 옮기기. 회신은 /motion/status
 //   /motion/status  (보냄) {"id", "stage", "detail"}
 //   /motion/stop    (받음) {"id"}
@@ -22,10 +22,8 @@
 #include "scene.h"
 
 struct MotionRequest {
-    enum Kind { Source, So, Reset };
-    std::string id;
-    Kind kind;
-    std::string data;  // Source 면 C++ 코드, So 면 base64, Reset(물체만 옮기기)이면 비어 있다
+    std::string id, so;  // so 는 base64
+    bool reset = false;  // true 면 so 없이 물체만 옮긴다
 };
 
 class RosLink {

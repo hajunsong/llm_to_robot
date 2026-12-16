@@ -89,27 +89,6 @@ for f in (MOTION / "include").iterdir():
 check("버전 불일치", GOOD, r"run=2", 0, include=old)
 check("정상 (마지막)", GOOD, r" ok run=0", GOOD_CALLS)
 
-# 네트워크로 받은 코드의 검사
-H = '#include "motion.h"\n'
-BODY = "void motion(Robot& robot, Gripper& gripper, Cam& cam) { gripper.open(); }\n"
-for title, code, want in [
-    ("예제", GOOD.read_text(), ""),
-    ("주석과 문자열 속의 #", H + "// # 1번\n/* #include <x> */\n" + BODY + 'const char* s = "#1";\n', ""),
-    ("다른 include", H + "#include <cstdio>\n" + BODY, "전처리"),
-    ("절대 경로 include", H + '#include "/etc/passwd"\n' + BODY, "전처리"),
-    ("주석 뒤의 include", H + '/* */ #include "/etc/passwd"\n' + BODY, "전처리"),
-    ("%: 로 쓴 include", H + '%:include "/etc/passwd"\n' + BODY, "전처리"),
-    ("define", H + "#define X 1\n" + BODY, "전처리"),
-    ("줄 이어 쓰기", H + '#\\\ninclude "/etc/passwd"\n' + BODY, "줄 끝"),
-    ("asm", H + 'asm(".incbin \\"/etc/passwd\\"");\n' + BODY, "쓸 수 없는 이름"),
-    ("__asm__", H + '__asm__("nop");\n' + BODY, "쓸 수 없는 이름"),
-    ("raw 문자열", H + 'const char* s = R"(x)";\n' + BODY, "raw"),
-]:
-    got = subprocess.run([ROOT / "build/source_check"], input=code, capture_output=True, text=True).stdout
-    ok = got.startswith(want) and bool(got) == bool(want)
-    fails += not ok
-    print(f"{'PASS' if ok else 'FAIL'} 코드 검사, {title}: {got or '통과'}")
-
 runner.stdin.write("quit\n")
 runner.wait(5)
 print("실패", fails)

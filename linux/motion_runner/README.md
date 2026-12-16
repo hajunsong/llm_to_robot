@@ -1,10 +1,10 @@
 # motion_runner: C++ 동작 코드(so) 실행기
 
-모델PC 가 빌드한 동작 so 를 ROS2 로 받아, 계속 떠 있는 실행기가 읽어 실행합니다. C++ 코드를 받아 여기서 빌드할 수도 있습니다. 지금은 시뮬레이션에서만 씁니다. 실기에 연결되어 있으면 시작하지 않습니다.
+모델PC 가 빌드한 동작 so 를 ROS2 로 받아, 계속 떠 있는 실행기가 읽어 실행합니다. 빌드는 모델PC 에서 합니다. 지금은 시뮬레이션에서만 씁니다. 실기에 연결되어 있으면 시작하지 않습니다.
 
 ```text
 모델PC ── /motion/request ──▶ motion_runner (계속 떠 있음, 로봇 연결과 제한을 가짐)
-       ◀── /motion/status ──      │  so 형식 확인(코드면 검사하고 빌드) → so 하나마다 새로 띄움
+       ◀── /motion/status ──      │  so 형식 확인 → so 하나마다 새로 띄움
                                   └─ motion_child ── dlopen(so) → run(&api)
                                          movej/movel/gripper/locate 는 소켓으로 motion_runner 에 요청
 ```
@@ -19,7 +19,7 @@ cd linux/motion_runner
 cmake -S . -B build && cmake --build build
 
 # 로봇 없이 확인
-python3 tests/run_fake.py        # so 실행, 제한, 코드 검사 (ROS 없이도 빌드되고 돈다)
+python3 tests/run_fake.py        # so 실행, 제한 (ROS 없이도 빌드되고 돈다)
 python3 tests/run_ros_fake.py    # /motion/* 토픽 약속
 
 # 시뮬레이션. 터미널을 나눠 차례로 띄운다
@@ -47,7 +47,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 | 토픽 | 방향 | 내용 |
 |---|---|---|
 | `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm) |
-| `/motion/request` | 받음 | `{"id", "so"}` 또는 `{"id", "source"}`. `so` 는 so 파일의 base64 (4 MB 까지), `source` 는 C++ 코드. 둘을 함께 보내면 거부. 같은 id 는 한 번만 처리 |
+| `/motion/request` | 받음 | `{"id", "so"}`. `so` 는 so 파일의 base64 (4 MB 까지). 같은 id 는 한 번만 처리 |
 | `/motion/status` | 보냄 | `{"id", "stage", "detail"}` |
 | `/perception/objects` | 받음 | `{"stamp", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm) |
 | `/motion/reset` | 받음 | `{"id"}`. 큐브와 홀을 무작위 자리로 옮김. 회신은 `/motion/status`. 아래 [리셋](#리셋) 참고 |
@@ -55,7 +55,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 | `/motion/set_observe` | 받음 | `{"id", "joints"}`. 관찰 자세 바꾸기(deg). 로봇은 움직이지 않고 다음 이동부터 씀 |
 | `/motion/observe` | 보냄 | `{"joints", "id", "error"}`. 지금 쓰는 관찰 자세와 마지막 요청의 결과. transient_local, depth 1 |
 
-`stage` 는 실행을 시작할 때 `running`, 끝날 때 `build_failed` / `done` / `failed` / `busy` 가운데 하나입니다. `build_failed` 는 `source` 로 보냈을 때만 나옵니다.
+`stage` 는 실행을 시작할 때 `running`, 끝날 때 `done` / `failed` / `busy` 가운데 하나입니다.
 
 받은 so 는 x86-64 공유 라이브러리인지, 잘리지 않았는지 확인하고 `build/so/received.so` 로 저장합니다(다음에 받으면 덮어씀). 잘못됐으면 로봇을 움직이지 않고 `failed` 를 보냅니다. so 는 glibc 2.39 이하에 맞추고, 다른 라이브러리는 `/usr` 아래 있는 것만 쓸 수 있습니다.
 
@@ -98,7 +98,7 @@ python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 
 - 홈이나 관찰 자세로 가기 전에 손끝이 `travel_z` 보다 낮으면 먼저 곧게 올립니다. 그리퍼는 그대로 둡니다.
 - 그리퍼가 물체를 실제로 잡았는지는 확인하지 않습니다. 놓쳐도 `done` 이 됩니다.
 - `motion_runner` 자체가 강제 종료되면 진행 중이던 이동 하나는 끝까지 갑니다.
-- 같은 네트워크의 ROS2 Node 는 누구나 `/motion/request` 로 코드나 so 를 보낼 수 있습니다. `source` 는 `#include "motion.h"` 만 허용하지만, `so` 는 내용을 검사할 수 없습니다. 그래서 so 를 돌리는 자식은 so 를 읽기 전에 파일(`/usr` 과 so 읽기만 가능), 네트워크, 새 프로세스를 쓰지 못하게 막고, 실행기가 열어 둔 소켓도 닫습니다. 로봇을 움직이는 것 자체는 막지 못합니다.
+- 같은 네트워크의 ROS2 Node 는 누구나 `/motion/request` 로 so 를 보낼 수 있고, so 는 내용을 검사할 수 없습니다. 그래서 so 를 돌리는 자식은 so 를 읽기 전에 파일(`/usr` 과 so 읽기만 가능), 네트워크, 새 프로세스를 쓰지 못하게 막고, 실행기가 열어 둔 소켓도 닫습니다. 로봇을 움직이는 것 자체는 막지 못합니다.
 
 ## 폴더
 
@@ -107,4 +107,4 @@ python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
 | `src/` | 실행기와 자식 프로세스. `backend_sim.cpp` 가 시뮬레이션, `backend_fake.cpp` 가 호출만 찍는 가짜 |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |
-| `tests/` | `run_fake.py`(로봇 없이), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(코드나 so 보내기), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |
+| `tests/` | `run_fake.py`(로봇 없이), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |

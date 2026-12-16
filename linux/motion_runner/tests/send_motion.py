@@ -1,14 +1,23 @@
-"""동작 코드 파일을 /motion/request 로 보내고 끝날 때까지 /motion/status 를 출력한다.
+"""동작 so 를 /motion/request 로 보내고 끝날 때까지 /motion/status 를 출력한다.
 
-사용: python3 tests/send_motion.py x.cpp 또는 x.so [몇 초 뒤 정지]
+사용: python3 tests/send_motion.py x.so [몇 초 뒤 정지]
+x.cpp 를 주면 이 PC 에서 먼저 빌드한다.
 """
 import base64
 import json
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 import rclpy
 from std_msgs.msg import String
+
+so = sys.argv[1]
+if so.endswith(".cpp"):
+    script = Path(__file__).resolve().parents[1] / "build_motion.sh"
+    so = subprocess.run([script, so], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+data = base64.b64encode(Path(so).read_bytes()).decode()
 
 rclpy.init()
 node = rclpy.create_node("send_motion")
@@ -32,9 +41,7 @@ while not (request.get_subscription_count() and stop.get_subscription_count()):
     rclpy.spin_once(node, timeout_sec=0.1)
 time.sleep(0.5)
 t0 = time.time()
-data = open(sys.argv[1], "rb").read()
-body = {"so": base64.b64encode(data).decode()} if sys.argv[1].endswith(".so") else {"source": data.decode()}
-request.publish(String(data=json.dumps({"id": id, **body})))
+request.publish(String(data=json.dumps({"id": id, "so": data})))
 stop_at = t0 + float(sys.argv[2]) if len(sys.argv) > 2 else None
 while not end:
     rclpy.spin_once(node, timeout_sec=0.05)

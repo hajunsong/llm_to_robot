@@ -3,9 +3,12 @@
 시뮬레이션, 인식 Node, motion_runner 가 떠 있어야 한다.
 사용: python3 tests/reset_test.py [리셋 횟수] [집어 옮기기를 해 볼 횟수]
 """
+import base64
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -49,6 +52,16 @@ def call(pub, **body):
     return (*ends.get(id, ("회신 없음", "", {})), time.time() - t)
 
 
+def build(source):
+    """C++ 코드를 이 PC 에서 빌드해 base64 로 돌려준다."""
+    with tempfile.TemporaryDirectory() as d:
+        cpp = Path(d) / "motion.cpp"
+        cpp.write_text(source)
+        script = Path(__file__).resolve().parents[1] / "build_motion.sh"
+        so = subprocess.run([script, cpp, d], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+        return base64.b64encode(Path(so).read_bytes()).decode()
+
+
 def spin(seconds):
     end = time.time() + seconds
     while time.time() < end:
@@ -74,7 +87,7 @@ for i in range(resets):
     if i < picks and ok:
         cube, hole = NAMES[i % 3], NAMES[3 + i % 2]
         before = dict(seen)
-        stage, detail, _, took = call(request, source=EXAMPLE.replace("red_cube", cube).replace("blue_hole", hole))
+        stage, detail, _, took = call(request, so=build(EXAMPLE.replace("red_cube", cube).replace("blue_hole", hole)))
         spin(5)
         now = {**scene["objects"], **scene["places"]}
         inside = cube in now and hole in now and max(abs(now[cube][k] - now[hole][k]) for k in (0, 1)) < 20

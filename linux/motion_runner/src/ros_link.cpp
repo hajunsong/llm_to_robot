@@ -197,14 +197,11 @@ void RosLink::on_request(const std::string& text, bool reset) {
     }
     const std::string id = clean(v["id"].asString());
     if (!seen_.insert(id).second) return;  // 같은 요청이 두 번 왔다
-    const bool source = v["source"].isString(), so = v["so"].isString();
-    if (!reset && source == so) return status(id, "failed", so ? "so 와 source 를 함께 보냄" : "so 나 source 가 없음");
+    if (!reset && !v["so"].isString()) return status(id, "failed", "so 가 없음");
     if (busy_) return status(id, "busy", "다른 요청을 처리하는 중");
     busy_ = true;
     stop_requested_ = false;
-    if (reset) waiting_ = MotionRequest{id, MotionRequest::Reset, ""};
-    else if (so) waiting_ = MotionRequest{id, MotionRequest::So, v["so"].asString()};
-    else waiting_ = MotionRequest{id, MotionRequest::Source, v["source"].asString()};
+    waiting_ = MotionRequest{id, reset ? "" : v["so"].asString(), reset};
 }
 
 std::optional<MotionRequest> RosLink::take_request() {

@@ -8,7 +8,6 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/prctl.h>
-#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -23,7 +22,6 @@
 #include <fstream>
 #include <optional>
 #include <random>
-#include <sstream>
 #include <string>
 
 #include "backend.h"
@@ -32,7 +30,6 @@
 #include "protocol.h"
 #include "scene.h"
 #include "so_file.h"
-#include "source_check.h"
 #ifdef WITH_ROS
 #include "backend_sim.h"
 #include "ros_link.h"
@@ -45,7 +42,6 @@ using Clock = std::chrono::steady_clock;
 volatile sig_atomic_t g_quit = 0;
 double g_idle_timeout = 10;    // so 가 함수 호출 없이 계산만 할 수 있는 시간 [s]
 double g_total_timeout = 300;  // so 하나의 전체 실행 시간 [s]
-constexpr double kBuildTimeout = 30;  // [s]
 constexpr double kSceneTimeout = 10;  // 쓸 수 있는 인식 결과를 기다리는 시간 [s]
 std::filesystem::path g_exe_dir;
 
@@ -353,52 +349,6 @@ Result run_so(Backend& robot, const Config& cfg, const Scene& scene, const std::
 }
 
 #ifdef WITH_ROS
-std::string read_file(const std::filesystem::path& p) {
-    std::ostringstream o;
-    o << std::ifstream(p).rdbuf();
-    return o.str();
-}
-
-// 받은 코드를 검사하고 so 로 빌드한다. 성공하면 state 가 ok 이고 detail 이 so 경로
-Result build(const std::string& source) {
-    if (const std::string why = check_source(source); !why.empty()) return {"build_failed", why};
-    std::string dir = g_exe_dir / "request_XXXXXX";
-    if (!mkdtemp(dir.data())) return {"build_failed", "작업 폴더를 만들지 못함"};
-    std::ofstream(dir + "/motion.cpp") << source;
-
-    const std::string script = g_exe_dir.parent_path() / "build_motion.sh";
-    const pid_t pid = fork();
-    if (pid == 0) {
-        setpgid(0, 0);
-        const rlimit memory{2ul << 30, 2ul << 30};
-        setrlimit(RLIMIT_AS, &memory);
-        if (chdir(dir.c_str()) != 0) _exit(127);
-        dup2(open("out.txt", O_WRONLY | O_CREAT, 0644), STDOUT_FILENO);
-        dup2(open("err.txt", O_WRONLY | O_CREAT, 0644), STDERR_FILENO);
-        dup2(open("/dev/null", O_RDONLY), STDIN_FILENO);
-        execl(script.c_str(), script.c_str(), "motion.cpp", nullptr);
-        _exit(127);
-    }
-    if (pid < 0) return {"build_failed", "fork 실패"};
-    setpgid(pid, pid);
-    const auto start = Clock::now();
-    int status = 0;
-    while (waitpid(pid, &status, WNOHANG) == 0) {
-        std::string why = stop_reason();
-        if (why.empty() && seconds_since(start) > kBuildTimeout) why = "빌드 시간 초과";
-        if (!why.empty()) {
-            kill(-pid, SIGKILL);
-            waitpid(pid, &status, 0);
-            return {why == "빌드 시간 초과" ? "build_failed" : "failed", why};
-        }
-        usleep(5000);
-    }
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return {"build_failed", read_file(dir + "/err.txt")};
-    std::string so = read_file(dir + "/out.txt");
-    so.erase(so.find_last_not_of('\n') + 1);
-    return {"ok", so};
-}
-
 // 받은 so 를 확인하고 파일로 저장한다. 다음에 받을 때 덮어쓴다. 성공하면 state 가 ok 이고 detail 이 so 경로
 Result save_so(const std::string& base64) {
     std::string bytes;
@@ -501,11 +451,11 @@ int main(int argc, char** argv) try {
         link.poll();
         if (const auto req = link.take_request()) {
             Result r;
-            if (req->kind == MotionRequest::Reset) {
+            if (req->reset) {
                 link.status(req->id, "running", "");
                 r = use_camera ? reset_items(*robot, cfg, camera, link.camera_model())
                                : Result{"failed", "고정 좌표(--scene fixed)로 돌 때는 물체를 옮길 수 없음"};
-            } else if (r = req->kind == MotionRequest::So ? save_so(req->data) : build(req->data); r.state == "ok") {
+            } else if (r = save_so(req->so); r.state == "ok") {
                 link.status(req->id, "running", "");
                 const std::string so = r.detail;
                 r = run(so);
