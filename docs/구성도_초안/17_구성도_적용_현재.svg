@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2800" height="1300" viewBox="0 0 2800 1300" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="2800" height="1350" viewBox="0 0 2800 1350" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
 <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
@@ -21,13 +21,12 @@
       .nt{fill:#333;font-size:15px}
     </style>
   </defs>
-<rect width="2800" height="1300" fill="#fff"/>
-<rect class="rg" x="30" y="30" width="1190" height="960" rx="14"/><text class="rt" x="48" y="60">모델PC (Windows) · ROS2 Jazzy</text>
-<rect class="rg" x="1480" y="30" width="1290" height="960" rx="14"/><text class="rt" x="1498" y="60">심PC (Linux) · ROS2 Jazzy · doosan-robot2</text>
-<rect class="ct" x="400" y="70" width="790" height="905" rx="18"/><text class="cl" x="420" y="102">LLM Node</text>
+<rect width="2800" height="1350" fill="#fff"/>
+<rect class="rg" x="30" y="30" width="1190" height="1010" rx="14"/><text class="rt" x="48" y="60">모델PC (Windows) · ROS2 Jazzy</text>
+<rect class="rg" x="1480" y="30" width="1290" height="1010" rx="14"/><text class="rt" x="1498" y="60">심PC (Linux) · ROS2 Jazzy · doosan-robot2</text>
+<rect class="ct" x="400" y="70" width="790" height="955" rx="18"/><text class="cl" x="420" y="102">LLM Node</text>
 <rect class="ct" x="1515" y="135" width="390" height="795" rx="18"/><text class="cl" x="1735" y="172">실행기 Node</text>
-<rect class="ct" x="2480" y="135" width="270" height="795" rx="18"/><text class="cl" x="2500" y="172">MuJoCo</text>
-<path class="ln" d="M2700,240 V120 H500 V460" marker-end="url(#ah)"/>
+<path class="ln" d="M2605,240 V120 H500 V460" marker-end="url(#ah)"/>
 <path class="ln" d="M1640,240 V160 H550 V460" marker-end="url(#ah)"/>
 <path class="ln" d="M1550,540 H1535 V200 H620 V460" marker-end="url(#ah)"/>
 <path class="ln" d="M1550,795 H1535 V540"/>
@@ -39,16 +38,19 @@
 <path class="ln" d="M1020,340 V460" marker-start="url(#ah)" marker-end="url(#ah)"/>
 <path class="ln" d="M950,590 V720" marker-end="url(#ah)"/>
 <path class="ln" d="M1090,720 V590" marker-end="url(#ah)"/>
-<path class="ln" d="M880,790 H650 V590" marker-end="url(#ah)"/>
+<path class="ln" d="M880,790 H790" marker-end="url(#ah)"/>
+<path class="ln" d="M670,720 V590" marker-end="url(#ah)"/>
+<path class="ln" d="M765,720 V615 H905 V590" marker-end="url(#ah)"/>
 <path class="ln" d="M590,590 V895 H1710 V860" marker-end="url(#ah)"/>
-<path class="ln" d="M540,590 V950 H2215 V870" marker-end="url(#ah)"/>
+<path class="ln" d="M545,590 V950 H2560 V870" marker-end="url(#ah)"/>
+<path class="ln" d="M2650,870 V1000 H510 V590" marker-end="url(#ah)"/>
+<path class="ln" d="M2730,505 H2750 V1000 H2650"/>
 <path class="ln" d="M1710,730 V620" marker-end="url(#ah)"/>
 <path class="ln" d="M1710,370 V460" marker-end="url(#ah)"/>
-<path class="ln" d="M2130,305 H1870" marker-end="url(#ah)"/>
-<path class="ln" d="M2500,305 H2350" marker-end="url(#ah)"/>
-<path class="ln" d="M1870,505 H2500" marker-start="url(#ah)" marker-end="url(#ah)"/>
-<path class="ln" d="M1870,570 H2015 V795 H2080" marker-start="url(#ah)" marker-end="url(#ah)"/>
-<path class="ln" d="M2350,795 H2500" marker-end="url(#ah)"/>
+<path class="ln" d="M2090,305 H1870" marker-end="url(#ah)"/>
+<path class="ln" d="M2480,305 H2310" marker-end="url(#ah)"/>
+<path class="ln" d="M1870,505 H2480" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path class="ln" d="M1870,570 H2015 V795 H2480" marker-start="url(#ah)" marker-end="url(#ah)"/>
 <rect class="box" x="60" y="460" width="200" height="130" rx="22"/>
 <text class="t" x="160.0" y="534.0">User</text>
 <rect class="box" x="440" y="460" width="280" height="130" rx="22"/>
@@ -67,6 +69,11 @@
 <text class="s" x="1020.0" y="792.5">허용한 문법만 썼는지 확인</text>
 <text class="s" x="1020.0" y="815.5">모의 실행 (좌표·높이·속도·홈)</text>
 <text class="s" x="1020.0" y="838.5">cpp_check.py · dry_run.py</text>
+<rect class="box" x="620" y="720" width="170" height="140" rx="22"/>
+<text class="t" x="705" y="764.5">빌드</text>
+<text class="s" x="705" y="792.5">Zig · motion.h</text>
+<text class="s" x="705" y="815.5">Linux 용 so 로</text>
+<text class="s" x="705" y="838.5">cross_build.py</text>
 <rect class="box" x="1550" y="240" width="320" height="130" rx="22"/>
 <text class="t" x="1710.0" y="291.0">물체 좌표</text>
 <text class="s" x="1710.0" y="319.0">카메라 → 베이스 좌표 변환</text>
@@ -77,33 +84,30 @@
 <text class="s" x="1710.0" y="565.5">영역·높이·방향·속도·가속도 제한</text>
 <text class="s" x="1710.0" y="588.5">movej 는 홈 자세만</text>
 <rect class="box" x="1550" y="730" width="320" height="130" rx="22"/>
-<text class="t" x="1710.0" y="781.0">빌드</text>
-<text class="s" x="1710.0" y="809.0">g++ · motion.h</text>
-<text class="s" x="1710.0" y="832.0">C++ 소스 → so</text>
-<rect class="box" x="2130" y="240" width="220" height="130" rx="22"/>
-<text class="t" x="2240.0" y="291.0">인식 Node</text>
-<text class="s" x="2240.0" y="319.0">색과 뎁스로 찾음</text>
-<text class="s" x="2240.0" y="342.0">이름 + 카메라 좌표</text>
-<rect class="box" x="2080" y="720" width="270" height="150" rx="22"/>
-<text class="t" x="2215.0" y="781.0">Robot Node</text>
-<text class="s" x="2215.0" y="809.0">두산 컨트롤러</text>
-<text class="s" x="2215.0" y="832.0">+ 가상 로봇 (에뮬레이터)</text>
-<rect class="box" x="2500" y="240" width="230" height="130" rx="22"/>
-<text class="t" x="2615.0" y="291.0">카메라</text>
-<text class="s" x="2615.0" y="319.0">D435 (손목)</text>
-<text class="s" x="2615.0" y="342.0">+ 전체 뷰</text>
-<rect class="box" x="2500" y="450" width="230" height="110" rx="22"/>
-<text class="t" x="2615.0" y="502.5">그리퍼</text>
-<text class="s" x="2615.0" y="530.5">2F-85</text>
-<rect class="box" x="2500" y="740" width="230" height="110" rx="22"/>
-<text class="t" x="2615.0" y="792.5">로봇 팔</text>
-<text class="s" x="2615.0" y="820.5">M1013</text>
+<text class="t" x="1710.0" y="781.0">so 받기</text>
+<text class="s" x="1710.0" y="809.0">크기와 파일 형식 확인</text>
+<text class="s" x="1710.0" y="832.0">파일로 저장</text>
+<rect class="box" x="2090" y="240" width="220" height="130" rx="22"/>
+<text class="t" x="2200.0" y="291.0">인식 Node</text>
+<text class="s" x="2200.0" y="319.0">색과 뎁스로 찾음</text>
+<text class="s" x="2200.0" y="342.0">이름 + 카메라 좌표</text>
+<rect class="box" x="2480" y="720" width="250" height="150" rx="22"/>
+<text class="t" x="2605.0" y="781.0">Robot Node</text>
+<text class="s" x="2605.0" y="809.0">두산 컨트롤러 + M1013</text>
+<text class="s" x="2605.0" y="832.0">지금은 가상 로봇</text>
+<rect class="box" x="2480" y="240" width="250" height="130" rx="22"/>
+<text class="t" x="2605.0" y="291.0">Camera Node</text>
+<text class="s" x="2605.0" y="319.0">D435 (손목)</text>
+<text class="s" x="2605.0" y="342.0">+ 전체 뷰</text>
+<rect class="box" x="2480" y="450" width="250" height="110" rx="22"/>
+<text class="t" x="2605.0" y="502.5">Gripper Node</text>
+<text class="s" x="2605.0" y="530.5">2F-85</text>
 <rect class="lb" x="300.0" y="485.0" width="100" height="30"/>
 <text class="lt" x="350" y="500.0">① 지시문</text>
 <rect class="lb" x="290.0" y="535.0" width="120" height="30"/>
 <text class="lt" x="350" y="550.0">코드·영상·상태</text>
 <rect class="lb" x="245.0" y="650.0" width="150" height="30"/>
-<text class="lt" x="320" y="665.0">⑥ 코드 보고 실행</text>
+<text class="lt" x="320" y="665.0">⑦ 코드 보고 실행</text>
 <rect class="lb" x="737.0" y="485.0" width="112" height="30"/>
 <text class="lt" x="793" y="500.0">② 지시문·이름</text>
 <rect class="lb" x="755.0" y="535.0" width="90" height="30"/>
@@ -114,41 +118,47 @@
 <text class="lt" x="950" y="655.0">④ C++ 코드</text>
 <rect class="lb" x="1025.0" y="640.0" width="130" height="30"/>
 <text class="lt" x="1090" y="655.0">오류 → 재생성</text>
-<rect class="lb" x="705.0" y="775.0" width="120" height="30"/>
-<text class="lt" x="765" y="790.0">⑤ 통과한 코드</text>
+<rect class="lb" x="809" y="745" width="62" height="30"/>
+<text class="lt" x="840" y="760">⑤ 코드</text>
+<rect class="lb" x="620" y="650" width="100" height="30"/>
+<text class="lt" x="670" y="665">⑥ 코드 + so</text>
+<rect class="lb" x="730" y="665" width="130" height="30"/>
+<text class="lt" x="795" y="680">오류 → 재생성</text>
 <rect class="pl" x="1228" y="106" width="58" height="28" rx="14"/><text class="pt" x="1257" y="120">ROS2</text>
 <rect class="lb" x="1293.0" y="105.0" width="180" height="30"/>
-<text class="lt" x="1383" y="120.0">상시 · 영상, 관절 상태</text>
+<text class="lt" x="1383" y="120.0">상시 · 카메라 영상</text>
 <rect class="pl" x="1228" y="146" width="58" height="28" rx="14"/><text class="pt" x="1257" y="160">ROS2</text>
 <rect class="lb" x="1293.0" y="145.0" width="180" height="30"/>
 <text class="lt" x="1383" y="160.0">상시 · 이름 목록, 제한</text>
 <rect class="pl" x="1228" y="186" width="58" height="28" rx="14"/><text class="pt" x="1257" y="200">ROS2</text>
 <rect class="lb" x="1293.0" y="185.0" width="180" height="30"/>
-<text class="lt" x="1383" y="200.0">⑪ 결과, 빌드 오류</text>
+<text class="lt" x="1383" y="200.0">⑪ 실행 결과</text>
 <rect class="pl" x="1228" y="881" width="58" height="28" rx="14"/><text class="pt" x="1257" y="895">ROS2</text>
 <rect class="lb" x="1293.0" y="880.0" width="180" height="30"/>
-<text class="lt" x="1383" y="895.0">⑦ C++ 소스, 정지</text>
+<text class="lt" x="1383" y="895.0">⑧ so 파일, 정지</text>
 <rect class="pl" x="1228" y="936" width="58" height="28" rx="14"/><text class="pt" x="1257" y="950">ROS2</text>
 <rect class="lb" x="1293.0" y="935.0" width="180" height="30"/>
 <text class="lt" x="1383" y="950.0">조그·이동·정지 (GUI)</text>
+<rect class="pl" x="1228" y="986" width="58" height="28" rx="14"/><text class="pt" x="1257" y="1000">ROS2</text>
+<rect class="lb" x="1293.0" y="985.0" width="180" height="30"/>
+<text class="lt" x="1383" y="1000.0">상시 · 관절 상태</text>
 <rect class="lb" x="1620.0" y="400.0" width="180" height="30"/>
 <text class="lt" x="1710" y="415.0">⑨ 이름 → 좌표</text>
 <rect class="lb" x="1660.0" y="660.0" width="100" height="30"/>
-<text class="lt" x="1710" y="675.0">⑧ so 파일</text>
-<rect class="lb" x="1925.0" y="290.0" width="170" height="30"/>
-<text class="lt" x="2010" y="305.0">상시 · 이름 + 좌표</text>
-<rect class="lb" x="2373.0" y="290.0" width="90" height="30"/>
-<text class="lt" x="2418" y="305.0">컬러·뎁스</text>
-<rect class="lb" x="2095.0" y="490.0" width="190" height="30"/>
-<text class="lt" x="2190" y="505.0">⑩ 열기·닫기, 관절 상태</text>
-<rect class="lb" x="1927.0" y="650.0" width="176" height="30"/>
-<text class="lt" x="2015" y="665.0">⑩ movej·movel, 자세</text>
-<rect class="lb" x="2366.0" y="780.0" width="100" height="30"/>
-<text class="lt" x="2416" y="795.0">관절각</text>
-<rect class="nb" x="30" y="1020" width="2740" height="250" rx="10"/><text class="nh" x="52" y="1056">구성도 17: 2026-12-16 현재 적용된 구성 (시뮬레이션). 심PC 안의 화살표도 실행기 내부를 빼면 모두 ROS2</text>
-<text class="nt" x="52" y="1092">· 번호는 지시문 하나가 처리되는 순서. ⑩ 은 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
-<text class="nt" x="52" y="1124">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
-<text class="nt" x="52" y="1156">· motion.h 는 두 PC 가 같은 파일을 씀: 모델PC 는 모의 실행을 빌드할 때, 심PC 는 so 를 빌드할 때. 한쪽만 바꾸면 빌드가 실패함</text>
-<text class="nt" x="52" y="1188">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌</text>
-<text class="nt" x="52" y="1220">· 아직 적용하지 않은 것: 실제 로봇·그리퍼·카메라 연결, 모델PC 에서 so 를 만들어 보내는 방식 (초안 16)</text>
+<text class="lt" x="1710" y="675.0">확인한 so</text>
+<rect class="lb" x="1923.0" y="290.0" width="150" height="30"/>
+<text class="lt" x="1998" y="305.0">상시 · 이름 + 좌표</text>
+<rect class="lb" x="2330.0" y="290.0" width="130" height="30"/>
+<text class="lt" x="2395" y="305.0">상시 · 컬러·뎁스</text>
+<rect class="lb" x="2105.0" y="490.0" width="190" height="30"/>
+<text class="lt" x="2200" y="505.0">⑩ 열기·닫기, 관절 상태</text>
+<rect class="lb" x="2150.0" y="780.0" width="180" height="30"/>
+<text class="lt" x="2240" y="795.0">⑩ movej·movel, 자세</text>
+<rect class="nb" x="30" y="1070" width="2740" height="250" rx="10"/><text class="nh" x="52" y="1106">구성도 17: 2026-12-16 현재 적용된 구성 (시뮬레이션). 심PC 안의 화살표도 실행기 내부를 빼면 모두 ROS2</text>
+<text class="nt" x="52" y="1138">· 번호는 지시문 하나가 처리되는 순서. ⑩ 은 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
+<text class="nt" x="52" y="1168">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
+<text class="nt" x="52" y="1198">· motion.h 는 두 PC 가 같은 파일을 씀: 모델PC 는 모의 실행과 so 를 빌드할 때, 심PC 는 so 와의 약속(motion_abi.h)을 맞출 때. 약속을 바꾸면 버전을 올리고 두 PC 를 같이 바꿈</text>
+<text class="nt" x="52" y="1228">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌</text>
+<text class="nt" x="52" y="1258">· Camera·Gripper·Robot Node 는 역할로 나눈 것. 지금은 시뮬레이션이라 영상·그리퍼·팔의 움직임을 심PC 의 MuJoCo 가 만듦</text>
+<text class="nt" x="52" y="1288">· 아직 적용하지 않은 것: 실제 로봇·그리퍼·카메라 연결. 초안 16(모델PC 에서 so 빌드)은 적용됨</text>
 </svg>
