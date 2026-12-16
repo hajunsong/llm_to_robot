@@ -121,7 +121,7 @@
   <rect class="lb" x="1555" y="560" width="110" height="30"/>
   <text class="lt" x="1610" y="575">⑥ so 파일</text>
   <rect class="nb" x="30" y="980" width="2740" height="260" rx="10"/>
-  <text class="nh" x="52" y="1016">초안 15 (1단계, 시험): C++ 소스를 심PC 로 보내고 심PC 에서 빌드하는 구성 (아직 만들지 않음)</text>
+  <text class="nh" x="52" y="1016">초안 15 (1단계, 시험): C++ 소스를 심PC 로 보내고 심PC 에서 빌드하는 구성 (2026-12-16 시험에 쓰고 초안 16 으로 바꿈)</text>
   <text class="nt" x="52" y="1052">· 빌드와 실행이 같은 PC 라 컴파일러·라이브러리가 저절로 맞음. 대신 시뮬레이션이 도는 중에 빌드가 심PC 의 CPU 를 같이 씀</text>
   <text class="nt" x="52" y="1082">· Camera Node 와 인식 Node 는 따로 묶어 ROS2 로만 연결함. 시뮬레이션에서는 영상을 MuJoCo 가 만들어 Camera Node 는 심PC 에서 돎. 다른 PC 로 옮겨도 나머지 구성은 그대로</text>
   <text class="nt" x="52" y="1112">· 번호는 지시문 하나가 처리되는 순서. ⑦ 은 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 발행되는 것. 번호 없는 나머지 선은 실패했을 때만 지나감</text>

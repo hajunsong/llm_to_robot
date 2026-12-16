@@ -9,15 +9,20 @@
 
 | 장비 | 역할 | 폴더 |
 |---|---|---|
-| 모델PC: Windows PC (RTX 4080 16GB) | LLM/VLM 추론 서버 (Ollama), ROS2 Jazzy | [windows/](windows/) |
-| 심PC: Linux PC (RTX 4080 Laptop 12GB) | ROS2, `doosan-robot2`, 에뮬레이터, M1013 실기 연결 | [linux/](linux/) |
+| 모델PC: Windows PC (RTX 4080 16GB) | LLM 추론(Ollama), 코드 생성·검사, so 빌드, GUI, ROS2 Jazzy | [windows/](windows/) |
+| 심PC: Linux PC (RTX 4080 Laptop 12GB) | so 실행기, 물체 인식, `doosan-robot2`, 시뮬레이션, (나중에) M1013 실기 연결 | [linux/](linux/) |
 
 ```
-[지시문] → Linux 앱 → (HTTP) → Windows LLM/VLM → 생성된 프로그램
-        → Linux에서 검토·실행 → ROS2 / 에뮬레이터 → (검증 후) M1013 실기
+모델PC: [지시문] → LLM → C++ 코드 → 검사·모의 실행 → so 빌드 → 사람 확인
+                                                            │ ROS2
+심PC:   로봇·그리퍼(지금은 시뮬레이션) ← 실행기가 so 실행 ←─┘
 ```
 
-위 흐름은 지금 구현된 것입니다. 목표 구성은 모델PC 의 LLM Node 가 심PC 의 Robot·Gripper·Camera Node 와 ROS2 로 직접 통신하는 형태이고, [docs/목표_구성도_ROS2.png](docs/목표_구성도_ROS2.png) 에 그려 두었습니다(아직 만들지 않음).
+지금 구현된 구성이고 시뮬레이션에서 확인했습니다. M1013 실기는 아직 연결하지 않았습니다.
+
+![현재 구성도](docs/구성도.png)
+
+여기까지 오는 동안의 초안은 [docs/구성도_초안/](docs/구성도_초안/) 에 있습니다. LLM 이 스킬 이름만 나열하던 처음 방식은 `linux/llm`, `linux/robot` 에 남아 있고 모델 비교([eval/](eval/))에 씁니다.
 
 ## 작업 규칙 (충돌 방지)
 
@@ -44,5 +49,8 @@ Windows 세션과 Linux 세션이 같은 저장소의 `main` 브랜치에 함께
 | 두 PC 에서 모델 측정 (과제 69개, 속도, VRAM, 이미지 호출) | 공동 | 완료 ([eval/README.md](eval/README.md)) |
 | 기본 모델 확정 | 공동 | 완료: `qwen4:35b-a3b`, 생각 수준은 모델 기본값(high). 2026-12-14 사용자 결정 |
 | 모델PC 에 ROS2 Jazzy 설치, `dsr_msgs2` 빌드 | Windows | 완료 ([windows/README.md](windows/README.md)) |
-| 두 PC 사이 ROS2 확인 (Node 탐색, 영상, 관절 상태, 두산 조회 서비스) | 공동 | 완료. 모델PC 에서 보내는 동작 명령은 확인 전 (사용자 허용 필요) |
+| 두 PC 사이 ROS2 확인 (Node 탐색, 영상, 관절 상태, 두산 조회 서비스) | 공동 | 완료 |
+| 지시문 → C++ 코드 생성·검사, GUI | Windows | 완료 ([windows/README.md](windows/README.md)) |
+| so 실행기, 손목 카메라 물체 인식 | Linux | 시뮬레이션에서 완료 ([linux/motion_runner/](linux/motion_runner/), [linux/perception/](linux/perception/)) |
+| 모델PC 에서 so 를 빌드해 심PC 에서 실행 | 공동 | 시뮬레이션에서 완료 (2026-12-16) |
 | M1013 실기 연결 | Linux | 시작 전 (사용자 허용 필요) |

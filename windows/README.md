@@ -1,7 +1,8 @@
-# Windows: LLM/VLM 추론 서버
+# Windows: LLM 추론과 LLM Node
 
-Windows PC에서 Ollama를 띄워 두고, Linux 쪽이 HTTP로 호출합니다. 이 PC 를 모델PC, 시뮬레이션이 도는 Linux PC 를 심PC 라고 부릅니다.
-목표 구성에서는 이 PC 의 LLM Node 가 심PC 의 Node 와 ROS2 로 직접 통신하므로, ROS2 Jazzy 도 설치해 두었습니다([ROS2 Jazzy](#ros2-jazzy-2026-12-15) 절).
+이 PC 를 모델PC, 시뮬레이션이 도는 Linux PC 를 심PC 라고 부릅니다. 모델PC 는 Ollama 로 LLM 을 돌리고, LLM Node 와 GUI([llm_node/](llm_node/))가 지시문으로 만든 동작을 ROS2 로 심PC 에 보냅니다. 전체 구성은 [../docs/구성도.png](../docs/구성도.png) 에 있습니다.
+
+GUI 는 `llm_node\gui.bat` 으로 엽니다.
 
 ## 현재 설정
 
@@ -91,7 +92,7 @@ curl http://<WINDOWS_IP>:11434/api/generate -d '{
 
 ## ROS2 Jazzy (2026-12-15)
 
-목표 구성([../docs/목표_구성도_ROS2.png](../docs/목표_구성도_ROS2.png))의 전제인 "모델PC 에 ROS2 Jazzy 가 설치되고 심PC 의 Node 가 보이는지"를 확인하려고 설치했습니다. 네이티브 Windows 에 설치했고 WSL 은 쓰지 않습니다(사용자 결정).
+당시 목표 구성([13-1](../docs/구성도_초안/13-1_목표_구성도_ROS2.png))의 전제인 "모델PC 에 ROS2 Jazzy 가 설치되고 심PC 의 Node 가 보이는지"를 확인하려고 설치했습니다. 네이티브 Windows 에 설치했고 WSL 은 쓰지 않습니다(사용자 결정).
 
 | 항목 | 값 |
 |---|---|

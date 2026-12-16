@@ -135,10 +135,10 @@
 <text class="lt" x="1383" y="200.0">⑪ 실행 결과</text>
 <rect class="pl" x="1228" y="881" width="58" height="28" rx="14"/><text class="pt" x="1257" y="895">ROS2</text>
 <rect class="lb" x="1293.0" y="880.0" width="180" height="30"/>
-<text class="lt" x="1383" y="895.0">⑧ so 파일, 정지</text>
+<text class="lt" x="1383" y="895.0">⑧ so 파일</text>
 <rect class="pl" x="1228" y="936" width="58" height="28" rx="14"/><text class="pt" x="1257" y="950">ROS2</text>
 <rect class="lb" x="1293.0" y="935.0" width="180" height="30"/>
-<text class="lt" x="1383" y="950.0">조그·이동·정지 (GUI)</text>
+<text class="lt" x="1383" y="950.0">조그·이동·정지</text>
 <rect class="pl" x="1228" y="986" width="58" height="28" rx="14"/><text class="pt" x="1257" y="1000">ROS2</text>
 <rect class="lb" x="1293.0" y="985.0" width="180" height="30"/>
 <text class="lt" x="1383" y="1000.0">상시 · 관절 상태</text>
@@ -154,11 +154,11 @@
 <text class="lt" x="2200" y="505.0">⑩ 열기·닫기, 관절 상태</text>
 <rect class="lb" x="2150.0" y="780.0" width="180" height="30"/>
 <text class="lt" x="2240" y="795.0">⑩ movej·movel, 자세</text>
-<rect class="nb" x="30" y="1070" width="2740" height="250" rx="10"/><text class="nh" x="52" y="1106">구성도 17: 2026-12-16 현재 적용된 구성 (시뮬레이션). 심PC 안의 화살표도 실행기 내부를 빼면 모두 ROS2</text>
+<rect class="nb" x="30" y="1070" width="2740" height="250" rx="10"/><text class="nh" x="52" y="1106">현재 구성 (2026-12-16, 시뮬레이션에서 확인). 심PC 안의 화살표도 실행기 내부를 빼면 모두 ROS2</text>
 <text class="nt" x="52" y="1138">· 번호는 지시문 하나가 처리되는 순서. ⑩ 은 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
 <text class="nt" x="52" y="1168">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
 <text class="nt" x="52" y="1198">· motion.h 는 두 PC 가 같은 파일을 씀: 모델PC 는 모의 실행과 so 를 빌드할 때, 심PC 는 so 와의 약속(motion_abi.h)을 맞출 때. 약속을 바꾸면 버전을 올리고 두 PC 를 같이 바꿈</text>
 <text class="nt" x="52" y="1228">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌</text>
 <text class="nt" x="52" y="1258">· Camera·Gripper·Robot Node 는 역할로 나눈 것. 지금은 시뮬레이션이라 영상·그리퍼·팔의 움직임을 심PC 의 MuJoCo 가 만듦</text>
-<text class="nt" x="52" y="1288">· 아직 적용하지 않은 것: 실제 로봇·그리퍼·카메라 연결. 초안 16(모델PC 에서 so 빌드)은 적용됨</text>
+<text class="nt" x="52" y="1288">· 그림에 줄인 것: GUI 는 실행기에 정지, 물체 다시 배치(리셋), 관찰 자세 변경도 보냄. 아직 하지 않은 것: 실제 로봇·그리퍼·카메라 연결</text>
 </svg>
