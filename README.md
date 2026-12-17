@@ -10,7 +10,7 @@
 | 장비 | 역할 | 폴더 |
 |---|---|---|
 | 모델PC: Windows PC (RTX 4080 16GB) | LLM 추론(Ollama), 코드 생성·검사, so 빌드, GUI, ROS2 Jazzy | [windows/](windows/) |
-| 심PC: Linux PC (RTX 4080 Laptop 12GB) | so 실행기, 물체 인식, `doosan-robot2`, 시뮬레이션, (나중에) M1013 실기 연결 | [linux/](linux/) |
+| 심PC: Linux PC (RTX 4080 Laptop 12GB) | so 실행기, 물체 인식, `doosan-robot2`, 시뮬레이션 | [linux/](linux/) |
 
 ```
 모델PC: [지시문] → LLM → C++ 코드 → 검사·모의 실행 → so 빌드 → 사람 확인
@@ -18,7 +18,8 @@
 심PC:   로봇·그리퍼(지금은 시뮬레이션) ← 실행기가 so 실행 ←─┘
 ```
 
-지금 구현된 구성이고 시뮬레이션에서 확인했습니다. M1013 실기는 아직 연결하지 않았습니다.
+지금 구현된 구성이고 시뮬레이션에서 확인했습니다. M1013 실기 연결은 보류 중입니다.
+쓰는 방법은 심PC 쪽이 [linux/README.md](linux/README.md), GUI 쪽이 [windows/README.md](windows/README.md#gui-와-llm-node) 에 있습니다.
 
 ![현재 구성도](docs/구성도.png)
 
@@ -53,4 +54,4 @@ Windows 세션과 Linux 세션이 같은 저장소의 `main` 브랜치에 함께
 | 지시문 → C++ 코드 생성·검사, GUI | Windows | 완료 ([windows/README.md](windows/README.md)) |
 | so 실행기, 손목 카메라 물체 인식 | Linux | 시뮬레이션에서 완료 ([linux/motion_runner/](linux/motion_runner/), [linux/perception/](linux/perception/)) |
 | 모델PC 에서 so 를 빌드해 심PC 에서 실행 | 공동 | 시뮬레이션에서 완료 (2026-12-16) |
-| M1013 실기 연결 | Linux | 시작 전 (사용자 허용 필요) |
+| M1013 실기 연결 | Linux | 보류. 사용자가 정할 때 시작 (2026-12-17) |

@@ -2,8 +2,6 @@
 
 이 PC 를 모델PC, 시뮬레이션이 도는 Linux PC 를 심PC 라고 부릅니다. 모델PC 는 Ollama 로 LLM 을 돌리고, LLM Node 와 GUI([llm_node/](llm_node/))가 지시문으로 만든 동작을 ROS2 로 심PC 에 보냅니다. 전체 구성은 [../docs/구성도.png](../docs/구성도.png) 에 있습니다.
 
-GUI 는 `llm_node\gui.bat` 으로 엽니다.
-
 ## 현재 설정
 
 | 항목 | 값 |
@@ -16,6 +14,44 @@ GUI 는 `llm_node\gui.bat` 으로 엽니다.
 | 받아 둔 다른 모델 | `gemma3:12b`, `qwen2.5-coder:14b`, `qwen3:8b` (비교용) |
 | ROS2 | Jazzy (2026-01-28 Windows 바이너리), 저장소 아래 `pixi_ws/`. `dsr_msgs2` 포함 |
 | 크로스 컴파일러 | Zig 0.17.1, 저장소 아래 `cross_ws/`. 생성된 C++ 를 심PC 용 so 로 빌드 |
+
+## GUI 와 LLM Node
+
+`llm_node\gui.bat` 을 더블클릭하면 GUI 가 열립니다. 심PC 에 시뮬레이션, 인식 Node, 실행기가 떠 있어야 로봇을 움직일 수 있습니다(띄우는 순서는 [../linux/README.md](../linux/README.md)).
+
+1. 지시문을 넣고 **코드 만들기**를 누릅니다. LLM 이 코드를 쓰고 검사, 모의 실행, so 빌드까지 합니다. 로봇은 움직이지 않습니다.
+2. 생성된 코드와 "집어서 놓은 것"이 지시와 맞는지 봅니다.
+3. **로봇 실행**을 누르면 so 가 심PC 로 가고 로봇이 움직입니다.
+
+| 버튼 | 하는 일 |
+|---|---|
+| 정지 | 실행 중인 코드와 로봇 이동을 모두 멈춤 |
+| 리셋 | 큐브 3개와 구멍 2개를 무작위 위치로 옮김. 로봇은 그리퍼를 열고 관찰 자세로 감 |
+| 관찰 자세로 지정 / 이동 | 물체를 찾을 때의 자세를 지금 자세로 바꿈 / 그 자세로 감. 값은 심PC 실행기가 저장함 |
+| 조그 모드 | 누르는 동안 로봇이나 그리퍼가 움직임. 높이 제한이 없으니 테이블에 주의 |
+
+- 지시할 수 있는 것은 관찰 자세에서 보여 GUI 목록에 나온 물체와 구멍뿐입니다. 없는 물체를 지시하면 "수행 불가"로 답합니다.
+- GUI 는 움직이는 명령을 가상 로봇일 때만 보냅니다. 정지는 언제나 보냅니다.
+- 그리퍼가 물체를 실제로 잡았는지는 확인하지 않습니다. 놓쳐도 실행을 마쳤다고 나옵니다.
+
+GUI 없이 터미널에서도 됩니다. `pixi_ws` 폴더에서 실행하고, 코드를 보여 준 뒤 y 를 눌러야 보냅니다.
+
+```powershell
+pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "빨간 큐브를 파란 구멍에 넣어"
+```
+
+| 파일 (`llm_node/`) | 내용 |
+|---|---|
+| `gui.py`, `camera_view.py`, `robot_link.py` | 화면, 카메라 영상, 심PC 로 보내는 명령 |
+| `llm_node.py` | 터미널용 LLM Node |
+| `generate.py` | 프롬프트, LLM 호출, 오류가 나면 다시 생성(최대 3회) |
+| `cpp_check.py` | 허용한 문법과 이름만 썼는지 확인 |
+| `dry_run.py`, `dry_run_host.cpp`, `scene.yaml` | 로봇 없이 돌려 보고 범위·높이·속도 확인. Visual Studio 필요 |
+| `cross_build.py` | 심PC 용 so 빌드 |
+| `send_so.py` | LLM 없이 C++ 파일을 빌드해 보내는 시험 도구 |
+| `test_check.py`, `eval_cpp.py` | 검사기 시험(34개), 과제 69개 평가 |
+
+2026-12-16 에 `eval_cpp.py` 로 과제 69개를 돌린 마지막 결과는 69개 정답이고 모두 첫 시도에 나왔습니다. 과제당 LLM 시간은 중앙값 7.4초, 최대 37.8초입니다. 모의 실행에서 집어서 놓은 쌍으로 채점했고, 로봇은 쓰지 않았습니다. so 빌드를 넣기 전에 잰 값입니다. 같은 날 앞선 실행 한 번은 68개였습니다("red block" 과제를 하지 못한다고 답해 프롬프트를 고침).
 
 ## 모델 측정값 (RTX 4080 16GB, RAM 32GB)
 
@@ -38,6 +74,8 @@ GUI 는 `llm_node\gui.bat` 으로 엽니다.
 - Ollama 기본 설정에서는 모델이 한 번에 하나만 메모리에 유지되고, 5분 동안 호출이 없으면 내려갑니다. 모델을 번갈아 호출하면 매번 적재 시간이 붙습니다.
 
 ## 모델 비교 (과제 41개, 2026-12-14)
+
+처음 방식(LLM 이 스킬 이름만 나열)으로 기본 모델을 고를 때의 기록입니다. 지금 방식의 결과는 위 "GUI 와 LLM Node" 절에 있습니다.
 
 Windows 쪽에서 쓴 과제 41개(수행 가능 25, 수행 불가 16)를 이 PC 의 Ollama 에 직접 돌렸습니다. 이 과제들은 Linux 쪽 35개와 합쳐 공용 폴더 [../eval/](../eval/) 로 옮겼고(69개), 아래는 합치기 전의 결과입니다.
 프롬프트와 형식 검사는 `linux/llm/generate.py`, `linux/robot/program_check.py` 를 그대로 쓰고,
@@ -100,7 +138,7 @@ curl http://<WINDOWS_IP>:11434/api/generate -d '{
 | 설치 도구 | pixi 0.86.0 (winget `prefix-dev.pixi`, 사용자 범위). 관리자 권한 없이 설치 |
 | ROS2 | Jazzy `release-jazzy-20260128` (Patch Release 7) 의 Windows 바이너리 |
 | 두산 메시지 | `dsr_msgs2` (메시지 18, 서비스 141, 액션 4). `doosan-robot2` jazzy 브랜치의 커밋 `8a17c43`, 심PC 와 같은 커밋 |
-| 빌드 도구 | Visual Studio 2019 (`dsr_msgs2` 빌드에만 씀) |
+| 빌드 도구 | Visual Studio 2019 (`dsr_msgs2` 빌드와 모의 실행에 씀) |
 | RMW, 도메인 | `rmw_fastrtps_cpp`, 도메인 0. 두 PC 모두 환경 변수 기본값 |
 
 - Jazzy 문서는 Windows 10 만 지원한다고 적고 있습니다. 이 PC 는 Windows 11 이고, 아래 확인은 모두 통과했습니다.
@@ -123,7 +161,7 @@ pixi run cmd /c .\ros2env.bat ros2 daemon stop    # 쓰고 난 뒤 정리
 
 ### 심PC 와 확인한 것
 
-심PC 에 에뮬레이터와 MuJoCo 시뮬레이션을 띄우고 모델PC 에서 쟀습니다. 모두 읽기만 했고 동작 명령은 보내지 않았습니다.
+2026-12-15 에 심PC 에 에뮬레이터와 MuJoCo 시뮬레이션을 띄우고 모델PC 에서 쟀습니다. 이때는 모두 읽기만 했고 동작 명령은 보내지 않았습니다.
 
 | 항목 | 모델PC 에서 본 값 | 심PC 기준값 |
 |---|---|---|
@@ -141,7 +179,8 @@ pixi run cmd /c .\ros2env.bat ros2 daemon stop    # 쓰고 난 뒤 정리
 - 영상 주기는 `ros2 topic hz` 로 18초씩 쟀고 끊기는 구간은 없었습니다. 심PC 기준값은 같은 시각에 잰 값이 아니어서 숫자 차이의 원인은 확인하지 않았습니다.
 - 서비스 세 개는 `ros2 service call` 한 번에 4~5초가 걸렸습니다. 환경 불러오기와 Python 기동, 탐색을 포함한 명령 전체 시간이고 응답만의 시간은 재지 않았습니다.
 - 모델PC 안에서는 Python(`demo_nodes_py listener`) 수신도 확인했습니다.
-- 확인하지 않은 것: 모델PC 에서 보내는 동작 명령(`move_joint` 등, 사용자 허용 필요), 액션, `rqt`·`rviz2`(pixi 가 Qt 후처리 스크립트를 건너뜀).
+- 모델PC 에서 보내는 동작 명령은 2026-12-16 에 GUI 로 시뮬레이션에서 확인했습니다.
+- 확인하지 않은 것: `rqt`·`rviz2`(pixi 가 Qt 후처리 스크립트를 건너뜀).
 - 심PC 의 `ufw` 는 켜져 있다는 것만 알고 규칙은 읽지 못했습니다. 바꾸지 않은 상태에서 통했습니다.
 
 ### 방화벽
@@ -185,7 +224,7 @@ pixi run .\ros2env.bat python ..\windows\llm_node\send_so.py ..\motion\examples\
 | `segfault` | `failed`, signal=11. 실행기는 계속 동작 |
 | `infinite_loop` | `failed`, 10초 뒤 시간 초과. 정지를 보내면 바로 멈춤 |
 
-같은 날 시뮬레이션에서도 모델PC 가 만든 so 로 파란 큐브를 노란 구멍에 넣었습니다(`done`, 45초).
+같은 날 시뮬레이션에서도 확인했습니다. `send_so.py` 로 파란 큐브를 노란 구멍에 넣었고(`done`, 45초), GUI 에서 지시문으로 보낸 4번은 3번이 `done`, 1번은 도중에 정지 요청으로 멈췄습니다.
 
 ## 다시 설치할 때
 
