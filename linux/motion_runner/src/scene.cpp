@@ -8,8 +8,6 @@ namespace {
 constexpr double kStillTime = 0.5;                  // 멈췄다고 보기까지의 시간 [s]
 constexpr double kStillAngle = 0.1 * M_PI / 180;    // 그동안 이보다 적게 움직였으면 정지 [rad]
 constexpr double kAtPose = 2 * M_PI / 180;          // 관찰 자세에 있다고 보는 차이 [rad]
-constexpr double kMaxAge = 1.0;                     // 이보다 오래된 인식 결과는 쓰지 않는다 [s]
-constexpr int kRepeats = 3;                         // 이름 목록은 이만큼 연속으로 같을 때 바꾼다
 
 using Mat = double[3][3];
 
@@ -32,6 +30,13 @@ bool moved(const Positions& a, const Positions& b) {
 }
 
 }  // namespace
+
+Poses Scene::poses() const {
+    Poses out;
+    for (const auto* group : {&objects, &places})
+        for (const auto& [name, p] : *group) out.insert({name, {p[0], p[1], p[2], 0}});
+    return out;
+}
 
 std::array<double, 3> ArmPose::at(const std::array<double, 3>& v) const {
     std::array<double, 3> p = wrist;
@@ -92,7 +97,7 @@ std::string check_observe(const Config& cfg, const std::array<double, 6>& deg) {
     return "";
 }
 
-void CameraScene::on_joints(double stamp, const std::array<double, 6>& rad) {
+void SceneTracker::on_joints(double stamp, const std::array<double, 6>& rad) {
     if (!joints_.empty() && stamp < joints_.back().first) {  // 시뮬레이션이 다시 시작됐다
         joints_.clear();
         scene_stamp_ = not_before_ = -1;
@@ -101,7 +106,7 @@ void CameraScene::on_joints(double stamp, const std::array<double, 6>& rad) {
     while (joints_.front().first < stamp - 2) joints_.pop_front();
 }
 
-bool CameraScene::still(double from, double to) const {
+bool SceneTracker::still(double from, double to) const {
     if (joints_.empty() || joints_.front().first > from || joints_.back().first < to) return false;
     std::array<double, 6> lo, hi;
     lo.fill(1e9);
@@ -117,37 +122,58 @@ bool CameraScene::still(double from, double to) const {
     return true;
 }
 
-void CameraScene::forget() {
+void SceneTracker::forget() {
     scene_stamp_ = -1;
     repeats_ = 0;
     if (!joints_.empty()) not_before_ = joints_.back().first;
 }
 
-void CameraScene::on_detection(double stamp, const Scene& seen) {
-    if (stamp < not_before_) return;
+std::array<double, 3> CameraPose::turn(const std::array<double, 3>& v) const {
+    std::array<double, 3> out;
+    for (int i = 0; i < 3; ++i) out[i] = rot[i][0] * v[0] + rot[i][1] * v[1] + rot[i][2] * v[2];
+    return out;
+}
+
+std::array<double, 3> CameraPose::at(const std::array<double, 3>& v) const {
+    std::array<double, 3> out = turn(v);
+    for (int i = 0; i < 3; ++i) out[i] += pos[i];
+    return out;
+}
+
+CameraPose wrist_camera_pose(const Config& cfg, const std::array<double, 6>& rad) {
+    const ArmPose arm = arm_pose(rad);
+    CameraPose out;
+    out.pos = arm.at(cfg.camera_in_link5);
+    // link_5 → 광학 좌표계: 영상 오른쪽(x) = -z, 아래(y) = +x, 앞(z) = -y
+    const Mat optical = {{0, 1, 0}, {0, 0, -1}, {-1, 0, 0}};
+    multiply(arm.rot, optical, out.rot);
+    return out;
+}
+
+std::optional<CameraPose> SceneTracker::wrist_camera(double stamp) const {
+    if (stamp < not_before_) return std::nullopt;
     // 관절 값이 조금 늦게 올 수 있어, 영상 시각까지만 확인한다
     if (joints_.empty() || !still(stamp - kStillTime, std::min(stamp, joints_.back().first)) ||
         stamp > joints_.back().first + 0.2)
-        return;
+        return std::nullopt;
     const auto nearest = std::min_element(joints_.begin(), joints_.end(), [&](const auto& a, const auto& b) {
         return std::abs(a.first - stamp) < std::abs(b.first - stamp);
     });
     for (int i = 0; i < 6; ++i)
-        if (!(std::abs(nearest->second[i] - cfg_.observe[i] * M_PI / 180) < kAtPose)) return;
-    const ArmPose arm = arm_pose(nearest->second);
-    const std::array<double, 3> pos = arm.at(cfg_.camera_in_link5);
-    // link_5 → 광학 좌표계: 영상 오른쪽(x) = +z, 아래(y) = -x, 앞(z) = -y
-    const Mat optical = {{0, -1, 0}, {0, 0, -1}, {1, 0, 0}};
-    Mat rot;
-    multiply(arm.rot, optical, rot);
+        if (!(std::abs(nearest->second[i] - cfg_.observe[i] * M_PI / 180) < kAtPose)) return std::nullopt;
+    return wrist_camera_pose(cfg_, nearest->second);
+}
+
+void CameraScene::on_detection(double stamp, const Scene& seen) {
+    const auto camera = wrist_camera(stamp);
+    if (!camera) return;
 
     Scene now;
     for (const auto& [from, to] : {std::pair{&seen.objects, &now.objects}, std::pair{&seen.places, &now.places}})
         for (const auto& [name, c] : *from) {
             const auto offset = cfg_.tip_above_top.find(name.substr(name.rfind('_') + 1));
             if (offset == cfg_.tip_above_top.end()) continue;  // 다룰 줄 모르는 모양
-            auto& p = (*to)[name];
-            for (int i = 0; i < 3; ++i) p[i] = pos[i] + rot[i][0] * c[0] + rot[i][1] * c[1] + rot[i][2] * c[2];
+            auto& p = (*to)[name] = camera->at(c);
             p[2] += offset->second;
             for (double& v : p) v = std::round(v * 10) / 10;
         }
@@ -164,7 +190,7 @@ void CameraScene::on_detection(double stamp, const Scene& seen) {
     }
 }
 
-std::string CameraScene::why_not_ready() const {
+std::string SceneTracker::why_not_ready() const {
     if (joints_.empty()) return "관절 자세를 받지 못함";
     const double now = joints_.back().first;
     if (!still(now - kStillTime, now)) return "로봇이 멈춰 있지 않음";
@@ -173,7 +199,7 @@ std::string CameraScene::why_not_ready() const {
     return "";
 }
 
-bool CameraScene::take_changed() {
+bool SceneTracker::take_changed() {
     const bool c = changed_;
     changed_ = false;
     return c;

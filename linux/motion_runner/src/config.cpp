@@ -53,6 +53,37 @@ Config load_config(const std::string& objects, const std::string& runner) {
     return c;
 }
 
+void load_frames(Config& cfg, const std::string& frames, const std::string& runner) {
+    const YAML::Node y = YAML::LoadFile(frames), r = YAML::LoadFile(runner)["frames"];
+    FramesConfig f;
+    for (const auto& item : y["frames"])
+        f.frames[item.first.as<std::string>()] = {item.second["color"].as<std::string>(),
+                                                  item.second["markers"].as<std::array<int, 3>>()};
+    f.slots = y["slots"].as<std::map<std::string, std::array<double, 2>>>();
+    f.size = y["size"].as<std::array<double, 2>>();
+    f.object_height = y["object"]["height"].as<double>();
+    const double width = y["object"]["diameter"].as<double>();
+    const auto drop = y["finger"]["drop"].as<std::vector<std::array<double, 2>>>();
+    if (drop.size() < 2 || width < drop.front()[0] || width > drop.back()[0])
+        throw std::runtime_error(format("frames.yaml: 지름 %g 은 finger.drop 의 범위 밖이라 집는 높이를 정할 수 없음", width));
+    size_t i = 1;
+    while (drop[i][0] < width) ++i;
+    const double share = (width - drop[i - 1][0]) / (drop[i][0] - drop[i - 1][0]);
+    f.tip_height = y["markers"]["top"].as<double>() + y["finger"]["clearance"].as<double>() + drop[i - 1][1] +
+                   share * (drop[i][1] - drop[i - 1][1]);
+    const YAML::Node cam = r["fixed_camera"], reset = r["reset"];
+    f.fixed_pos = cam["position"].as<std::array<double, 3>>();
+    f.fixed_x = cam["right"].as<std::array<double, 3>>();
+    f.fixed_y = cam["down"].as<std::array<double, 3>>();
+    f.agree = r["agree"].as<double>();
+    f.reset = {range(reset["x"]), range(reset["y"]), range(reset["yaw"]), reset["gap"].as<double>(),
+               cfg.reset.table_z, cfg.reset.table_z + f.object_height / 2 + 0.2,
+               reset["objects"].as<std::map<std::string, std::string>>()};
+    cfg.observe = r["observe_joints"].as<std::array<double, 6>>();
+    cfg.limits.travel_z = r["travel_z"].as<double>();
+    cfg.frames = f;
+}
+
 std::string check_movej(const Config& cfg, const double* joint, double vel, double acc) {
     for (int i = 0; i < 6; ++i)
         if (!(std::abs(joint[i] - cfg.home[i]) < 0.01)) return "제한: movej 는 홈 자세로만 갈 수 있음";
@@ -67,7 +98,8 @@ std::string check_movel(const Config& cfg, const double* from, const double* p, 
     const Range* r[3] = {&l.x, &l.y, &l.z};
     for (int i = 0; i < 3; ++i)
         if (!in(*r[i], p[i])) return format("제한: %c=%g 이 범위 %g~%g mm 밖", "xyz"[i], p[i], r[i]->min, r[i]->max);
-    if (p[3] != 0 || p[4] != 180 || p[5] != 0) return "제한: 그리퍼는 아래로 향해야 함 (0, 180, 0)";
+    if (!(std::abs(p[3]) <= 90) || p[4] != 180 || p[5] != 0)
+        return "제한: 그리퍼는 아래로 향해야 함 (회전각 -90~90, 180, 0)";
     if (!speed_ok(vel, l.linear_speed)) return format("제한: 직선 속도 %g 이 범위 0~%g mm/s 밖", vel, l.linear_speed);
     if (!speed_ok(acc, l.linear_speed))
         return format("제한: 직선 가속도 %g 이 범위 0~%g mm/s^2 밖", acc, l.linear_speed);

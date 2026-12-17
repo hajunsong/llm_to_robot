@@ -1,0 +1,34 @@
+# 틀 장면의 치수와 이름. 인식 Node 와 실행기가 함께 쓴다.
+# 단위 mm. 틀 좌표는 바닥면 중심이 원점이고 마커가 아래(-y)에 온다. 치수는 도면 값
+# (docs/01_틀_옮기기_계획.md 3절). 틀과 마커의 모양은 sim/scenes/table_frames.xml 과 같아야 한다.
+
+frames:                    # markers: 왼쪽부터. 실물의 번호가 다르면 여기만 고친다
+  A: {color: blue, markers: [0, 1, 2]}
+  B: {color: red, markers: [3, 4, 5]}
+  C: {color: green, markers: [6, 7, 8]}
+
+size: [190, 165]           # 틀의 크기
+markers:
+  centers: [[-63, -38.5], [0, -38.5], [63, -38.5]]
+  top: 18                  # 테이블에서 마커 면까지의 높이
+  side: 27.778             # 인식기가 돌려주는 네 모서리 사이의 거리: 무늬 50 mm 의 9칸 가운데 5칸
+slots:
+  left: [-43, 31.5]
+  right: [43, 31.5]
+
+# 원기둥. 크기는 여기만 고치면 시뮬레이션의 모양, 인식, 집는 높이가 함께 바뀐다 (모두 다시 띄워야 한다)
+object:
+  diameter: 50             # 도면은 65. 칸과의 틈을 넓히려고 줄였다 (사용자 결정 2026-12-17)
+  height: 54
+
+# 집거나 놓을 때의 손끝 높이 = markers.top + clearance + (물체를 쥘 때 손가락 끝이 손끝 기준점보다 내려가는 거리).
+# 2F-85 는 오므릴수록 손가락 끝이 내려간다. drop: [벌린 폭, 내려가는 거리]. 모델에서 잰 값이고 사이는 이어서 쓴다
+finger:
+  clearance: 4
+  drop: [[40, 16.0], [55, 13.4], [61, 12.1], [68, 10.4], [77, 7.8], [83, 5.4]]
+
+# 시뮬레이션을 띄울 때의 배치. 로봇 베이스 기준 x, y [mm] 와 방향 [deg]. 90 이면 마커가 고정 카메라 쪽.
+# 띄운 뒤에는 /motion/reset 으로 무작위로 바꾼다 (범위는 motion_runner/config/runner.yaml 의 frames.reset)
+start:
+  frames: {A: [620, -230, 90], B: [620, 0, 90], C: [620, 230, 90]}
+  objects: {blue_cylinder: [A, left], white_cylinder: [A, right]}

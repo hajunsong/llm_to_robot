@@ -13,7 +13,7 @@ struct Request {
 
 struct Reply {
     int32_t result;
-    double xyz[3];
+    double pose[4];  // Locate: 손끝 x, y, z [mm], 회전각 [deg]
 };
 
 // so 를 읽지 못했을 때 자식의 종료 코드

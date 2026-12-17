@@ -11,10 +11,10 @@ limits:
 
 # 카메라 인식 결과를 쓸 때 (--scene camera, 기본값)
 perception:
-  # 물체를 보는 자세 [deg]. 테이블 전체가 보인다. 시작할 때와 동작이 끝난 뒤 여기로 와서 쉬고,
+  # 물체를 보는 자세 [deg]. 똑바로 내려다보고 테이블 전체가 보인다. 시작할 때와 동작이 끝난 뒤 여기로 와서 쉬고,
   # 동작 전에 여기서 물체 위치를 다시 잰다. /motion/scene 도 이 자세에서만 갱신한다.
   # /motion/set_observe 로 바꾸면 config/observe_joints.json 에 저장되고, 그 파일이 있으면 이 값 대신 쓴다
-  observe_joints: [0, -22, 66, 0, 114, 90]
+  observe_joints: [-3, 8, 51, 0, 121, 90]
   # 인식 Node 는 윗면 중심을 준다. 윗면 높이에 더해 손끝 높이로 바꾸는 값 [mm]
   tip_above_top:
     cube: -28              # 윗면 90 → grasp_z 62
@@ -23,7 +23,7 @@ perception:
   info_topic: /camera/camera/color/camera_info
   # link_5 기준 카메라(광학 좌표계) 위치 [mm]. sim/model_builder.py 의 D435 마운트와 같다.
   # 실기에서는 손-눈 보정 결과로 바꾼다.
-  camera_in_link5: [95, -73, 0]
+  camera_in_link5: [-95, -73, 0]
 
 # 리셋(/motion/reset): 시뮬레이션의 큐브와 홀을 무작위로 옮긴다 [mm]. 간격은 중심 사이의 거리이고
 # x 나 y 가운데 한쪽만 이만큼 떨어져 있으면 된다
@@ -42,3 +42,24 @@ reset:
   table_margin: 20         # 물체 옆면에서 테이블 끝까지
   cube_gap: 110            # 벌린 그리퍼가 내려가도 옆 큐브를 치지 않는 거리
   hole_gap: 150            # 둘 가운데 하나라도 홀일 때
+
+# 틀 장면 (--scene frames). 여기 있는 값이 위의 값을 대신한다. 치수와 이름은 linux/config/frames.yaml
+frames:
+  # 테이블을 똑바로 내려다본다. 비스듬하면 원기둥이 마커를 가린다.
+  # 바꾸면 config/observe_joints_frames.json 에 저장된다
+  observe_joints: [-3, 8, 51, 0, 121, 90]
+  travel_z: 160            # 든 원기둥(손끝 아래로 약 36)이 놓인 원기둥(윗면 104) 위로 지나간다 [mm]
+  agree: 3                 # 손목과 고정 카메라가 잰 칸의 위치가 이보다 다르면 움직이지 않는다 [mm]
+  # 고정 카메라의 위치 [mm] 와 영상의 오른쪽, 아래쪽이 향하는 방향. sim/scenes/table_frames.xml 과 같다.
+  # 실기에서는 보정 결과로 바꾼다
+  fixed_camera:
+    position: [1350, 0, 1000]
+    right: [0, 1, 0]
+    down: [0.8, 0, -0.6]
+  # 리셋: 틀 셋의 자리와 방향, 원기둥이 든 칸을 무작위로
+  reset:
+    x: [560, 680]          # 틀 중심 [mm]
+    y: [-330, 330]
+    yaw: [75, 105]         # 틀의 방향 [deg]. 90 이면 마커가 고정 카메라 쪽. 곧 ±15도
+    gap: 15                # 틀 사이의 간격 [mm]
+    objects: {blue_cylinder: blue, white_cylinder: white}

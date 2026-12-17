@@ -22,7 +22,7 @@ MOTION = ROOT.parents[1] / "motion"
 END = {"done", "failed", "busy"}
 
 OBSERVE_FILE = Path(tempfile.mkdtemp()) / "observe.json"
-DEFAULT = [0, -22, 66, 0, 114, 90]
+DEFAULT = [-3, 8, 51, 0, 121, 90]
 
 
 def start_runner():

@@ -5,25 +5,25 @@
 
 #include "scene.h"
 
-bool in_view(const Config& cfg, const CameraModel& camera, double x, double y, double size) {
+bool point_in_view(const Config& cfg, const CameraModel& camera, const std::array<double, 3>& p) {
     constexpr double kEdge = 8;  // 화면 끝에서 띄우는 거리 [px]
     std::array<double, 6> rad;
     for (int i = 0; i < 6; ++i) rad[i] = cfg.observe[i] * M_PI / 180;
-    const ArmPose arm = arm_pose(rad);
-    const std::array<double, 3> eye = arm.at(cfg.camera_in_link5);
+    const CameraPose eye = wrist_camera_pose(cfg, rad);
+    double c[3];  // 카메라 기준: 오른쪽, 아래, 앞
+    for (int i = 0; i < 3; ++i)
+        c[i] = eye.rot[0][i] * (p[0] - eye.pos[0]) + eye.rot[1][i] * (p[1] - eye.pos[1]) + eye.rot[2][i] * (p[2] - eye.pos[2]);
+    if (!(c[2] > 0)) return false;
+    const double u = camera.cx + camera.fx * c[0] / c[2], v = camera.cy + camera.fy * c[1] / c[2];
+    return u >= kEdge && u <= camera.width - kEdge && v >= kEdge && v <= camera.height - kEdge;
+}
+
+bool in_view(const Config& cfg, const CameraModel& camera, double x, double y, double size) {
     const double half = size / 2;
     for (double dx : {-half, half})
         for (double dy : {-half, half})
-            for (double z : {cfg.reset.table_z, cfg.reset.table_z + cfg.reset.item_height}) {
-                const double d[3] = {x + dx - eye[0], y + dy - eye[1], z - eye[2]};
-                double c[3];  // link_5 기준 방향
-                for (int i = 0; i < 3; ++i) c[i] = arm.rot[0][i] * d[0] + arm.rot[1][i] * d[1] + arm.rot[2][i] * d[2];
-                // 영상 오른쪽 = +z, 아래 = -x, 앞 = -y
-                const double depth = -c[1];
-                if (!(depth > 0)) return false;
-                const double u = camera.cx + camera.fx * c[2] / depth, v = camera.cy - camera.fy * c[0] / depth;
-                if (!(u >= kEdge && u <= camera.width - kEdge && v >= kEdge && v <= camera.height - kEdge)) return false;
-            }
+            for (double z : {cfg.reset.table_z, cfg.reset.table_z + cfg.reset.item_height})
+                if (!point_in_view(cfg, camera, {x + dx, y + dy, z})) return false;
     return true;
 }
 

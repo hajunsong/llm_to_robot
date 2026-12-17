@@ -5,8 +5,9 @@
   좌표는 로봇 베이스 기준 [m]. 물체 위치를 바꾸면 config/objects.yaml 도 같이 바꾼다.
 -->
 <mujoco model="table cubes scene">
-  <!-- 파지 안정화 옵션 (두산 slope_demo_scene.xml 과 동일) -->
-  <option cone="elliptic" impratio="200" integrator="implicitfast"/>
+  <!-- 파지 안정화 옵션 (두산 slope_demo_scene.xml 과 동일). 계산 간격은 기본값 2ms 로 하면
+       그리퍼를 벌릴 때 큐브가 돌면서 떨어져, 홀 가운데에서 최대 13 mm 벗어난다 -->
+  <option timestep="0.001" cone="elliptic" impratio="200" integrator="implicitfast"/>
   <compiler angle="radian"/>
   <statistic center="0.5 0 0.2" extent="1"/>
 

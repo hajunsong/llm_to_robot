@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,28 @@ struct ResetConfig {
     double item_height, table_z, table_margin, cube_gap, hole_gap;
 };
 
+// 틀 장면. 치수와 이름은 linux/config/frames.yaml, 나머지는 runner.yaml 의 frames
+struct FrameSpec {
+    std::string color;
+    std::array<int, 3> markers;
+};
+struct FrameReset {
+    Range x, y, yaw;      // 틀 중심 [mm] 과 base 기준 방향 [deg]
+    double gap;           // 틀 사이의 간격 [mm]
+    double frame_z, object_z;  // 테이블에 놓았을 때 씬에서 틀과 원기둥 원점의 높이
+    std::map<std::string, std::string> objects;  // 씬의 물체 이름 → 색
+};
+struct FramesConfig {
+    std::map<std::string, FrameSpec> frames;
+    std::map<std::string, std::array<double, 2>> slots;  // 칸 이름 → 틀 기준 중심 [mm]
+    std::array<double, 2> size;                          // 틀의 크기 [mm]
+    double object_height;
+    double tip_height;        // 틀 바닥에서 집거나 놓을 때의 손끝까지 [mm]
+    std::array<double, 3> fixed_pos, fixed_x, fixed_y;  // 고정 카메라의 위치와 영상의 오른쪽, 아래 방향 (베이스 기준)
+    double agree;             // 두 카메라가 잰 칸의 위치가 이보다 다르면 움직이지 않는다 [mm]
+    FrameReset reset;
+};
+
 struct Config {
     std::map<std::string, std::array<double, 3>> objects, places;  // locate 가 돌려주는 값 [mm]
     std::array<double, 6> home;                                    // [deg]
@@ -39,9 +62,12 @@ struct Config {
     std::array<double, 3> camera_in_link5;        // [mm]
     std::string joint_topic, info_topic;
     ResetConfig reset;
+    std::optional<FramesConfig> frames;  // 틀 장면일 때만
 };
 
 Config load_config(const std::string& objects, const std::string& runner);  // 빠진 값이 있으면 예외
+// 틀 장면으로 바꾼다: cfg.frames 를 채우고, 관찰 자세와 이동 높이를 틀 장면의 값으로 바꾼다
+void load_frames(Config& cfg, const std::string& frames, const std::string& runner);
 
 // 이동해도 되면 빈 문자열, 아니면 이유. from: 지금 손끝 위치
 std::string check_movej(const Config& cfg, const double* joint, double vel, double acc);

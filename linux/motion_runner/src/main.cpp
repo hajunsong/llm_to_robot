@@ -26,6 +26,7 @@
 
 #include "backend.h"
 #include "config.h"
+#include "frames.h"
 #include "layout.h"
 #include "protocol.h"
 #include "scene.h"
@@ -125,7 +126,7 @@ bool go_observe(Backend& robot, const Config& cfg, const KeepGoing& ok) {
 }
 
 // 이 뒤에 찍은 인식 결과가 올 때까지 기다린다. 빈 문자열이면 성공
-std::string wait_scene(CameraScene& camera, const KeepGoing& ok) {
+std::string wait_scene(SceneTracker& camera, const KeepGoing& ok) {
     camera.forget();
     std::string why;
     for (const auto start = Clock::now(); !(why = camera.why_not_ready()).empty(); usleep(5000)) {
@@ -135,8 +136,74 @@ std::string wait_scene(CameraScene& camera, const KeepGoing& ok) {
     return "";
 }
 
-// 큐브와 홀을 무작위로 옮기고, 카메라로 모두 제자리에 보이는지 확인한다
-Result reset_items(Backend& robot, const Config& cfg, CameraScene& camera, const std::optional<CameraModel>& model) {
+using Objects = std::map<std::string, std::array<double, 4>>;  // 씬의 물체 이름 → x, y, z [mm], 방향 [deg]
+
+std::string at(double x, double y) { return " (" + std::to_string(int(x)) + ", " + std::to_string(int(y)) + ")"; }
+
+// 리셋할 새 배치. check: 카메라에 놓은 대로 보이면 빈 문자열
+struct NewLayout {
+    Objects objects;
+    std::string text;
+    std::function<std::string()> check;
+};
+
+std::optional<NewLayout> new_cubes(const Config& cfg, const CameraScene& camera, const CameraModel& model, std::mt19937& rng) {
+    const auto layout = random_layout(cfg, model, rng);
+    if (!layout) return std::nullopt;
+    NewLayout out;
+    for (const ResetItem& item : cfg.reset.items) {
+        const auto& p = layout->at(item.name);
+        out.objects[item.name] = {p[0], p[1], item.origin_z, 0};
+        out.text += (out.text.empty() ? "" : ", ") + item.name + at(p[0], p[1]);
+    }
+    out.check = [&camera, layout] {
+        const Scene& seen = camera.latest();
+        for (const auto& [name, p] : *layout) {
+            const Positions& group = seen.objects.count(name) ? seen.objects : seen.places;
+            const auto it = group.find(name);
+            if (it == group.end()) return name + " 이 보이지 않음";
+            if (!(std::hypot(it->second[0] - p[0], it->second[1] - p[1]) < 10)) return name + " 이 놓은 자리에 없음";
+        }
+        return std::string();
+    };
+    return out;
+}
+
+std::optional<NewLayout> new_frames(const Config& cfg, const FrameScene& camera, const CameraModel& model, std::mt19937& rng) {
+    const auto layout = random_frames(cfg, model, rng);
+    if (!layout) return std::nullopt;
+    const FramesConfig& f = *cfg.frames;
+    NewLayout out;
+    Frames want;
+    for (const auto& [name, p] : layout->frames) {
+        FrameState& frame = want.frames[name] = {{p[0], p[1], f.reset.frame_z}, p[2], {}, {}};
+        for (const auto& slot : f.slots) frame.slots[slot.first] = std::nullopt;
+        out.objects["frame_" + name] = {p[0], p[1], f.reset.frame_z, p[2]};
+        out.text += (out.text.empty() ? "" : ", ") + name + at(p[0], p[1]) + " " + std::to_string(int(p[2])) + "도";
+    }
+    for (const auto& [object, where] : layout->objects) {
+        FrameState& frame = want.frames.at(where.first);
+        const auto p = frame.at(f.slots.at(where.second));
+        out.objects[object] = {p[0], p[1], f.reset.object_z, 0};
+        frame.slots[where.second] = f.reset.objects.at(object);
+        out.text += ", " + f.reset.objects.at(object) + " " + where.first + "_" + where.second;
+    }
+    out.check = [&camera, want] {
+        for (const auto& [name, frame] : want.frames) {
+            const auto it = camera.latest().frames.find(name);
+            if (it == camera.latest().frames.end()) return name + " 틀이 보이지 않음";
+            const auto& p = it->second.origin;
+            if (!(std::hypot(p[0] - frame.origin[0], p[1] - frame.origin[1]) < 3)) return name + " 틀이 놓은 자리에 없음";
+            if (it->second.slots != frame.slots) return name + " 틀의 칸이 놓은 것과 다름";
+        }
+        return camera.disagreement();
+    };
+    return out;
+}
+
+// 시뮬레이션의 물체를 무작위로 옮기고, 카메라에 모두 제자리로 보이는지 확인한다
+Result reset_items(Backend& robot, const Config& cfg, SceneTracker& camera, const std::optional<CameraModel>& model,
+                   const std::function<std::optional<NewLayout>(const CameraModel&, std::mt19937&)>& make) {
     std::string stop;
     const KeepGoing ok = [&] {
         if (stop.empty()) stop = stop_reason();
@@ -153,35 +220,20 @@ Result reset_items(Backend& robot, const Config& cfg, CameraScene& camera, const
 
     std::string why;
     for (int attempt = 0; attempt < 5; ++attempt) {
-        const auto layout = random_layout(cfg, *model, rng);
+        const auto layout = make(*model, rng);
         if (!layout) return fail("지금 관찰 자세에서 조건에 맞는 자리를 찾지 못함. 아무것도 옮기지 않음");
-        std::map<std::string, std::array<double, 3>> objects;
-        std::string text;
-        for (const ResetItem& item : cfg.reset.items) {
-            const auto& p = layout->at(item.name);
-            objects[item.name] = {p[0], p[1], item.origin_z};
-            text += (text.empty() ? "" : ", ") + item.name + " (" + std::to_string(int(p[0])) + ", " +
-                    std::to_string(int(p[1])) + ")";
-        }
-        std::printf("RESET %s\n", text.c_str());
-        // 한 번에 옮기므로 홀 안에 있던 큐브와 새 자리의 물체가 겹치는 순간이 없다
-        if (!robot.place_objects(objects)) return fail("물체를 옮기지 못함: " + robot.error);
+        std::printf("RESET %s\n", layout->text.c_str());
+        // 한 번에 옮기므로 홀이나 칸에 있던 물체와 새 자리의 물체가 겹치는 순간이 없다
+        if (!robot.place_objects(layout->objects)) return fail("물체를 옮기지 못함: " + robot.error);
 
-        // 놓은 자리에 다섯 개가 모두 보일 때까지. 그리퍼에 가리는 등으로 안 보이면 다른 자리로 다시 한다
+        // 놓은 자리에 모두 보일 때까지. 그리퍼에 가리는 등으로 안 보이면 다른 자리로 다시 한다
         if (why = wait_scene(camera, ok); !why.empty()) return fail(why);
         for (const auto start = Clock::now(); seconds_since(start) < 3; usleep(5000)) {
             if (!ok()) return fail("");
-            why.clear();
-            for (const auto& [name, p] : objects) {
-                const Scene& seen = camera.latest();
-                const Positions& group = seen.objects.count(name) ? seen.objects : seen.places;
-                const auto it = group.find(name);
-                if (it == group.end()) why = name + " 이 보이지 않음";
-                else if (!(std::hypot(it->second[0] - p[0], it->second[1] - p[1]) < 10)) why = name + " 이 놓은 자리에 없음";
-            }
+            why = layout->check();
             if (why.empty()) {
                 stop_reason();  // 새 /motion/scene 이 done 보다 먼저 나가게 한다
-                return {"done", text};
+                return {"done", layout->text};
             }
         }
     }
@@ -190,8 +242,8 @@ Result reset_items(Backend& robot, const Config& cfg, CameraScene& camera, const
 #endif
 
 // ---- so 실행 ----
-// scene: 이 실행 동안 locate 가 돌려줄 값. 도중에 바뀌지 않는다
-Result run_so(Backend& robot, const Config& cfg, const Scene& scene, const std::string& so) {
+// poses: 이 실행 동안 locate 가 돌려줄 값. 도중에 바뀌지 않는다
+Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::string& so) {
     const std::string child_exe = g_exe_dir / "motion_child";
     int sv[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) != 0) return {"error", "socketpair 실패"};
@@ -291,11 +343,10 @@ Result run_so(Backend& robot, const Config& cfg, const Scene& scene, const std::
             case Op::Locate:
                 std::printf("CALL locate %s\n", req.text);
                 rep.result = 1;
-                for (const auto* group : {&scene.objects, &scene.places})
-                    if (const auto it = group->find(req.text); it != group->end()) {
-                        std::copy(it->second.begin(), it->second.end(), rep.xyz);
-                        rep.result = 0;
-                    }
+                if (const auto it = poses.find(req.text); it != poses.end()) {
+                    std::copy(it->second.begin(), it->second.end(), rep.pose);
+                    rep.result = 0;
+                }
                 break;
             case Op::Log:
                 std::printf("LOG %s\n", req.text);
@@ -383,23 +434,30 @@ int main(int argc, char** argv) try {
     g_total_timeout = std::stod(option(argc, argv, "--total-timeout", "300"));
     const double fake_move_time = std::stod(option(argc, argv, "--fake-move-time", "0"));
     g_exe_dir = std::filesystem::read_symlink("/proc/self/exe").parent_path();
-    Config cfg = load_config(option(argc, argv, "--objects", g_exe_dir.parent_path().parent_path() / "config/objects.yaml"),
-                                   option(argc, argv, "--config", g_exe_dir.parent_path() / "config/runner.yaml"));
+    const std::filesystem::path shared = g_exe_dir.parent_path().parent_path() / "config";
+    const std::string runner_yaml = option(argc, argv, "--config", g_exe_dir.parent_path() / "config/runner.yaml");
+    Config cfg = load_config(option(argc, argv, "--objects", shared / "objects.yaml"), runner_yaml);
 
     std::unique_ptr<Backend> robot;
 #ifdef WITH_ROS
     // 정지 처리는 여기서 하므로 rclcpp 의 신호 처리는 끈다
     rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
     const auto node = std::make_shared<rclcpp::Node>("motion_runner", "dsr01");
-    if (option(argc, argv, "--robot", "sim") == "sim") robot = make_sim_backend(node, cfg.tcp_offset_z);
+    if (option(argc, argv, "--robot", "sim") == "sim") robot = make_sim_backend(node, cfg.tcp_offset_z, cfg.joint_topic);
     else robot = make_fake_backend(fake_move_time);
-    // 카메라가 아니면 설정 파일의 고정 좌표
-    const std::string scene_mode = option(argc, argv, "--scene", "camera");
-    if (scene_mode != "camera" && scene_mode != "fixed") throw std::runtime_error("--scene 은 camera 나 fixed");
-    CameraScene camera(cfg);
-    const bool use_camera = scene_mode == "camera";
-    RosLink link(node, cfg, use_camera ? &camera : nullptr,
-                 option(argc, argv, "--observe-file", g_exe_dir.parent_path() / "config/observe_joints.json"));
+    // cubes: 큐브 장면을 카메라로. frames: 틀 장면을 카메라 두 대로. fixed: 큐브 장면을 설정 파일의 고정 좌표로
+    std::string scene_mode = option(argc, argv, "--scene", "cubes");
+    if (scene_mode == "camera") scene_mode = "cubes";  // 예전 이름
+    if (scene_mode != "cubes" && scene_mode != "frames" && scene_mode != "fixed")
+        throw std::runtime_error("--scene 은 cubes, frames, fixed 가운데 하나");
+    const bool use_frames = scene_mode == "frames", use_camera = scene_mode != "fixed";
+    if (use_frames) load_frames(cfg, option(argc, argv, "--frames", shared / "frames.yaml"), runner_yaml);
+    CameraScene cubes(cfg);
+    FrameScene frames(cfg);
+    SceneTracker& camera = use_frames ? static_cast<SceneTracker&>(frames) : cubes;
+    RosLink link(node, cfg, scene_mode == "cubes" ? &cubes : nullptr, use_frames ? &frames : nullptr,
+                 option(argc, argv, "--observe-file",
+                        g_exe_dir.parent_path() / (use_frames ? "config/observe_joints_frames.json" : "config/observe_joints.json")));
     g_link = &link;
 #else
     robot = make_fake_backend(fake_move_time);
@@ -407,8 +465,8 @@ int main(int argc, char** argv) try {
     signal(SIGINT, [](int) { g_quit = 1; });
     signal(SIGTERM, [](int) { g_quit = 1; });
 
-    const Scene fixed{cfg.objects, cfg.places};
-    const auto run = [&](const std::string& so) -> Result {
+    const Poses fixed = Scene{cfg.objects, cfg.places}.poses();
+    const auto run = [&](const std::string& so, [[maybe_unused]] const std::optional<SlotStates>& expect = {}) -> Result {
 #ifdef WITH_ROS
         if (use_camera) {
             // 관찰 자세에서, 이 뒤에 찍은 결과가 올 때까지 기다린다
@@ -423,7 +481,12 @@ int main(int argc, char** argv) try {
             }
             if (const std::string why = wait_scene(camera, ok); !why.empty())
                 return stop.empty() ? Result{"error", why} : Result{"killed", stop};
-            const Scene frozen = camera.latest();
+            if (use_frames) {
+                std::string why = frames.disagreement();
+                if (why.empty() && expect) why = check_expect(frames.latest(), *expect);
+                if (!why.empty()) return {"error", why};
+            }
+            const Poses frozen = camera.poses();
             link.set_running(true);
             const Result r = run_so(*robot, cfg, frozen, so);
             link.set_running(false);
@@ -453,12 +516,16 @@ int main(int argc, char** argv) try {
             Result r;
             if (req->reset) {
                 link.status(req->id, "running", "");
-                r = use_camera ? reset_items(*robot, cfg, camera, link.camera_model())
+                r = use_camera ? reset_items(*robot, cfg, camera, link.camera_model(),
+                                             [&](const CameraModel& model, std::mt19937& rng) {
+                                                 return use_frames ? new_frames(cfg, frames, model, rng)
+                                                                   : new_cubes(cfg, cubes, model, rng);
+                                             })
                                : Result{"failed", "고정 좌표(--scene fixed)로 돌 때는 물체를 옮길 수 없음"};
             } else if (r = save_so(req->so); r.state == "ok") {
                 link.status(req->id, "running", "");
                 const std::string so = r.detail;
-                r = run(so);
+                r = run(so, req->expect);
                 report(so, r);
                 r.state = r.state == "ok" ? "done" : "failed";
             }

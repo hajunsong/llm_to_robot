@@ -15,10 +15,10 @@ int main(int argc, char** argv) {
     const struct {
         std::array<double, 6> observe;
         bool possible;
-    } cases[] = {{{0, -22, 66, 0, 114, 90}, true},
-                 {{8.66, -22, 66, 0, 114, 90}, true},
+    } cases[] = {{{-3, 8, 51, 0, 121, 90}, true},
+                 {{3, 8, 51, 0, 121, 90}, true},
                  {{0, 0, 90, 0, 90, 90}, true},
-                 {{180, -22, 66, 0, 114, 90}, false}};  // 테이블이 안 보인다
+                 {{177, 8, 51, 0, 121, 90}, false}};  // 테이블이 안 보인다
     for (const auto& c : cases) {
         cfg.observe = c.observe;
         int made = 0, bad = 0;

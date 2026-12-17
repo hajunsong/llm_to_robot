@@ -67,6 +67,7 @@ check("제한: 속도 초과", T / "limit_speed.cpp", r"run=1 제한: 직선 속
 check("제한: 직선 가속도", T / "limit_acc.cpp", r"run=1 제한: 직선 가속도 1000", 2)
 check("제한: 관절 가속도", T / "limit_acc_joint.cpp", r"run=1 제한: 관절 가속도 200", 1)
 check("제한: 기울어진 자세", T / "limit_pose.cpp", r"run=1 제한: 그리퍼는 아래로", 2)
+check("제한: 회전각", T / "limit_yaw.cpp", r"run=1 제한: 그리퍼는 아래로", 3)
 check("제한: 낮은 옆 이동", T / "limit_travel.cpp", r"run=1 제한: 옆으로 100 mm", 4)
 check("제한: 좌표가 NaN", T / "limit_nan.cpp", r"run=1 제한: x=", 2)
 check("제한: 홈이 아닌 movej", T / "limit_movej.cpp", r"run=1 제한: movej", 1)
@@ -85,7 +86,7 @@ except subprocess.CalledProcessError as e:
 # 헤더 버전만 올린 사본으로 빌드한 so
 old = Path(tempfile.mkdtemp(prefix="motion_inc_"))
 for f in (MOTION / "include").iterdir():
-    (old / f.name).write_text(f.read_text().replace("MOTION_ABI_VERSION 1", "MOTION_ABI_VERSION 99"))
+    (old / f.name).write_text(f.read_text().replace("MOTION_ABI_VERSION 2", "MOTION_ABI_VERSION 99"))
 check("버전 불일치", GOOD, r"run=2", 0, include=old)
 check("정상 (마지막)", GOOD, r" ok run=0", GOOD_CALLS)
 

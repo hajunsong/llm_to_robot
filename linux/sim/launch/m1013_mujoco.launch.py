@@ -2,7 +2,7 @@
 
 두산 dsr_bringup2_mujoco.launch.py 와 dsr_mujoco.launch.py 를 합친 것이다. 차이는
 로봇 MJCF를 sim/model_builder.py 로 만든다는 점(그리퍼 + link_5의 D435 카메라)과
-씬 기본값이 sim/scenes/table_cubes.xml 이라는 점뿐이다.
+씬 기본값이 sim/scenes/table_cubes.xml 이라는 점뿐이다 (scene:=frames 면 table_frames.xml).
 
 동작 경로: DSR_ROBOT2(movej/movel) → 에뮬레이터(Docker) → dsr_controller2 →
 /dsr01/joint_states → mujoco_bridge → MuJoCo 위치 제어기.  그리퍼는
@@ -12,12 +12,14 @@
   source ~/ros2_ws/install/setup.bash
   ros2 launch sim/launch/m1013_mujoco.launch.py            # RViz 포함
   ros2 launch sim/launch/m1013_mujoco.launch.py gui:=false headless:=false
+  ros2 launch sim/launch/m1013_mujoco.launch.py scene:=frames   # 틀 장면
 """
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
+import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, LogInfo, OpaqueFunction, RegisterEventHandler,
@@ -45,8 +47,10 @@ ARGUMENTS = [
     DeclareLaunchArgument('color', default_value='white', description='ROBOT_COLOR'),
     DeclareLaunchArgument('gui', default_value='true', description='Start RViz2'),
     DeclareLaunchArgument('gripper', default_value='2f85', description='Gripper (2f85 / none)'),
-    DeclareLaunchArgument('scene_path', default_value=str(SIM_DIR / 'scenes' / 'table_cubes.xml'),
-                          description='Scene template XML (robot is included automatically)'),
+    DeclareLaunchArgument('scene', default_value='cubes', choices=['cubes', 'frames'],
+                          description='Scene: cubes and holes / frames with markers'),
+    DeclareLaunchArgument('scene_path', default_value='',
+                          description='Scene template XML to use instead of scene (robot is included automatically)'),
     DeclareLaunchArgument('headless', default_value='false', description='Run MuJoCo without viewer'),
     DeclareLaunchArgument('rt_host', default_value='', description='ROBOT_RT_IP'),
     DeclareLaunchArgument('tf_prefix', default_value='', description='TF prefix'),
@@ -57,7 +61,10 @@ def prepare_mjcf(context, *args, **kwargs):
     models_dir = Path(get_package_share_directory('dsr_description2')) / 'mujoco_models'
     model = context.launch_configurations['model']
     gripper = context.launch_configurations['gripper']
-    scene_template = Path(context.launch_configurations['scene_path']).expanduser().resolve()
+    scene_path = context.launch_configurations['scene_path']
+    if not scene_path:
+        scene_path = SIM_DIR / 'scenes' / f"table_{context.launch_configurations['scene']}.xml"
+    scene_template = Path(scene_path).expanduser().resolve()
     if not scene_template.exists():
         raise FileNotFoundError(f"scene template not found: {scene_template}")
 
@@ -71,8 +78,21 @@ def prepare_mjcf(context, *args, **kwargs):
     else:
         controller_yaml = mujoco_share / "dsr_mujoco_controller.yaml"
 
+    # 관절 PID 파일의 경로가 두산 xacro 안에 정해져 있어, 만든 URDF 에서 이 저장소의 것으로 바꾼다
+    description = get_package_share_directory('dsr_description2')
+    urdf = xacro.process_file(f"{description}/xacro/{model}.urdf.xacro", mappings={
+        'use_mujoco': 'true', 'color': context.launch_configurations['color'],
+        'namespace': context.launch_configurations['name'] + '/mj', 'gripper': gripper,
+        'mujoco_model': str(scene_xml), 'headless': context.launch_configurations['headless'],
+    }).toxml()
+    if model == 'm1013':
+        doosan_pids = f"{description}/mujoco_models/{model}/pids.yaml"
+        if doosan_pids not in urdf:
+            raise RuntimeError(f"pids_config_file not found in URDF: {doosan_pids}")
+        urdf = urdf.replace(doosan_pids, str(SIM_DIR / 'config' / 'pids.yaml'))
+
     return [
-        SetLaunchConfiguration('mj_scene_xml', str(scene_xml)),
+        SetLaunchConfiguration('mj_urdf', urdf),
         SetLaunchConfiguration('controller_param_file', str(controller_yaml)),
         LogInfo(msg=f"[llm2robot] MuJoCo scene: {scene_xml}"),
         RegisterEventHandler(OnShutdown(
@@ -146,15 +166,7 @@ def generate_launch_description():
     )
 
     # --- MuJoCo 쪽 ---
-    mj_description = {"robot_description": ParameterValue(Command([
-        PathJoinSubstitution([FindExecutable(name='xacro')]), ' ', xacro_file, '.urdf.xacro',
-        ' use_mujoco:=true',
-        ' color:=', LaunchConfiguration('color'),
-        ' namespace:=', mj_ns,
-        ' gripper:=', LaunchConfiguration('gripper'),
-        ' mujoco_model:=', LaunchConfiguration('mj_scene_xml'),
-        ' headless:=', LaunchConfiguration('headless'),
-    ]), value_type=str)}
+    mj_description = {"robot_description": ParameterValue(LaunchConfiguration('mj_urdf'), value_type=str)}
 
     mj_state_pub = Node(
         package='robot_state_publisher', executable='robot_state_publisher', namespace=mj_ns,

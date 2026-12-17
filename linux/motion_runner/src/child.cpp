@@ -41,12 +41,12 @@ int api_gripper(void*, int close) {
     return call(req).result;
 }
 
-int api_locate(void*, const char* name, double* xyz) {
+int api_locate(void*, const char* name, double* pose) {
     Request req{};
     req.op = Op::Locate;
     std::snprintf(req.text, sizeof req.text, "%s", name);
     const Reply rep = call(req);
-    if (rep.result == 0) std::memcpy(xyz, rep.xyz, sizeof rep.xyz);
+    if (rep.result == 0) std::memcpy(pose, rep.pose, sizeof rep.pose);
     return rep.result;
 }
 

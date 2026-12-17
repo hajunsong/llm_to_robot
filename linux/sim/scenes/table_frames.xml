@@ -1,0 +1,178 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!--
+  틀 씬: 검은 테이블 + 틀 3개(칸 2개씩, 마커 3개씩) + 원기둥 2개 + 고정 카메라.
+  틀과 마커의 치수는 도면 값이다 (docs/01_틀_옮기기_계획.md 3절).
+  원기둥의 크기와 처음 배치는 띄울 때 model_builder 가 config/frames.yaml 의 값으로 바꾼다. 좌표는 로봇 베이스 기준 [m].
+  틀의 원점은 바닥면 중심이고 마커가 -y 쪽이다. 마커가 고정 카메라(로봇 맞은편)를 보도록 90도 돌려 놓는다.
+  로봇은 model_builder.build_scene_xml 이 include 한다. 그림은 make_frame_textures.py 로 만든다.
+-->
+<mujoco model="table frames scene">
+  <!-- 간격을 기본값 2ms 로 하면 쥔 원기둥이 옆으로 밀린다 (아래 contact 참고) -->
+  <option timestep="0.001" cone="elliptic" impratio="200" integrator="implicitfast"/>
+  <compiler angle="radian"/>
+  <statistic center="0.5 0 0.2" extent="1"/>
+
+  <visual>
+    <headlight diffuse="0.4 0.4 0.4" ambient="0.2 0.2 0.2" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="150" elevation="-25" offwidth="1280" offheight="960"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+    <material name="table" rgba="0.09 0.09 0.1 1" specular="0"/>
+    <material name="frame" rgba="0.17 0.17 0.18 1" specular="0"/>
+    <material name="tag_plate" rgba="0.9 0.9 0.9 1" specular="0"/>
+    <material name="cylinder_blue" rgba="0.1 0.25 0.85 1"/>
+    <material name="cylinder_white" rgba="0.9 0.9 0.9 1"/>
+    <texture type="2d" name="tag_0" file="frames/tag_0.png"/>
+    <material name="tag_0" texture="tag_0"/>
+    <texture type="2d" name="tag_1" file="frames/tag_1.png"/>
+    <material name="tag_1" texture="tag_1"/>
+    <texture type="2d" name="tag_2" file="frames/tag_2.png"/>
+    <material name="tag_2" texture="tag_2"/>
+    <texture type="2d" name="tag_3" file="frames/tag_3.png"/>
+    <material name="tag_3" texture="tag_3"/>
+    <texture type="2d" name="tag_4" file="frames/tag_4.png"/>
+    <material name="tag_4" texture="tag_4"/>
+    <texture type="2d" name="tag_5" file="frames/tag_5.png"/>
+    <material name="tag_5" texture="tag_5"/>
+    <texture type="2d" name="tag_6" file="frames/tag_6.png"/>
+    <material name="tag_6" texture="tag_6"/>
+    <texture type="2d" name="tag_7" file="frames/tag_7.png"/>
+    <material name="tag_7" texture="tag_7"/>
+    <texture type="2d" name="tag_8" file="frames/tag_8.png"/>
+    <material name="tag_8" texture="tag_8"/>
+    <texture type="2d" name="label_A" file="frames/label_A.png"/>
+    <material name="label_A" texture="label_A"/>
+    <texture type="2d" name="label_B" file="frames/label_B.png"/>
+    <material name="label_B" texture="label_B"/>
+    <texture type="2d" name="label_C" file="frames/label_C.png"/>
+    <material name="label_C" texture="label_C"/>
+  </asset>
+
+  <default>
+    <default class="frame">
+      <geom type="box" material="frame" condim="3" friction="0.3 0.01 0.001" solref="0.01 1"/>
+      <default class="tag_plate">
+        <geom material="tag_plate" size="0.03 0.03 0.004"/>
+      </default>
+    </default>
+    <!-- 마커 무늬와 라벨은 보이기만 한다 -->
+    <default class="picture">
+      <geom type="box" contype="0" conaffinity="0" mass="0"/>
+      <default class="tag">
+        <geom size="0.025 0.025 0.0002"/>
+      </default>
+      <default class="label">
+        <geom size="0.028 0.007 0.0002"/>
+      </default>
+    </default>
+    <!-- 고정 카메라와 지지대의 모양. 부딪히지 않는다 -->
+    <default class="stand">
+      <geom type="box" contype="0" conaffinity="0" mass="0" rgba="0.45 0.45 0.48 1"/>
+    </default>
+    <!-- 원기둥. 크기는 config/frames.yaml 의 object 로 바뀐다. 밀도는 알루미늄 -->
+    <default class="cylinder">
+      <geom type="cylinder" size="0.025 0.027" condim="4" friction="0.3 0.003 0.0003" solref="0.01 1" density="2700"/>
+    </default>
+  </default>
+
+  <!-- 손가락의 평평한 면과 원기둥은 선으로만 닿는다. 패드의 기본 접촉(condim 3)으로는 들고 움직이는 동안
+       원기둥이 손가락 사이에서 옆으로 최대 8 mm 흘러가, 비틀림과 구름 마찰을 준다 -->
+  <contact>
+    <pair geom1="blue_cylinder" geom2="left_pad1" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="blue_cylinder" geom2="left_pad2" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="blue_cylinder" geom2="right_pad1" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="blue_cylinder" geom2="right_pad2" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="white_cylinder" geom2="left_pad1" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="white_cylinder" geom2="left_pad2" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="white_cylinder" geom2="right_pad1" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+    <pair geom1="white_cylinder" geom2="right_pad2" condim="6" friction="0.7 0.7 0.02 0.01 0.01" solref="0.004 1" solimp="0.9 0.95 0.001"/>
+  </contact>
+
+  <worldbody>
+    <light pos="0.5 0 1.8" dir="0 0 -1" directional="true" diffuse="0.5 0.5 0.5"/>
+    <light pos="1.2 -0.8 1.2" dir="-0.6 0.5 -0.6" diffuse="0.2 0.2 0.2"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+
+    <!-- 테이블: 상판 윗면 z = 0.05 -->
+    <body name="table" pos="0.65 0 0.025">
+      <geom name="table_top" type="box" size="0.30 0.45 0.025" material="table" friction="0.5 0.01 0.001"/>
+    </body>
+
+    <!-- 틀: 190 x 165 x 10, 칸 중심 (-43, 31.5) 와 (43, 31.5). 리셋할 때 옮길 수 있게 freejoint 로 두고,
+         밀리지 않게 바닥판을 50kg 으로 한다.
+         자리와 방향은 config/frames.yaml 의 start 로 바뀐다 -->
+    <body name="frame_A" pos="0.62 -0.23 0.05" quat="0.7071068 0 0 0.7071068">
+      <freejoint/>
+      <geom class="frame" name="frame_A_base" mass="50" size="0.095 0.0405 0.005" pos="0 -0.042 0.005"/>
+      <geom class="frame" size="0.095 0.009 0.005" pos="0 0.0735 0.005"/>
+      <geom class="frame" size="0.0095 0.033 0.005" pos="-0.0855 0.0315 0.005"/>
+      <geom class="frame" size="0.01 0.033 0.005" pos="0 0.0315 0.005"/>
+      <geom class="frame" size="0.0095 0.033 0.005" pos="0.0855 0.0315 0.005"/>
+      <geom class="tag_plate" pos="-0.063 -0.0385 0.014"/>
+      <geom class="tag" pos="-0.063 -0.0385 0.018" material="tag_0"/>
+      <geom class="tag_plate" pos="0 -0.0385 0.014"/>
+      <geom class="tag" pos="0 -0.0385 0.018" material="tag_1"/>
+      <geom class="tag_plate" pos="0.063 -0.0385 0.014"/>
+      <geom class="tag" pos="0.063 -0.0385 0.018" material="tag_2"/>
+      <geom class="label" pos="0 0.0735 0.01" material="label_A"/>
+    </body>
+    <body name="frame_B" pos="0.62 0 0.05" quat="0.7071068 0 0 0.7071068">
+      <freejoint/>
+      <geom class="frame" name="frame_B_base" mass="50" size="0.095 0.0405 0.005" pos="0 -0.042 0.005"/>
+      <geom class="frame" size="0.095 0.009 0.005" pos="0 0.0735 0.005"/>
+      <geom class="frame" size="0.0095 0.033 0.005" pos="-0.0855 0.0315 0.005"/>
+      <geom class="frame" size="0.01 0.033 0.005" pos="0 0.0315 0.005"/>
+      <geom class="frame" size="0.0095 0.033 0.005" pos="0.0855 0.0315 0.005"/>
+      <geom class="tag_plate" pos="-0.063 -0.0385 0.014"/>
+      <geom class="tag" pos="-0.063 -0.0385 0.018" material="tag_3"/>
+      <geom class="tag_plate" pos="0 -0.0385 0.014"/>
+      <geom class="tag" pos="0 -0.0385 0.018" material="tag_4"/>
+      <geom class="tag_plate" pos="0.063 -0.0385 0.014"/>
+      <geom class="tag" pos="0.063 -0.0385 0.018" material="tag_5"/>
+      <geom class="label" pos="0 0.0735 0.01" material="label_B"/>
+    </body>
+    <body name="frame_C" pos="0.62 0.23 0.05" quat="0.7071068 0 0 0.7071068">
+      <freejoint/>
+      <geom class="frame" name="frame_C_base" mass="50" size="0.095 0.0405 0.005" pos="0 -0.042 0.005"/>
+      <geom class="frame" size="0.095 0.009 0.005" pos="0 0.0735 0.005"/>
+      <geom class="frame" size="0.0095 0.033 0.005" pos="-0.0855 0.0315 0.005"/>
+      <geom class="frame" size="0.01 0.033 0.005" pos="0 0.0315 0.005"/>
+      <geom class="frame" size="0.0095 0.033 0.005" pos="0.0855 0.0315 0.005"/>
+      <geom class="tag_plate" pos="-0.063 -0.0385 0.014"/>
+      <geom class="tag" pos="-0.063 -0.0385 0.018" material="tag_6"/>
+      <geom class="tag_plate" pos="0 -0.0385 0.014"/>
+      <geom class="tag" pos="0 -0.0385 0.018" material="tag_7"/>
+      <geom class="tag_plate" pos="0.063 -0.0385 0.014"/>
+      <geom class="tag" pos="0.063 -0.0385 0.018" material="tag_8"/>
+      <geom class="label" pos="0 0.0735 0.01" material="label_C"/>
+    </body>
+
+    <!-- 원기둥. 처음 자리는 config/frames.yaml 의 start 로 바뀐다 -->
+    <body name="blue_cylinder" pos="0.5885 -0.273 0.0772">
+      <freejoint/>
+      <geom name="blue_cylinder" class="cylinder" material="cylinder_blue"/>
+    </body>
+    <body name="white_cylinder" pos="0.5885 -0.187 0.0772">
+      <freejoint/>
+      <geom name="white_cylinder" class="cylinder" material="cylinder_white"/>
+    </body>
+
+    <!-- 전체 장면 확인용. 고정 카메라까지 보이게 큐브 장면보다 뒤에 둔다 -->
+    <camera name="overview" pos="2.3 -1.44 1.53" xyaxes="0.53 0.85 0 -0.4 0.25 0.88" fovy="45" resolution="640 480"/>
+    <!-- 인식에 쓰는 고정 카메라: 로봇 맞은편에서 테이블을 내려다본다. 위치를 바꾸면 motion_runner/config/runner.yaml 도 바꾼다 -->
+    <body name="fixed_camera" pos="1.35 0 1.0" xyaxes="0 1 0 -0.8 0 0.6">
+      <camera name="fixed_camera" fovy="42" resolution="1280 720"/>
+      <!-- 외형: 손목 D435 와 같은 90 x 25 x 25 mm 상자. 카메라 바로 뒤에 둔다 -->
+      <geom class="stand" size="0.045 0.0125 0.0125" pos="0 0 0.0135" rgba="0.75 0.75 0.78 1"/>
+      <geom class="stand" size="0.03 0.004 0.0005" pos="0 0 0.0008" rgba="0.05 0.05 0.05 1"/>
+    </body>
+    <geom class="stand" type="capsule" size="0.008" fromto="1.37 0 1.015 1.45 0 1.015"/>
+    <geom class="stand" type="capsule" size="0.012" fromto="1.45 0 0 1.45 0 1.015"/>
+    <geom class="stand" type="cylinder" size="0.09 0.006" pos="1.45 0 0.006"/>
+  </worldbody>
+</mujoco>

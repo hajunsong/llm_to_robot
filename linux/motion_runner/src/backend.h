@@ -20,8 +20,8 @@ public:
     virtual int lift(double dz, const KeepGoing& ok) = 0;
     // 지금 손끝 위치 [mm]
     virtual bool tip(double* xyz) = 0;
-    // 시뮬레이션의 물체를 옮긴다. 이름 → 중심 x, y, z [mm]. 할 수 없으면 false
-    virtual bool place_objects(const std::map<std::string, std::array<double, 3>>&) {
+    // 시뮬레이션의 물체를 옮긴다. 이름 → 중심 x, y, z [mm], 방향 [deg]. 할 수 없으면 false
+    virtual bool place_objects(const std::map<std::string, std::array<double, 4>>&) {
         error = "시뮬레이션에서만 됨";
         return false;
     }

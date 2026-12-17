@@ -1,2 +1,2 @@
 # 실행 중에 GUI 에서 바꾼 관찰 자세 (PC 마다 다름)
-config/observe_joints.json*
+config/observe_joints*.json*

@@ -28,6 +28,9 @@ sudo apt-get install -y libpoco-dev libyaml-cpp-dev wget \
 sudo apt-get install -y ros-jazzy-mujoco-ros2-control ros-jazzy-mujoco-ros2-control-plugins ros-jazzy-realsense2-description \
   ros-jazzy-cv-bridge ros-jazzy-image-transport
 
+# --- 마커(AprilTag) 인식. 틀 장면에서만 쓴다 ---
+python3 -m pip install --user --break-system-packages --no-deps pupil-apriltags
+
 # --- rosdep ---
 if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then
   sudo rosdep init

@@ -1,7 +1,5 @@
 #include "ros_link.h"
 
-#include <json/json.h>
-
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -56,10 +54,21 @@ std::string read_joints(const Config& cfg, const Json::Value& v, std::array<doub
     return check_observe(cfg, out);
 }
 
+// {"left": "blue", "right": null} 을 읽는다
+bool read_slots(const Json::Value& v, Slots& out) {
+    if (!v.isObject()) return false;
+    for (const std::string& slot : v.getMemberNames()) {
+        if (!v[slot].isNull() && !v[slot].isString()) return false;
+        out[slot] = v[slot].isNull() ? std::nullopt : std::optional(v[slot].asString());
+    }
+    return true;
+}
+
 }  // namespace
 
-RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* camera, std::string observe_file)
-    : node_(std::move(node)), cfg_(cfg), camera_(camera), observe_file_(std::move(observe_file)) {
+RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* cubes, FrameScene* frames, std::string observe_file)
+    : node_(std::move(node)), cfg_(cfg), cubes_(cubes), frames_(frames),
+      tracker_(frames ? static_cast<SceneTracker*>(frames) : cubes), observe_file_(std::move(observe_file)) {
     const auto qos = rclcpp::QoS(10).reliable();
     status_ = node_->create_publisher<String>("/motion/status", qos);
     scene_ = node_->create_publisher<String>("/motion/scene", rclcpp::QoS(10).reliable().transient_local());
@@ -78,13 +87,17 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* camera,
     load_observe();
     publish_observe("", "");
 
-    if (!camera_) {
-        publish_scene({cfg.objects, cfg.places});
+    if (!tracker_) {
+        publish_cubes({cfg.objects, cfg.places});
         return;
     }
-    publish_scene({});  // 인식 결과가 오기 전에는 이름이 없다
-    perception_ = node_->create_subscription<String>("/perception/objects", qos,
-                                                     [this](const String& m) { on_perception(m.data); });
+    publish_scene();  // 인식 결과가 오기 전에는 이름이 없다
+    if (cubes_)
+        perception_ = node_->create_subscription<String>("/perception/objects", qos,
+                                                         [this](const String& m) { on_perception(m.data); });
+    else
+        perception_ = node_->create_subscription<String>("/perception/frames", qos,
+                                                         [this](const String& m) { on_frames(m.data); });
     info_ = node_->create_subscription<sensor_msgs::msg::CameraInfo>(
         cfg.info_topic, rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::CameraInfo& m) {
             camera_model_ = CameraModel{m.k[0], m.k[4], m.k[2], m.k[5], int(m.width), int(m.height)};
@@ -99,13 +112,13 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* camera,
                     q[m.name[i][6] - '1'] = m.position[i];
                     ++n;
                 }
-            if (n == 6) camera_->on_joints(rclcpp::Time(m.header.stamp).seconds(), q);
+            if (n == 6) tracker_->on_joints(rclcpp::Time(m.header.stamp).seconds(), q);
         });
 }
 
 void RosLink::poll() {
     rclcpp::spin_some(node_);
-    if (camera_ && camera_->take_changed()) publish_scene(camera_->latest());
+    if (tracker_ && tracker_->take_changed()) publish_scene();
 }
 
 void RosLink::on_perception(const std::string& text) {
@@ -121,7 +134,43 @@ void RosLink::on_perception(const std::string& text) {
             (*out)[name] = {p[0].asDouble(), p[1].asDouble(), p[2].asDouble()};
         }
     }
-    camera_->on_detection(v["stamp"].asDouble(), seen);
+    cubes_->on_detection(v["stamp"].asDouble(), seen);
+}
+
+void RosLink::on_frames(const std::string& text) {
+    if (running_) return;
+    Json::Value v;
+    if (!parse(text, v) || !v["stamp"].isNumeric() || !v["camera"].isString() || !v["frames"].isObject() ||
+        !v["missing"].isObject())
+        return;
+    const auto point = [](const Json::Value& p, std::array<double, 3>& out) {
+        if (!p.isArray() || p.size() != 3) return false;
+        for (int i = 0; i < 3; ++i)
+            if (!p[i].isNumeric()) return false;
+            else out[i] = p[i].asDouble();
+        return true;
+    };
+    FrameScene::Seen seen;
+    FrameScene::Missing missing;
+    for (const std::string& name : v["frames"].getMemberNames()) {
+        const Json::Value& f = v["frames"][name];  // const 라서 없는 열쇠를 읽어도 안전하다
+        SeenFrame frame;
+        if (!cfg_.frames->frames.count(name) || !f.isObject() || !point(f["origin"], frame.origin) ||
+            !point(f["x"], frame.x) || !read_slots(f["slots"], frame.slots) || frame.slots.size() != cfg_.frames->slots.size())
+            return;
+        for (const auto& [slot, color] : frame.slots) {
+            if (!cfg_.frames->slots.count(slot)) return;
+            if (!color) continue;
+            const Json::Value& c = f["centers"][slot];
+            if (!c.isArray() || c.size() != 2 || !c[0].isNumeric() || !c[1].isNumeric()) return;
+            frame.centers[slot] = {c[0].asDouble(), c[1].asDouble()};
+        }
+        seen[name] = frame;
+    }
+    for (const std::string& name : v["missing"].getMemberNames())
+        if (v["missing"][name].isString()) missing[name] = clean(v["missing"][name].asString(), 200);
+    if (v["camera"].asString() == "wrist") frames_->on_wrist(v["stamp"].asDouble(), seen, missing);
+    else frames_->on_fixed(v["stamp"].asDouble(), seen);
 }
 
 void RosLink::load_observe() {
@@ -168,21 +217,52 @@ void RosLink::publish_observe(const std::string& id, const std::string& error) {
     std::printf("OBSERVE_POSE %s\n", m.data.c_str());
 }
 
-void RosLink::publish_scene(const Scene& s) {
+void RosLink::publish_scene() {
+    if (cubes_) publish_cubes(cubes_->latest());
+    else publish_frames(frames_->latest());
+}
+
+void RosLink::publish_frames(const Frames& s) {
+    Json::Value scene;
+    scene["kind"] = "frames";
+    for (const char* key : {"frames", "missing", "objects", "places"}) scene[key] = Json::objectValue;
+    for (const auto& [name, frame] : s.frames) {
+        Json::Value& out = scene["frames"][name];
+        out["color"] = cfg_.frames->frames.at(name).color;
+        for (const auto& [slot, color] : frame.slots) out["slots"][slot] = color ? Json::Value(*color) : Json::Value();
+    }
+    for (const auto& [name, why] : s.missing) scene["missing"][name] = why;
+    for (const auto& [name, p] : s.places(*cfg_.frames))
+        for (double v : p) scene["places"][name].append(v);
+    scene["limits"] = limits();
+    for (double j : cfg_.home) scene["limits"]["home"].append(j);
+    send_scene(scene);
+}
+
+void RosLink::publish_cubes(const Scene& s) {
     Json::Value scene(Json::objectValue);
     for (const auto& [key, group] : {std::pair{"objects", &s.objects}, std::pair{"places", &s.places}}) {
         scene[key] = Json::objectValue;
         for (const auto& [name, p] : *group)
             for (double v : p) scene[key][name].append(v);
     }
+    scene["limits"] = limits();
+    send_scene(scene);
+}
+
+Json::Value RosLink::limits() const {
     const Limits& l = cfg_.limits;
-    Json::Value& out = scene["limits"];
+    Json::Value out;
     out["x"] = range(l.x);
     out["y"] = range(l.y);
     out["z"] = range(l.z);
     out["travel_z"] = l.travel_z;
     out["linear_speed"] = l.linear_speed;
     out["joint_speed"] = l.joint_speed;
+    return out;
+}
+
+void RosLink::send_scene(const Json::Value& scene) {
     String m;
     m.data = to_text(scene);
     scene_->publish(m);
@@ -198,10 +278,18 @@ void RosLink::on_request(const std::string& text, bool reset) {
     const std::string id = clean(v["id"].asString());
     if (!seen_.insert(id).second) return;  // 같은 요청이 두 번 왔다
     if (!reset && !v["so"].isString()) return status(id, "failed", "so 가 없음");
+    std::optional<SlotStates> expect;
+    if (!reset && !v["expect"].isNull()) {
+        if (!frames_) return status(id, "failed", "expect 는 틀 장면에서만 쓸 수 있음");
+        expect.emplace();
+        if (!v["expect"].isObject()) return status(id, "failed", "expect 의 형식이 잘못됨");
+        for (const std::string& name : v["expect"].getMemberNames())
+            if (!read_slots(v["expect"][name], (*expect)[name])) return status(id, "failed", "expect 의 형식이 잘못됨");
+    }
     if (busy_) return status(id, "busy", "다른 요청을 처리하는 중");
     busy_ = true;
     stop_requested_ = false;
-    waiting_ = MotionRequest{id, reset ? "" : v["so"].asString(), reset};
+    waiting_ = MotionRequest{id, reset ? "" : v["so"].asString(), expect, reset};
 }
 
 std::optional<MotionRequest> RosLink::take_request() {

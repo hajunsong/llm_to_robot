@@ -21,11 +21,13 @@ cmake -S . -B build && cmake --build build
 # 로봇 없이 확인
 python3 tests/run_fake.py        # so 실행, 제한 (ROS 없이도 빌드되고 돈다)
 python3 tests/run_ros_fake.py    # /motion/* 토픽 약속
+python3 tests/run_ros_frames.py  # 틀 장면의 약속 (expect, 두 카메라 비교, 회전각)
 
 # 시뮬레이션. 터미널을 나눠 차례로 띄운다
 ros2 launch ../sim/launch/m1013_mujoco.launch.py
 python3 ../perception/perception_node.py
-./build/motion_runner            # --scene fixed 를 주면 인식 대신 ../config/objects.yaml 의 고정 좌표
+./build/motion_runner            # --scene frames: 틀 장면 (launch 에 scene:=frames, 인식 Node 에 --scene frames)
+                                 # --scene fixed: 인식 대신 ../config/objects.yaml 의 고정 좌표
 
 python3 tests/send_motion.py ../../motion/examples/pick_red_place_blue_hole.cpp
 python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-120 처럼 옮길 수도 있음)
@@ -38,7 +40,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 3. 요청을 받으면 관찰 자세에서 다시 재고, 그 값을 고정한 뒤 동작 코드를 실행합니다. `locate` 는 고정한 값만 돌려줍니다.
 4. 실패했거나 정지시킨 뒤에는 그 자리에 있습니다. 다음 요청 때 관찰 자세로 갑니다. 그 사이 `/motion/scene` 은 예전 값입니다.
 
-기본 관찰 자세에서는 테이블 전체가 보입니다. `/motion/set_observe` 로 바꿀 수 있고, 바꾼 값은 `config/observe_joints.json` 에 저장되어 다시 띄워도 남습니다. 기본값으로 돌아가려면 이 파일을 지우고 다시 띄웁니다. 관절 한계를 넘거나, 홈에서 그 자세까지 가는 동안 손끝·카메라·손목·팔꿈치가 110 mm 보다 낮아지면 거부합니다. 팔이 자기 몸이나 다른 물체에 부딪히는지는 확인하지 않습니다.
+기본 관찰 자세에서는 테이블 전체가 보입니다. `/motion/set_observe` 로 바꿀 수 있고, 바꾼 값은 `config/observe_joints.json` 에 저장되어 다시 띄워도 남습니다. 틀 장면은 따로 `config/observe_joints_frames.json` 에 저장합니다. 기본값으로 돌아가려면 이 파일을 지우고 다시 띄웁니다. 관절 한계를 넘거나, 홈에서 그 자세까지 가는 동안 손끝·카메라·손목·팔꿈치가 `travel_z`(큐브 장면 110 mm, 틀 장면 160 mm)보다 낮아지면 거부합니다. 팔이 자기 몸이나 다른 물체에 부딪히는지는 확인하지 않습니다.
 
 ## ROS2 토픽
 
@@ -47,10 +49,11 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 | 토픽 | 방향 | 내용 |
 |---|---|---|
 | `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm) |
-| `/motion/request` | 받음 | `{"id", "so"}`. `so` 는 so 파일의 base64 (4 MB 까지). 같은 id 는 한 번만 처리 |
+| `/motion/request` | 받음 | `{"id", "so", "expect"}`. `so` 는 so 파일의 base64 (4 MB 까지). `expect` 는 틀 장면에서만, 없어도 됨. 같은 id 는 한 번만 처리 |
 | `/motion/status` | 보냄 | `{"id", "stage", "detail"}` |
 | `/perception/objects` | 받음 | `{"stamp", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm) |
-| `/motion/reset` | 받음 | `{"id"}`. 큐브와 홀을 무작위 자리로 옮김. 회신은 `/motion/status`. 아래 [리셋](#리셋) 참고 |
+| `/perception/frames` | 받음 | 틀 장면. 카메라마다 틀의 위치와 칸의 상태. [../perception/](../perception/) 참고 |
+| `/motion/reset` | 받음 | `{"id"}`. 물체를 무작위 자리로 옮김. 회신은 `/motion/status`. 아래 [리셋](#리셋) 참고 |
 | `/motion/stop` | 받음 | `{"id"}`. id 가 달라도 실행 중이면 멈춤 |
 | `/motion/set_observe` | 받음 | `{"id", "joints"}`. 관찰 자세 바꾸기(deg). 로봇은 움직이지 않고 다음 이동부터 씀 |
 | `/motion/observe` | 보냄 | `{"joints", "id", "error"}`. 지금 쓰는 관찰 자세와 마지막 요청의 결과. transient_local, depth 1 |
@@ -59,7 +62,25 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 
 받은 so 는 x86-64 공유 라이브러리인지, 잘리지 않았는지 확인하고 `build/so/received.so` 로 저장합니다(다음에 받으면 덮어씀). 잘못됐으면 로봇을 움직이지 않고 `failed` 를 보냅니다. so 는 glibc 2.39 이하에 맞추고, 다른 라이브러리는 `/usr` 아래 있는 것만 쓸 수 있습니다.
 
+## 틀 장면
+
+`--scene frames` 로 띄웁니다. 이름과 JSON 은 [계획 문서](../../docs/01_틀_옮기기_계획.md)의 "두 PC 사이의 약속"을 따릅니다.
+
+- `/motion/scene` 의 좌표는 `A_left` 처럼 칸 이름으로 나가고, 손끝 x, y, z 에 그리퍼의 회전각이 붙습니다. 빈 칸은 칸의 중심이고, 물체가 든 칸은 잰 물체의 중심 쪽으로 최대 4 mm 옮긴 자리입니다.
+- 손끝 높이는 `../config/frames.yaml` 의 마커 판 높이와 물체 지름으로 계산합니다. 2F-85 는 오므릴수록 손가락 끝이 내려가므로, 물체를 쥔 상태에서 손가락이 마커 판 위로 4 mm 지나가게 합니다.
+- 움직이기 전에 관찰 자세에서 다시 재고, 아래에 해당하면 로봇을 움직이지 않고 `failed` 를 보냅니다.
+  - 두 카메라가 잰 칸의 위치가 3 mm 넘게 다르거나 칸의 상태가 다를 때. 고정 카메라에 안 보이는 틀은 비교하지 않습니다.
+  - 요청의 `expect` 에 적힌 칸의 상태가 지금과 다를 때.
+- 리셋은 틀 셋의 자리(중심 x 560~680, y -330~330)와 방향(기준에서 ±15도), 원기둥이 든 칸을 무작위로 정합니다. 범위는 `config/runner.yaml` 의 `frames.reset` 에 있습니다.
+
+```bash
+python3 tests/frames_test.py 10 2   # 시뮬레이션. 리셋 10번, 리셋마다 틀 하나를 비워 옮기기 2번
+```
+
 ## 리셋
+
+큐브 장면의 설명입니다. 틀 장면도 순서는 같습니다.
+
 
 `/motion/reset` 은 시뮬레이션에서만 됩니다(`--scene fixed` 와 로봇 없는 시험에서는 `failed`).
 
@@ -93,8 +114,9 @@ python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 
 ## 알아 둘 것
 
 - 두산 이동 서비스는 닿지 않는 좌표나 관절 한계를 넘는 명령을 거부해도 `success=True` 를 돌려줍니다. 그래서 이동 뒤에 현재 위치를 읽어 도착했는지 확인합니다(2mm, 1도).
-- 그리퍼를 움직이기 전 1.5초, 움직인 뒤 4초를 기다립니다. 손끝 → 플랜지 변환도 실행기가 합니다. 그리퍼가 아래를 향한 자세에서만 맞습니다.
-- 이동 제한(범위, 높이, 속도, 가속도)은 `config/runner.yaml` 의 `limits` 이고 시뮬레이션용 값입니다. 벗어나면 움직이지 않고 실패로 끝납니다. `movej` 는 홈 자세로만, `movel` 은 그리퍼가 아래를 향한 자세(0, 180, 0)로만 갈 수 있습니다.
+- MuJoCo 팔은 관절마다 초당 약 15도까지만 낼 수 있어 에뮬레이터보다 늦게 옵니다. 그래서 이동마다 MuJoCo 의 관절이 다 올 때까지 기다립니다. 1초 동안 가까워지지 않고 1도 넘게 남아 있으면 막힌 것으로 보고 실패로 끝냅니다.
+- 그리퍼를 움직이기 전 0.5초, 움직인 뒤 4초를 기다립니다. 손끝 → 플랜지 변환도 실행기가 합니다. 그리퍼가 아래를 향한 자세에서만 맞습니다.
+- 이동 제한(범위, 높이, 속도, 가속도)은 `config/runner.yaml` 의 `limits` 이고 시뮬레이션용 값입니다. 벗어나면 움직이지 않고 실패로 끝납니다. `movej` 는 홈 자세로만, `movel` 은 그리퍼가 아래를 향한 자세(회전각 -90~90, 180, 0)로만 갈 수 있습니다.
 - 홈이나 관찰 자세로 가기 전에 손끝이 `travel_z` 보다 낮으면 먼저 곧게 올립니다. 그리퍼는 그대로 둡니다.
 - 그리퍼가 물체를 실제로 잡았는지는 확인하지 않습니다. 놓쳐도 `done` 이 됩니다.
 - `motion_runner` 자체가 강제 종료되면 진행 중이던 이동 하나는 끝까지 갑니다.
@@ -107,4 +129,4 @@ python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
 | `src/` | 실행기와 자식 프로세스. `backend_sim.cpp` 가 시뮬레이션, `backend_fake.cpp` 가 호출만 찍는 가짜 |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |
-| `tests/` | `run_fake.py`(로봇 없이), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |
+| `tests/` | `run_fake.py`, `run_ros_fake.py`, `run_ros_frames.py`(로봇 없이), `frames_test.py`(틀 장면 리셋과 옮기기, 시뮬레이션 필요), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |

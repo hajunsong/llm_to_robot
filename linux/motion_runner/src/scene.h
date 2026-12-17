@@ -4,43 +4,74 @@
 #include <array>
 #include <deque>
 #include <map>
+#include <optional>
 #include <string>
 
 #include "config.h"
 
 using Positions = std::map<std::string, std::array<double, 3>>;
 
+// locate 가 돌려주는 값: 이름 → 손끝 x, y, z [mm], 그리퍼의 회전각 [deg]
+using Poses = std::map<std::string, std::array<double, 4>>;
+
 struct Scene {
-    Positions objects, places;  // locate 가 돌려주는 손끝 좌표 [mm]
+    Positions objects, places;  // 손끝 좌표 [mm]
+    Poses poses() const;        // 둘을 합친 것. 큐브 장면의 회전각은 0
 };
 
-class CameraScene {
+// 카메라 광학 좌표계(영상 오른쪽 x, 아래 y, 앞 z) → 로봇 베이스
+struct CameraPose {
+    double rot[3][3];
+    std::array<double, 3> pos;  // [mm]
+    std::array<double, 3> at(const std::array<double, 3>& in_camera) const;
+    std::array<double, 3> turn(const std::array<double, 3>& direction) const;
+};
+
+// 관절 각도 [rad] → 그때 손목 카메라의 자세
+CameraPose wrist_camera_pose(const Config& cfg, const std::array<double, 6>& rad);
+
+// 로봇이 관찰 자세에 멈춰 있는지와 인식 결과의 시각을 본다. 큐브 장면과 틀 장면이 함께 쓴다
+class SceneTracker {
 public:
-    explicit CameraScene(const Config& cfg) : cfg_(cfg) {}
+    explicit SceneTracker(const Config& cfg) : cfg_(cfg) {}
+    virtual ~SceneTracker() = default;
 
     void on_joints(double stamp, const std::array<double, 6>& rad);
-    // seen: 이름 → 윗면 중심 (카메라 광학 좌표계, mm)
-    void on_detection(double stamp, const Scene& seen);
-
     // 지금 써도 되면 빈 문자열, 아니면 이유
-    std::string why_not_ready() const;
+    virtual std::string why_not_ready() const;
     // 지금까지의 결과를 버리고, 이 뒤에 찍은 영상의 결과만 쓰게 한다
     void forget();
-    const Scene& latest() const { return scene_; }
     // 이름이 바뀌었거나 2mm 넘게 움직였으면 true. 한 번 부르면 지워진다
     bool take_changed();
+    virtual Poses poses() const = 0;  // locate 가 돌려줄 값
 
-private:
+protected:
+    static constexpr double kMaxAge = 1.0;  // 이보다 오래된 인식 결과는 쓰지 않는다 [s]
+    static constexpr int kRepeats = 3;      // 이름 목록이나 칸의 상태는 이만큼 연속으로 같을 때 바꾼다
+
+    // 이 시각에 로봇이 관찰 자세에 멈춰 있었으면 그때 손목 카메라의 자세
+    std::optional<CameraPose> wrist_camera(double stamp) const;
     bool still(double from, double to) const;  // 그 동안 관절이 움직이지 않았나
 
     const Config& cfg_;
     std::deque<std::pair<double, std::array<double, 6>>> joints_;  // 최근 2초 [s, rad]
     double scene_stamp_ = -1;
     double not_before_ = -1;  // 이 시각보다 먼저 찍은 영상은 버린다
-    Scene scene_, published_;
-    Scene candidate_;  // 이름 목록이 바뀔 때 몇 번 연속으로 같은지 센다
-    int repeats_ = 0;
+    int repeats_ = 0;         // 이름 목록이 바뀔 때 몇 번 연속으로 같은지 센다
     bool changed_ = false;
+};
+
+// 큐브 장면
+class CameraScene : public SceneTracker {
+public:
+    using SceneTracker::SceneTracker;
+    // seen: 이름 → 윗면 중심 (카메라 광학 좌표계, mm)
+    void on_detection(double stamp, const Scene& seen);
+    const Scene& latest() const { return scene_; }
+    Poses poses() const override { return scene_.poses(); }
+
+private:
+    Scene scene_, published_, candidate_;
 };
 
 // 관절 각도 [rad] → 베이스 기준 팔의 위치 [mm]

@@ -16,6 +16,7 @@
 #include <dsr_msgs2/srv/set_robot_mode.hpp>
 #include <mujoco_ros2_control_msgs/srv/set_free_joint_state.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 
 #include "backend_sim.h"
@@ -28,11 +29,12 @@ namespace srv = dsr_msgs2::srv;
 constexpr double kGripperOpen = 0.0;
 constexpr double kGripperClose = 0.8;
 constexpr auto kGripperWait = 4000ms;  // MuJoCo 2F-85 는 40mm 큐브까지 닫는 데 약 3.5초
-constexpr auto kSettleWait = 1500ms;   // MuJoCo 팔은 에뮬레이터보다 늦게 따라온다. 집기/놓기 전에 기다린다
+constexpr auto kSettleWait = 500ms;    // 흔들림이 멎을 때까지 집기/놓기 전에 기다린다
 constexpr double kCondNone = -10000;   // DR_COND_NONE: 회전 속도는 제어기가 정한다
 constexpr int kQuickStop = 1;          // DR_QSTOP
 constexpr double kPosTolerance = 2;    // 도착 판정 [mm]
 constexpr double kAngleTolerance = 1;  // 도착 판정 [deg]
+constexpr double kFollowed = 0.05;      // 실제 관절이 다 왔다고 보는 차이 [deg]
 
 double rad(double deg) { return deg * M_PI / 180; }
 
@@ -58,7 +60,15 @@ class SimBackend : public Backend {
     using PlaceObjects = mujoco_ros2_control_msgs::srv::SetFreeJointState;
 
 public:
-    SimBackend(rclcpp::Node::SharedPtr node, double tcp_offset_z) : node_(std::move(node)), tcp_offset_z_(tcp_offset_z) {
+    SimBackend(rclcpp::Node::SharedPtr node, double tcp_offset_z, const std::string& joint_topic)
+        : node_(std::move(node)), tcp_offset_z_(tcp_offset_z) {
+        joints_ = node_->create_subscription<sensor_msgs::msg::JointState>(
+            joint_topic, rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::JointState& m) {
+                for (size_t i = 0; i < m.name.size() && i < m.position.size(); ++i)
+                    if (m.name[i].size() == 7 && m.name[i].rfind("joint_", 0) == 0 && m.name[i][6] >= '1' && m.name[i][6] <= '6')
+                        actual_[m.name[i][6] - '1'] = m.position[i] * 180 / M_PI;
+                ++joint_count_;
+            });
         movej_ = node_->create_client<srv::MoveJoint>("/dsr01/motion/move_joint");
         movel_ = node_->create_client<srv::MoveLine>("/dsr01/motion/move_line");
         stop_ = node_->create_client<srv::MoveStop>("/dsr01/motion/move_stop");
@@ -89,13 +99,14 @@ public:
         const auto now = call(posj_, std::make_shared<srv::GetCurrentPosj::Request>());
         double error = 0;
         for (int i = 0; i < 6; ++i) error = std::max(error, std::abs(now->pos[i] - j[i]));
-        return arrived(now->success && error < kAngleTolerance);
+        if (const int r = arrived(now->success && error < kAngleTolerance)) return r;
+        return follow(ok);
     }
 
     int movel(const double* p, double vel, double acc, const KeepGoing& ok) override {
         double flange[6];
         std::copy(p, p + 6, flange);
-        flange[2] += tcp_offset_z_;  // 손끝 → 플랜지. 그리퍼가 아래로 향한 자세(0, 180, 0)에서만 맞다
+        flange[2] += tcp_offset_z_;  // 손끝 → 플랜지. 그리퍼가 아래로 향한 자세(b = 180)에서만 맞다
         return line(flange, vel, acc, ok);
     }
 
@@ -124,15 +135,17 @@ public:
         return true;
     }
 
-    bool place_objects(const std::map<std::string, std::array<double, 3>>& objects) override {
+    bool place_objects(const std::map<std::string, std::array<double, 4>>& objects) override {
         auto req = std::make_shared<PlaceObjects::Request>();
         for (const auto& [name, p] : objects) {
-            mujoco_ros2_control_msgs::msg::FreeJointState s;  // 방향은 돌리지 않고 속도는 0 (기본값)
+            mujoco_ros2_control_msgs::msg::FreeJointState s;  // 속도는 0 (기본값)
             s.name = name;
             s.pose.header.frame_id = "world";  // 월드 원점 = 로봇 베이스
             s.pose.pose.position.x = p[0] / 1000;
             s.pose.pose.position.y = p[1] / 1000;
             s.pose.pose.position.z = p[2] / 1000;
+            s.pose.pose.orientation.z = std::sin(rad(p[3]) / 2);
+            s.pose.pose.orientation.w = std::cos(rad(p[3]) / 2);
             req->free_joints.push_back(s);
         }
         // 응답이 사라지는 일이 있어 다시 보낸다. 여러 번 보내도 결과는 같다
@@ -162,8 +175,42 @@ private:
         req->acc = {acc, kCondNone};
         if (const int r = move(movel_, req, ok)) return r;
         double at[6];
-        return arrived(flange(at) && std::hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) < kPosTolerance &&
-                       angle_between(&at[3], &p[3]) < kAngleTolerance);
+        if (const int r = arrived(flange(at) && std::hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) < kPosTolerance &&
+                                  angle_between(&at[3], &p[3]) < kAngleTolerance))
+            return r;
+        return follow(ok);
+    }
+
+    // MuJoCo 팔은 관절마다 초당 약 15도까지만 낼 수 있어 에뮬레이터보다 늦게 온다. 실제 관절이 다 올 때까지 기다린다.
+    // 무언가에 막혀 더 가지 못하면 실패
+    int follow(const KeepGoing& ok) {
+        const auto want = call(posj_, std::make_shared<srv::GetCurrentPosj::Request>());
+        if (!want->success) return arrived(false);
+        const auto off = [&] {
+            double e = 0;
+            for (int i = 0; i < 6; ++i) e = std::max(e, std::abs(actual_[i] - want->pos[i]));
+            return e;
+        };
+        const unsigned seen = joint_count_;
+        double best = 1e9;
+        auto progress = std::chrono::steady_clock::now();
+        while (true) {
+            if (!ok()) return -1;
+            spin(5ms);
+            const double e = joint_count_ == seen ? 1e9 : off();  // 지금부터 받은 값만 본다
+            if (e < kFollowed) return 0;
+            const auto now = std::chrono::steady_clock::now();
+            if (e < best - 0.02) {
+                best = e;
+                progress = now;
+            }
+            if (now - progress < 1s) continue;
+            if (e < kAngleTolerance) return 0;
+            char why[100];
+            std::snprintf(why, sizeof why, "팔이 목표까지 가지 못함 (관절 오차 %.1f deg, 무언가에 막혔을 수 있음)", e);
+            error = joint_count_ == seen ? "관절 자세를 받지 못함" : why;
+            return 1;
+        }
     }
 
     // 지금 플랜지 위치 x, y, z [mm], a, b, c [deg]
@@ -232,12 +279,15 @@ private:
     rclcpp::Client<srv::GetCurrentPosx>::SharedPtr posx_;
     rclcpp::Client<PlaceObjects>::SharedPtr place_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr grip_;
+    rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joints_;
+    std::array<double, 6> actual_{};  // 실제 관절 [deg]
+    unsigned joint_count_ = 0;
     bool moving_ = false;
     int result_ = 0;
 };
 
 }  // namespace
 
-std::unique_ptr<Backend> make_sim_backend(rclcpp::Node::SharedPtr node, double tcp_offset_z) {
-    return std::make_unique<SimBackend>(std::move(node), tcp_offset_z);
+std::unique_ptr<Backend> make_sim_backend(rclcpp::Node::SharedPtr node, double tcp_offset_z, const std::string& joint_topic) {
+    return std::make_unique<SimBackend>(std::move(node), tcp_offset_z, joint_topic);
 }
