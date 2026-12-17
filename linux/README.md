@@ -4,19 +4,18 @@
 
 아래 명령은 모두 이 `linux/` 폴더에서 실행합니다. 구성과 검증 결과는 [docs/02_환경구성.md](docs/02_환경구성.md)에 있습니다.
 
-## 상태 (2026-12-16)
+## 상태 (2026-12-17)
 | 항목 | 상태 |
 |---|---|
 | ROS 2 Jazzy 설치, `doosan-robot2` 빌드 | 완료 |
 | 에뮬레이터 + MuJoCo 런치, D435 카메라 토픽 | 완료 |
 | 수동 집기-놓기 (`examples/pick_place_manual.py`) | 완료 |
-| LLM 생성 → 검사 → 시뮬레이터 실행 | 완료 |
-| Windows LLM 서버 호출 (`OLLAMA_URL`) | 완료 |
-| 수행 불가 지시 거부 (`cannot_do`) | 완료. 바꿔치기가 남는 모델이 있음 ([eval/README.md](../eval/README.md)) |
-| 모델 비교 | 공용 `eval/` 로 옮김 (과제 69개). 기본 모델은 `qwen4:35b-a3b` 로 확정 |
 | 모델PC 가 빌드한 동작 so 를 ROS2 로 받아 실행 ([motion_runner/](motion_runner/)) | 시뮬레이션에서 완료 |
 | 손목 카메라로 물체·홀 위치 인식 ([perception/](perception/)) | 시뮬레이션에서 완료 |
-| 실기 M1013 연결 | 시작 전 (사용자 허용 전에는 하지 않음) |
+| 큐브와 홀을 무작위 자리로 옮기는 리셋 | 시뮬레이션에서 완료 |
+| 모델 비교 | 공용 `eval/` 로 옮김 (과제 69개). 기본 모델은 `qwen4:35b-a3b` 로 확정 |
+| 예전 방식: 스킬 프로그램 생성 → 검사 → 실행, 수행 불가 지시 거부(`cannot_do`) | 완료. 지금은 모델 비교에만 씀 ([eval/README.md](../eval/README.md)) |
+| 실기 M1013 연결 | 보류 (사용자가 정할 때 시작) |
 
 ## 설치
 ```bash
@@ -26,36 +25,32 @@ bash scripts/build_ws.sh
 ```
 
 ## 실행
+터미널을 나눠 차례로 띄웁니다. 터미널마다 `source` 두 줄을 먼저 실행합니다.
 ```bash
+source /opt/ros/jazzy/setup.bash
 source ~/ros2_ws/install/setup.bash
+cmake -S motion_runner -B motion_runner/build && cmake --build motion_runner/build   # 처음 한 번, 코드가 바뀌었을 때
 
-# 터미널 1: 시뮬레이션 (에뮬레이터 자동 시작/종료)
-ros2 launch sim/launch/m1013_mujoco.launch.py
+ros2 launch sim/launch/m1013_mujoco.launch.py    # 터미널 1: 시뮬레이션 (에뮬레이터 자동 시작/종료)
+python3 perception/perception_node.py            # 터미널 2: 물체 인식
+motion_runner/build/motion_runner                # 터미널 3: 실행기. 띄우면 로봇이 바로 관찰 자세로 움직인다
+```
 
-# 터미널 2: Windows PC의 LLM 서버로 프로그램 생성 → 검사 → 실행
+지시문은 모델PC 의 GUI 나 LLM Node 에서 넣습니다([../windows/README.md](../windows/README.md)). 토픽과 제한은 [motion_runner/README.md](motion_runner/README.md)에 있습니다.
+
+### 예전 방식 (스킬 프로그램)
+LLM 이 스킬 호출만 나열한 Python 프로그램을 만드는 방식입니다. 지금은 로봇을 움직이는 데 쓰지 않고, 생성과 검사 부분을 모델 비교에 씁니다. 돌려 볼 때는 시뮬레이션만 띄우고 실행기는 끕니다. 고정 좌표를 쓰므로 물체를 옮긴 뒤(리셋 포함)에는 맞지 않습니다.
+```bash
 OLLAMA_URL=http://<WINDOWS_IP>:11434 python3 llm/generate.py "빨간 큐브를 파란 홀에 넣어줘"
 python3 robot/run_program.py generated/<생성된 파일>.py
 ```
-
-### C++ 동작 코드로 실행 (모델PC 의 LLM Node, GUI 와 연결)
-```bash
-source /opt/ros/jazzy/setup.bash && source ~/ros2_ws/install/setup.bash
-cmake -S motion_runner -B motion_runner/build && cmake --build motion_runner/build   # 처음 한 번
-
-# 터미널을 나눠 차례로
-ros2 launch sim/launch/m1013_mujoco.launch.py
-python3 perception/perception_node.py
-motion_runner/build/motion_runner        # 띄우면 로봇이 바로 관찰 자세로 움직인다
-```
-
-지시문은 모델PC 에서 넣습니다([../windows/llm_node/](../windows/llm_node/)). 토픽과 제한은 [motion_runner/README.md](motion_runner/README.md)에 있습니다.
-
-위쪽 "터미널 2" 의 Python 방식에서 `OLLAMA_URL` 을 주지 않으면 이 PC의 Ollama(`http://localhost:11434`)를 씁니다.
+`OLLAMA_URL` 을 주지 않으면 이 PC의 Ollama(`http://localhost:11434`)를 씁니다.
 
 ## 모델 비교
 과제, 채점 스크립트, 결과는 저장소 최상위의 공용 폴더 [eval/](../eval/)에 있습니다.
 
-## 넘기는 것 (Windows 세션용)
+## 예전 방식의 프롬프트와 검사
+모델 비교(`eval/`)가 그대로 불러 씁니다. C++ 코드를 만드는 프롬프트와 검사는 [../windows/llm_node/](../windows/llm_node/)에 있습니다.
 - 프롬프트: `llm/generate.py` 의 `PROMPT`. 허용 동작, 물체/위치 목록, 예시 2개(정상, 거부).
 - 출력 형식 검사: `robot/program_check.py`. 스킬 호출만 허용, 이름과 pick/place 순서 확인, `cannot_do("이유")` 는 한 줄만.
 - 물체/위치 이름: `config/objects.yaml`.
