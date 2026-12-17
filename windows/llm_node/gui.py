@@ -27,10 +27,12 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import Float64MultiArray
 
+import frames
 import generate
 from robot_link import GRIPPER_CLOSED, GRIPPER_TOPIC, RobotLink, tip_height
 
 CAMERAS = {"전체 뷰 (로봇)": "/dsr01/mj/d435/overview/color", "손목 카메라 (D435)": "/camera/camera/color/image_raw"}
+FIXED_CAMERA = "/fixed_camera/color/image_raw"  # 틀 장면에만 있다. 영상이 들어오면 화면에 나타난다
 ARM_TOPIC = "/dsr01/joint_states"
 SIM_TOPIC = "/dsr01/mj/joint_states"  # 팔과 그리퍼 관절이 함께 들어 있다
 GRIPPER_JOINT = "left_driver_joint"
@@ -52,7 +54,7 @@ class Receiver:
         rclpy.init()
         self.latest = {}  # 토픽 → (메시지, 받은 시각)
         self.node = rclpy.create_node("llm_gui")
-        for topic in CAMERAS.values():
+        for topic in (*CAMERAS.values(), FIXED_CAMERA):
             self._subscribe(Image, topic)
         self._subscribe(JointState, ARM_TOPIC)
         self._subscribe(JointState, SIM_TOPIC)
@@ -242,6 +244,10 @@ class Window(QWidget):
         for title, topic in CAMERAS.items():
             self.cameras[topic] = CameraView()
             cameras.addWidget(self._group(title, self.cameras[topic]), 1)
+        self.cameras[FIXED_CAMERA] = CameraView()
+        self.fixed_camera = self._group("고정 카메라", self.cameras[FIXED_CAMERA])
+        self.fixed_camera.hide()
+        cameras.addWidget(self.fixed_camera, 1)
 
         self.joints, grid = [], QGridLayout()
         for i in range(6):
@@ -291,7 +297,7 @@ class Window(QWidget):
         self.run.setToolTip("아래 코드를 심PC 로 보내 로봇을 움직입니다")
         self.run.clicked.connect(self.execute)
         self.reset = QPushButton("리셋")
-        self.reset.setToolTip("큐브 3개와 구멍 2개를 무작위 위치로 옮깁니다. 로봇은 그리퍼를 열고 관찰 자세로 갑니다")
+        self.reset.setToolTip("장면의 물체를 무작위 위치로 옮깁니다. 로봇은 그리퍼를 열고 관찰 자세로 갑니다")
         self.reset.clicked.connect(self.link.reset)
         self.task.returnPressed.connect(lambda: self.start())
         self.make.clicked.connect(lambda: self.start())
@@ -443,7 +449,7 @@ class Window(QWidget):
 
     def execute(self):
         if self.result and self.live_scene:  # 버튼이 꺼지기 전에 눌릴 수 있다
-            self.link.execute(self.result["so"])
+            self.link.execute(self.result["so"], self.result.get("expect"))
 
     def executed(self, kind, stage, detail):
         if kind == "reset":
@@ -460,6 +466,8 @@ class Window(QWidget):
         self.jog.check_held()
         if self.started:
             self.state.setText(f"코드 만드는 중... {time.monotonic() - self.started:.0f}초")
+        if self.fixed_camera.isHidden() and self.receiver.get(FIXED_CAMERA)[0] is not None:
+            self.fixed_camera.show()
         for topic, view in self.cameras.items():
             view.show_message(*self.receiver.get(topic))
 
@@ -480,7 +488,10 @@ class Window(QWidget):
         self.observe.setEnabled(idle and pose is not None)
         self.go_observe.setEnabled(idle and pose is not None)
         self.observe_note.setText("관찰 자세: " + (", ".join(f"{d:.1f}" for d in pose) if pose else "심PC 에서 받지 못함")
-                                  + "\n찾은 물체: " + (", ".join([*scene["objects"], *scene["places"]]) if scene else "-"))
+                                  + "\n" + (frames.describe(scene) if scene and frames.is_frames(scene) else
+                                            "찾은 물체: " + (", ".join([*scene["objects"], *scene["places"]]) if scene else "-")))
+        self.task.setPlaceholderText("예: A -> B, red -> green 1개만" if scene and frames.is_frames(scene)
+                                     else "예: 빨간 큐브를 집어서 파란 구멍에 넣어줘")
         self.run.setEnabled(idle and self.link.runner_ready() and self.live_scene and self.result is not None)
         self.reset.setEnabled(self.link.can_reset())
         self.link_note.setText(self.link.describe())

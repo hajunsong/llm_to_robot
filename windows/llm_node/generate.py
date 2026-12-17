@@ -4,6 +4,7 @@ LLM 에는 로봇 API 설명과 이름 목록만 보낸다. 나온 코드는 cpp
 cross_build(심PC 용 so)를 거치고, 걸리면 오류를 돌려주며 다시 만든다. 파일로 저장만 하고 로봇은 움직이지 않는다.
 
 사용: python generate.py "pick red cube, place blue hole"
+      python generate.py --frames "A -> B"
 """
 import argparse
 import json
@@ -20,6 +21,7 @@ import yaml
 import cpp_check
 import cross_build
 import dry_run
+import frames
 
 HERE = Path(__file__).resolve().parent
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/") + "/api/chat"
@@ -105,8 +107,9 @@ Task: "{task}"
 """
 
 
-def load_scene() -> dict:
-    return yaml.safe_load((HERE / "scene.yaml").read_text(encoding="utf-8"))
+def load_scene(name: str = "scene.yaml") -> dict:
+    """scene.yaml: 큐브와 구멍, scene_frames.yaml: 틀 A·B·C"""
+    return yaml.safe_load((HERE / name).read_text(encoding="utf-8"))
 
 
 def chat(model: str, messages: list[dict]) -> str:
@@ -128,13 +131,18 @@ def build_so(code: str) -> str:
 
 def generate(task: str, model: str, scene: dict) -> dict:
     """status: ok / refused / failed. ok 이면 code, so(code 를 빌드한 파일 경로), steps(모의 실행 동작),
-    pairs(집어서 놓은 쌍)가 있다."""
-    # 심PC 가 보내지 않은 제한은 scene.yaml 의 값을 쓴다
-    scene = {**scene, "limits": {**load_scene()["limits"], **scene["limits"]}}
+    pairs(집어서 놓은 쌍)가 있다. 틀 장면이면 expect(코드를 만들 때 본 칸의 상태)도 있다."""
+    framed = frames.is_frames(scene)
+    # 심PC 가 보내지 않은 제한은 파일의 값을 쓴다
+    limits = load_scene("scene_frames.yaml" if framed else "scene.yaml")["limits"]
+    scene = {**scene, "limits": {**limits, **scene["limits"]}}
     names = [*scene["objects"], *scene["places"]]
-    messages = [{"role": "user", "content": PROMPT.format(
-        objects=", ".join(scene["objects"]), places=", ".join(scene["places"]), task=task)}]
+    prompt = frames.prompt(task, scene) if framed else PROMPT.format(
+        objects=", ".join(scene["objects"]), places=", ".join(scene["places"]), task=task)
+    messages = [{"role": "user", "content": prompt}]
     result = {"status": "failed", "task": task, "model": model, "attempts": []}
+    if framed:
+        result["expect"] = frames.expect(scene)
     for _ in range(MAX_ATTEMPTS):
         t0 = time.time()
         reply = chat(model, messages)
@@ -165,8 +173,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("task")
     ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--frames", action="store_true", help="큐브 대신 틀 A·B·C 장면 (scene_frames.yaml)")
     args = ap.parse_args()
-    r = generate(args.task, args.model, load_scene())
+    r = generate(args.task, args.model, load_scene("scene_frames.yaml" if args.frames else "scene.yaml"))
 
     out = HERE / "generated"
     out.mkdir(exist_ok=True)

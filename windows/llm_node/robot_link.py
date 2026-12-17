@@ -131,18 +131,18 @@ class RobotLink(QObject):
 
     # ---- 명령 ----
 
-    def execute(self, so):
-        """so: 생성된 코드를 빌드한 파일 경로."""
+    def execute(self, so, expect=None):
+        """so: 생성된 코드를 빌드한 파일 경로. expect: 틀 장면에서 코드를 만들 때 본 칸의 상태."""
         if not (self.can_move() and self.runner_ready()):
             return self._refuse()
-        self._send(self.request, "code", so=cross_build.encode(so))
+        self._send(self.request, "code", so=cross_build.encode(so), **({"expect": expect} if expect else {}))
         self.note.emit("빌드한 코드(so)를 심PC 로 보냈습니다")
 
     def can_reset(self):
         return self.idle() and self.reset_request.get_subscription_count() > 0
 
     def reset(self):
-        """심PC 에 큐브와 구멍을 무작위 위치로 옮겨 달라고 한다. 로봇은 그리퍼를 열고 관찰 자세로 간다."""
+        """심PC 에 물체(큐브와 구멍, 또는 틀과 원기둥)를 무작위 위치로 옮겨 달라고 한다. 로봇은 그리퍼를 열고 관찰 자세로 간다."""
         if not (self.can_move() and self.can_reset()):
             return self._refuse()
         self._send(self.reset_request, "reset")
@@ -168,9 +168,10 @@ class RobotLink(QObject):
         if not self.can_move():
             return self._refuse()
         height = tip_height(self.joints)
-        if height < TRAVEL_Z:
+        travel = (self.scene or {}).get("limits", {}).get("travel_z", TRAVEL_Z)
+        if height < travel:
             self.note.emit(f"보내지 않았습니다: 손끝이 낮아({height:.0f} mm) 물체를 칠 수 있습니다. "
-                           f"조그 Z+ 로 {TRAVEL_Z} mm 위까지 올린 뒤 누르세요")
+                           f"조그 Z+ 로 {travel:g} mm 위까지 올린 뒤 누르세요")
             return
         distance = max(abs(a - b) for a, b in zip(target, self.joints))
         request = MoveJoint.Request(pos=[float(j) for j in target], vel=float(speed), acc=float(speed), sync_type=1)

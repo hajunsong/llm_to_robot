@@ -2,7 +2,7 @@
 
 심PC 와는 ROS2 (std_msgs/String, JSON) 로 주고받는다.
   /motion/scene   받음: 물체·위치 이름과 좌표, 제한 (LLM 에는 이름만 보낸다)
-  /motion/request 보냄: {"id", "so"}   사람이 y 로 확인한 코드를 빌드한 so (base64)
+  /motion/request 보냄: {"id", "so", "expect"}   사람이 y 로 확인한 코드를 빌드한 so (base64)
   /motion/status  받음: {"id", "stage", "detail"}
   /motion/stop    보냄: {"id"}   실행 중 Ctrl+C
 
@@ -18,6 +18,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
 import cross_build
+import frames
 from generate import DEFAULT_MODEL, HERE, generate
 
 FINAL = {"done", "failed", "busy"}
@@ -55,10 +56,11 @@ class Link:
                 return True
         return False
 
-    def run(self, so: str) -> tuple[str, str]:
-        """so 파일을 보내고 끝날 때까지 기다린다. (stage, detail)"""
+    def run(self, so: str, expect: dict | None = None) -> tuple[str, str]:
+        """so 파일을 보내고 끝날 때까지 기다린다. (stage, detail). expect: 틀 장면에서 코드를 만들 때 본 칸의 상태"""
         rid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        self.request.publish(String(data=json.dumps({"id": rid, "so": cross_build.encode(so)})))
+        extra = {"expect": expect} if expect else {}
+        self.request.publish(String(data=json.dumps({"id": rid, "so": cross_build.encode(so), **extra})))
         start, accepted, stopping = time.monotonic(), False, False
         while True:
             try:
@@ -105,7 +107,7 @@ def handle(link: Link, task: str) -> str:
             stage = "cancelled"
             print("취소")
         else:
-            stage, detail = link.run(r["so"])
+            stage, detail = link.run(r["so"], r.get("expect"))
             record["remote"] = {"stage": stage, "detail": detail}
             print(f"결과: {stage} {detail}")
     record["stage"] = stage
@@ -123,7 +125,8 @@ def main() -> int:
         if not link.wait_ready():
             print(f"심PC 실행기가 보이지 않습니다 (scene {'받음' if link.scene else '없음'}).")
             return 1
-        print("이름:", ", ".join([*link.scene["objects"], *link.scene["places"]]))
+        print(frames.describe(link.scene) if frames.is_frames(link.scene)
+              else "이름: " + ", ".join([*link.scene["objects"], *link.scene["places"]]))
         if sys.argv[1:]:
             return 0 if handle(link, " ".join(sys.argv[1:])) == "done" else 1
         while task := input("\n지시문 (빈 줄이면 끝): ").strip():

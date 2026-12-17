@@ -1,0 +1,24 @@
+# 틀 장면의 모의 좌표와 제한. 심PC 없이 시험하고 평가할 때 쓴다 (docs/01_틀_옮기기_계획.md 의 약속과 같은 형식).
+# 값은 틀 중심 (600, -260 / 0 / 260) 과 기울기 (10, 0, -15) 도에 도면의 칸 중심 (±43, 31.5) 을 더한 것
+kind: frames
+frames:
+  A: {color: blue, slots: {left: blue, right: white}}
+  B: {color: red, slots: {left: null, right: null}}
+  C: {color: green, slots: {left: null, right: null}}
+missing: {}
+objects: {}
+places:  # 손끝 x, y, z [mm], 회전각 [deg]
+  A_left: [576.4, -307.8, 82, 10]
+  A_right: [561.5, -223.1, 82, 10]
+  B_left: [568.5, -43.0, 82, 0]
+  B_right: [568.5, 43.0, 82, 0]
+  C_left: [558.4, 226.6, 82, -15]
+  C_right: [580.7, 309.7, 82, -15]
+limits:
+  x: [300, 900]
+  y: [-450, 450]
+  z: [55, 600]
+  travel_z: 160
+  linear_speed: 250
+  joint_speed: 60
+  home: [0, 0, 90, 0, 90, 0]

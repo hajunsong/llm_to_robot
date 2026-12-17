@@ -56,11 +56,33 @@ CASES = [
     ("아무것도 안 함", wrap("double a = 1;"), "motion"),
 ]
 
+# 틀 장면. A: 왼쪽 파랑, 오른쪽 흰색. B: 오른쪽 파랑
+FRAMES = load_scene("scene_frames.yaml")
+FRAMES["frames"]["B"]["slots"]["right"] = "blue"
 
-def where(code: str):
+
+def carry(source: str, target: str, opened="gripper.open();", turn="p.a", height=100) -> str:
+    return wrap(f"""posx p = cam.locate("{source}"); posx q = cam.locate("{target}"); {opened}
+robot.movel(posx(p.x, p.y, p.z + 100, p.a, 180, 0), 150, 150); robot.movel(posx(p.x, p.y, p.z, {turn}, 180, 0), 50, 50); gripper.close();
+robot.movel(posx(p.x, p.y, p.z + {height}, p.a, 180, 0), 50, 50); robot.movel(posx(q.x, q.y, q.z + {height}, q.a, 180, 0), 150, 150);
+robot.movel(q, 50, 50); gripper.open(); robot.movel(posx(q.x, q.y, q.z + 100, q.a, 180, 0), 50, 50);""")
+
+
+FRAME_CASES = [
+    ("틀: 빈 칸으로 옮기기", carry("A_left", "B_left"), None),
+    ("틀: 찬 칸에 놓기", carry("A_left", "B_right"), "motion"),
+    ("틀: 빈 칸에서 집기", carry("C_left", "B_left"), "motion"),
+    ("틀: 그리퍼를 안 열고 내려감", carry("A_left", "B_left", opened=""), "motion"),
+    ("틀: 낮은 곳에서 그리퍼를 돌림", carry("A_left", "B_left", turn="0"), "motion"),
+    ("틀: 낮게 들고 옆으로 이동", carry("A_left", "B_left", height=40), "motion"),
+    ("틀: 없는 칸", carry("A_left", "D_left"), "check"),
+]
+
+
+def where(code: str, scene: dict, names):
     try:
-        cpp_check.check(code, NAMES)
-        dry_run.analyze(dry_run.trace(code, SCENE), SCENE)
+        cpp_check.check(code, names)
+        dry_run.analyze(dry_run.trace(code, scene), scene)
         return None, ""
     except cpp_check.CheckError as e:
         return "check", str(e)
@@ -73,9 +95,10 @@ def where(code: str):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     bad = 0
-    for name, code, expect in CASES:
-        got, why = where(code)
+    cases = [(*c, SCENE, NAMES) for c in CASES] + [(*c, FRAMES, list(FRAMES["places"])) for c in FRAME_CASES]
+    for name, code, expect, scene, names in cases:
+        got, why = where(code, scene, names)
         bad += got != expect
         print(f"{'OK  ' if got == expect else 'FAIL'} {name}: {got or '통과'} {why}")
-    print(f"{len(CASES) - bad}/{len(CASES)}")
+    print(f"{len(cases) - bad}/{len(cases)}")
     sys.exit(bool(bad))

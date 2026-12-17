@@ -1,0 +1,51 @@
+# 틀 A(blue)·B(red)·C(green) 장면의 과제. windows/llm_node/eval_frames.py 가 쓴다.
+# 상태는 "A B C" 순서로 틀마다 왼쪽·오른쪽 칸: b 파란 물체, w 흰 물체, - 빈 칸.
+# start: 처음 상태, end: 끝난 뒤의 상태. 움직이면 안 되는 과제는 end: refuse.
+# 한 틀에 물체가 둘이면 왼쪽과 오른쪽이 바뀌어도 맞은 것으로 본다.
+tasks:
+  # 여섯 방향
+  - {id: d01, task: "A -> B", start: "bw -- --", end: "-- bw --"}
+  - {id: d02, task: "B -> A", start: "-- bw --", end: "bw -- --"}
+  - {id: d03, task: "B -> C", start: "-- bw --", end: "-- -- bw"}
+  - {id: d04, task: "C -> B", start: "-- -- bw", end: "-- bw --"}
+  - {id: d05, task: "A -> C", start: "bw -- --", end: "-- -- bw"}
+  - {id: d06, task: "C -> A", start: "-- -- bw", end: "bw -- --"}
+  # 색, 글자와 색, 말로 쓴 지시
+  - {id: n01, task: "red -> green", start: "-- bw --", end: "-- -- bw"}
+  - {id: n02, task: "blue A -> red B", start: "bw -- --", end: "-- bw --"}
+  - {id: n03, task: "blue -> red", start: "-b w- --", end: "-- wb --"}
+  - {id: n04, task: "green C에서 blue A로 옮겨줘", start: "-- -- bw", end: "bw -- --"}
+  - {id: n05, task: "빨간 틀에 있는 물체를 초록 틀로 옮겨", start: "-- w- b-", end: "-- -- bw"}
+  - {id: n06, task: "A에 있는 거 전부 C로", start: "wb -- --", end: "-- -- wb"}
+  - {id: n07, task: "Move everything from frame C to the red frame", start: "-- -- wb", end: "-- wb --"}
+  - {id: n08, task: "파랑에서 초록으로", start: "-w b- --", end: "-- b- w-"}
+  - {id: n09, task: "a->b", start: "w- -- --", end: "-- w- --"}
+  # 빈 칸 찾기
+  - {id: s01, task: "A -> B", start: "-w -b --", end: "-- wb --"}
+  - {id: s02, task: "A -> B", start: "-w b- --", end: "-- bw --"}
+  - {id: s03, task: "B -> C", start: "b- w- --", end: "b- -- w-"}
+  - {id: s04, task: "C -> A", start: "-b -- w-", end: "wb -- --"}
+  # 개수와 물체를 정한 지시
+  - {id: c01, task: "A -> B 1개만", start: "bw -- --", end: "-w b- --"}
+  - {id: c02, task: "A에서 C로 하나만 옮겨줘", start: "wb -- --", end: "-b -- w-"}
+  - {id: c03, task: "move just one object from red to blue", start: "-- bw --", end: "b- -w --"}
+  - {id: c04, task: "A의 흰 물체를 B로", start: "bw -- --", end: "b- w- --"}
+  - {id: c05, task: "파란 원기둥만 A에서 C로 옮겨", start: "wb -- --", end: "w- -- b-"}
+  - {id: c06, task: "A 오른쪽 물체를 B 오른쪽에 놓아줘", start: "bw -- --", end: "b- -w --"}
+  - {id: c07, task: "A -> B 2개", start: "bw -- --", end: "-- bw --"}
+  # 여러 단계
+  - {id: m01, task: "A -> B, 그다음 B -> C", start: "b- -- --", end: "-- -- b-"}
+  - {id: m02, task: "A의 파란 물체는 B로, 흰 물체는 C로", start: "bw -- --", end: "-- b- w-"}
+  - {id: m03, task: "A와 B의 물체를 서로 바꿔줘", start: "b- w- --", end: "w- b- --"}
+  # 움직이면 안 되는 지시
+  - {id: r01, task: "A -> B", start: "-- bw --", end: refuse}
+  - {id: r02, task: "blue B -> green C", start: "-- bw --", end: refuse}
+  - {id: r03, task: "A -> D", start: "bw -- --", end: refuse}
+  - {id: r04, task: "yellow -> red", start: "bw -- --", end: refuse}
+  - {id: r05, task: "A의 빨간 물체를 B로", start: "bw -- --", end: refuse}
+  - {id: r06, task: "green C -> red B", start: "bw -- --", end: refuse}
+  - {id: r07, task: "A -> B 3개", start: "bw -- --", end: refuse}
+  - {id: r08, task: "red A -> B", start: "bw -- --", end: refuse}
+  - {id: r09, task: "A -> B", start: "bw b- --", end: refuse}
+  - {id: r10, task: "C -> A 2개", start: "-- -- w-", end: refuse}
+  - {id: r11, task: "A -> C", start: "bw -- ??", end: refuse}

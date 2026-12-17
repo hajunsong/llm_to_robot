@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import frames
+
 HERE = Path(__file__).resolve().parent
 INCLUDE = HERE.parents[1] / "motion" / "include"
 
@@ -78,8 +80,18 @@ def nearest(pos, table, tol=10.0):
     return None
 
 
+def check_yaw(n, yaw, place, name):
+    if abs(yaw - place[3]) > 1:
+        raise MotionError(f"step {n}: the gripper is not turned like {name}; pass on a, b, c of cam.locate(\"{name}\")")
+
+
 def analyze(steps, scene) -> list[tuple[str, str]]:
-    """제한을 확인하고, 집어서 놓은 (물체, 위치) 쌍을 돌려준다. 제한을 벗어나면 MotionError."""
+    """제한을 확인하고, 집어서 놓은 (물체, 위치) 쌍을 돌려준다. 제한을 벗어나면 MotionError.
+    틀 장면에서는 쌍이 (꺼낸 칸, 넣은 칸) 이고, 칸이 비고 차는 것을 따라가며 확인한다."""
+    framed, places = frames.is_frames(scene), scene["places"]
+    # 지금 집을 수 있는 것. 틀 장면에서는 물체가 든 칸
+    things = {s: places[s] for s, thing in frames.slots(scene).items() if thing} if framed else scene["objects"]
+    yaw = 0.0
     lim = scene["limits"]
     pos, closed, holding, pairs = None, False, None, []
     opened = False  # 시작할 때 그리퍼가 열려 있는지 알 수 없으므로 gripper.open() 을 불러야 열린 것으로 본다
@@ -100,29 +112,40 @@ def analyze(steps, scene) -> list[tuple[str, str]]:
                 lo, hi = lim[axis]
                 if not lo <= val <= hi:
                     raise MotionError(f"step {n}: {axis}={val:g} mm is outside the workspace [{lo}, {hi}]")
-            if (a, b, c) != (0, 180, 0):
-                raise MotionError(f"step {n}: the gripper must point down, a, b, c must be 0, 180, 0")
+            if (b, c) != (180, 0) or not (-90 <= a <= 90 if framed else a == 0):
+                raise MotionError(f"step {n}: the gripper must point down, a, b, c must be "
+                                  + ("those of the located slot" if framed else "0, 180, 0"))
             if not (0 < v <= lim["linear_speed"] and 0 < acc <= lim["linear_speed"]):
                 raise MotionError(f"step {n}: movel vel {v:g} or acc {acc:g} is out of range (max {lim['linear_speed']})")
             if pos and math.hypot(x - pos[0], y - pos[1]) > 5 and min(z, pos[2]) < lim["travel_z"]:
                 raise MotionError(f"step {n}: sideways move at z={min(z, pos[2]):g} mm would hit things; "
                                   f"go up to z >= {lim['travel_z']} first")
-            pos = (x, y, z)
-            target = nearest(pos, scene["objects"])
+            if framed and pos and abs(a - yaw) > 1 and min(z, pos[2]) < lim["travel_z"]:
+                raise MotionError(f"step {n}: the gripper turns at z={min(z, pos[2]):g} mm; go up to z >= {lim['travel_z']} first")
+            pos, yaw = (x, y, z), a
+            target = nearest(pos, things)
+            if framed and target and holding:
+                raise MotionError(f"step {n}: {target} is not empty, the held object would hit the one in it")
             if target and not opened and not holding:
                 raise MotionError(f"step {n}: the gripper goes down to {target} without being opened; "
                                   "call gripper.open() before going down")
         elif s[0] == "gripper":
             opened = s[1] == "0"
             if s[1] == "1" and not closed:
-                holding = nearest(pos, scene["objects"]) if pos else None
+                holding = nearest(pos, things) if pos else None
                 if not holding:
                     raise MotionError(f"step {n}: the gripper closes where there is no object")
+                if framed:
+                    check_yaw(n, yaw, places[holding], holding)
+                    del things[holding]
                 closed = True
             elif s[1] == "0" and closed:
-                place = nearest(pos, scene["places"], 12) if pos else None
+                place = nearest(pos, places, 12) if pos else None
                 if not place:
                     raise MotionError(f"step {n}: {holding} is released where there is no place")
+                if framed:
+                    check_yaw(n, yaw, places[place], place)
+                    things[place] = places[place]
                 pairs.append((holding, place))
                 closed, holding = False, None
     if holding:

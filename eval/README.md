@@ -12,6 +12,8 @@
 
 프롬프트와 형식 검사는 `linux/llm/generate.py`, `linux/robot/program_check.py` 를 그대로 씁니다.
 
+틀 A·B·C 장면의 과제 40개는 [tasks_frames.yaml](tasks_frames.yaml)에 있습니다. 모델 비교에는 쓰지 않고 [../windows/llm_node/eval_frames.py](../windows/llm_node/eval_frames.py)가 씁니다.
+
 ## 실행
 
 저장소 최상위에서 실행합니다. PyYAML 이 필요합니다.
