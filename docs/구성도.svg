@@ -3,6 +3,9 @@
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
     </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#C55A11"/>
+    </marker>
     <style>
       .box{fill:#4472C4;stroke:#2F528F;stroke-width:1.5}
       .t{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle}
@@ -16,6 +19,9 @@
       .cl{fill:#2F528F;font-size:21px;font-weight:700}
       .pl{fill:#E3ECFB;stroke:#2F528F;stroke-width:1.5}
       .pt{fill:#2F528F;font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+      .dp{fill:#FDE9D9;stroke:#C55A11;stroke-width:1.5}
+      .dt{fill:#C55A11;font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+      .dl{stroke:#C55A11;stroke-width:3;fill:none}
       .nb{fill:#FFF8E6;stroke:#C8A24A;stroke-width:1.2;stroke-dasharray:6 5}
       .nh{fill:#6B5210;font-size:18px;font-weight:700}
       .nt{fill:#333;font-size:15px}
@@ -24,9 +30,10 @@
 <rect width="2950" height="1440" fill="#fff"/>
 <rect class="rg" x="30" y="30" width="1190" height="1010" rx="14"/><text class="rt" x="48" y="60">모델PC (Windows) · ROS2 Jazzy</text>
 <rect class="rg" x="1480" y="118" width="460" height="814" rx="14"/><text class="rt" x="1498" y="143">실행기 PC (Linux) · 지금은 심PC 와 같은 PC</text>
-<rect class="rg" x="2200" y="30" width="720" height="1010" rx="14"/><text class="rt" x="2218" y="60">심PC (Linux) · ROS2 Jazzy · doosan-robot2</text>
+<rect class="rg" x="2200" y="30" width="720" height="1010" rx="14"/><text class="rt" x="2218" y="60">심PC (Linux) · ROS2 Jazzy</text>
 <rect class="ct" x="560" y="70" width="630" height="955" rx="18"/><text class="cl" x="580" y="102">LLM Node</text>
 <rect class="ct" x="1515" y="154" width="390" height="762" rx="18"/><text class="cl" x="1735" y="190">실행기 Node</text>
+<rect class="ct" stroke-dasharray="10 7" x="2612" y="188" width="280" height="402" rx="18"/><text class="cl" x="2628" y="221">MuJoCo</text>
 <path class="ln" d="M2755,240 V95 H1190" marker-end="url(#ah)"/>
 <path class="ln" d="M1640,240 V175 H840 V485 H880" marker-end="url(#ah)"/>
 <path class="ln" d="M1550,540 H1535 V212 H1190" marker-end="url(#ah)"/>
@@ -43,15 +50,17 @@
 <path class="ln" d="M190,460 V400 H560" marker-end="url(#ah)"/>
 <path class="ln" d="M765,720 V615 H905 V590" marker-end="url(#ah)"/>
 <path class="ln" d="M705,860 V895 H1710 V860" marker-end="url(#ah)"/>
-<path class="ln" d="M1190,960 H2710 V870" marker-end="url(#ah)"/>
-<path class="ln" d="M2800,870 V1000 H1190" marker-end="url(#ah)"/>
-<path class="ln" d="M2880,505 H2900 V1000 H2800"/>
+<path class="ln" d="M1190,960 H1888 V590 H1870" marker-end="url(#ah)"/>
+<path class="ln" d="M2905,1000 H1190" marker-end="url(#ah)"/>
+<path class="ln" d="M2880,505 H2905 V1000"/>
 <path class="ln" d="M1710,730 V620" marker-end="url(#ah)"/>
 <path class="ln" d="M1710,370 V460" marker-end="url(#ah)"/>
 <path class="ln" d="M2240,305 H1870" marker-end="url(#ah)"/>
 <path class="ln" d="M2630,305 H2460" marker-end="url(#ah)"/>
-<path class="ln" d="M1870,505 H2630" marker-start="url(#ah)" marker-end="url(#ah)"/>
-<path class="ln" d="M1870,570 H1922 V795 H2630" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path class="ln" d="M1870,485 H2630" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path class="ln" stroke-dasharray="10 7" d="M1870,525 H2612" marker-end="url(#ah)"/>
+<path class="dl" d="M1870,560 H1922 V795 H2630" marker-start="url(#ao)" marker-end="url(#ao)"/>
+<path class="ln" d="M1600,916 V1000"/><circle cx="1600" cy="1000" r="5" fill="#222"/>
 <rect class="box" x="60" y="460" width="200" height="130" rx="22"/>
 <text class="t" x="160.0" y="534.0">User</text>
 <rect class="box" x="880" y="460" width="280" height="130" rx="22"/>
@@ -89,9 +98,10 @@
 <text class="s" x="2350" y="319.0">큐브 장면: 색과 뎁스</text>
 <text class="s" x="2350" y="342.0">틀 장면: 마커와 칸의 색</text>
 <rect class="box" x="2630" y="720" width="250" height="150" rx="22"/>
-<text class="t" x="2755" y="781.0">Robot Node</text>
-<text class="s" x="2755" y="809.0">두산 컨트롤러 + M1013</text>
-<text class="s" x="2755" y="832.0">지금은 가상 로봇</text>
+<text class="t" x="2755" y="769">두산 에뮬레이터</text>
+<text class="s" x="2755" y="798">가상 컨트롤러 (M1013)</text>
+<text class="s" x="2755" y="821">실제 로봇과 같은</text>
+<text class="s" x="2755" y="844">DRFL 함수로 연결</text>
 <rect class="box" x="2630" y="240" width="250" height="130" rx="22"/>
 <text class="t" x="2755" y="291.0">Camera Node</text>
 <text class="s" x="2755" y="319.0">손목 (D435) · 고정 카메라</text>
@@ -148,20 +158,23 @@
 <text class="lt" x="2103" y="305">상시 · 위치, 칸 상태</text>
 <rect class="lb" x="2480" y="290.0" width="130" height="30"/>
 <text class="lt" x="2545" y="305.0">상시 · 컬러·뎁스</text>
-<rect class="pl" x="1948" y="491" width="58" height="28" rx="14"/><text class="pt" x="1977" y="505">ROS2</text>
-<rect class="lb" x="2013" y="490" width="180" height="30"/>
-<text class="lt" x="2103" y="505">⑨ 열기·닫기, 관절 상태</text>
-<rect class="pl" x="1948" y="781" width="58" height="28" rx="14"/><text class="pt" x="1977" y="795">ROS2</text>
+<rect class="pl" x="1948" y="471" width="58" height="28" rx="14"/><text class="pt" x="1977" y="485">ROS2</text>
+<rect class="lb" x="2013" y="470" width="180" height="30"/>
+<text class="lt" x="2103" y="485">⑨ 열기·닫기, 관절 상태</text>
+<rect class="dp" x="1948" y="781" width="58" height="28" rx="14"/><text class="dt" x="1977" y="795">DRFL</text>
 <rect class="lb" x="2013" y="780" width="180" height="30"/>
-<text class="lt" x="2103" y="795">⑨ movej·movel, 자세</text>
-<rect class="nb" x="30" y="1070" width="2890" height="340" rx="10"/><text class="nh" x="52" y="1106">현재 구성 (2026-12-17). 큐브 장면은 시뮬레이션에서 확인, 틀 장면은 시뮬레이션에서 시험하는 중. 실행기 PC 와 심PC 의 화살표도 실행기 내부를 빼면 모두 ROS2</text>
-<text class="nt" x="52" y="1138">· 번호는 지시문 하나가 처리되는 순서. ⑨ 는 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
-<text class="nt" x="52" y="1168">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
-<text class="nt" x="52" y="1198">· motion.h 는 두 PC 가 같은 파일을 씀: 모델PC 는 모의 실행과 so 를 빌드할 때, 심PC 는 so 와의 약속(motion_abi.h)을 맞출 때. 약속을 바꾸면 버전을 올리고 두 PC 를 같이 바꿈</text>
-<text class="nt" x="52" y="1228">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌. 틀이 비스듬히 놓일 수 있어 그리퍼의 회전각도 함께 줌</text>
-<text class="nt" x="52" y="1258">· Camera·Gripper·Robot Node 는 역할로 나눈 것. 지금은 시뮬레이션이라 영상·그리퍼·팔의 움직임을 심PC 의 MuJoCo 가 만듦</text>
-<text class="nt" x="52" y="1288">· 그림에 줄인 것: GUI 는 실행기에 정지, 물체 다시 배치(리셋), 관찰 자세 변경도 보냄. 아직 하지 않은 것: 실제 로봇·그리퍼·카메라 연결</text>
-<text class="nt" x="52" y="1318">· 사용자가 보는 화면(GUI 또는 터미널)은 LLM Node 안에 있고 따로 그리지 않음. LLM Node 테두리에 닿는 화살표는 이 화면에 보여 주거나 화면에서 보내는 것. 실행기 PC 는 역할로 나눠 그린 것이고 지금 실행기 Node 는 심PC 에서 돎</text>
-<text class="nt" x="52" y="1348">· 장면은 큐브(큐브 3개, 홀 2개)와 틀(틀 A·B·C, 칸 6개, 원기둥) 두 가지. 심PC 가 띄운 장면에 맞춰 LLM Node 의 프롬프트와 검사가 바뀜. “칸 상태”는 틀 장면에만 있고, ⑦ 의 칸 상태는 코드를 만들 때 본 것</text>
-<text class="nt" x="52" y="1378">· 인식 Node 는 큐브 장면에서 손목 카메라만, 틀 장면에서 손목과 고정 카메라를 함께 씀. 집을 좌표는 손목 카메라로 재고 고정 카메라는 틀과 칸의 상태를 늘 봄. 전체 뷰는 사람이 보는 화면일 뿐 인식에 쓰지 않음</text>
+<text class="lt" x="2103" y="795">⑨ 이동 명령 ↔ 관절값</text>
+<rect class="pl" x="1948" y="511" width="58" height="28" rx="14"/><text class="pt" x="1977" y="525">ROS2</text>
+<rect class="lb" x="2013" y="510" width="180" height="30" stroke-dasharray="6 4"/><text class="lt" x="2103" y="525">상시 · 팔 관절값</text>
+<rect class="nb" x="30" y="1070" width="2890" height="340" rx="10"/><text class="nh" x="52" y="1106">구성도 (2026-12-17). DRFL 연결과 조그·이동·정지 경로는 2026-12-18 에 적용할 예정이고 아직 시험하지 않음. 나머지는 시뮬레이션에서 확인</text>
+<text class="nt" x="52" y="1136">· 번호는 지시문 하나가 처리되는 순서. ⑨ 는 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
+<text class="nt" x="52" y="1164">· 주황색은 DRFL(두산 C++ 라이브러리) 연결. 실행기가 이동 명령을 보내고 관절값도 읽음. 두산 ROS2 제어기(doosan-robot2)를 거치지 않음. 나머지 PC 사이의 화살표는 모두 ROS2</text>
+<text class="nt" x="52" y="1192">· 점선은 실제 로봇에 적용하면 빠지는 부분: MuJoCo 와, MuJoCo 의 팔을 움직이려고 보내는 관절값. 에뮬레이터 자리에는 로봇 컨트롤러가 오고, 카메라와 그리퍼는 실제 장비로 바뀜</text>
+<text class="nt" x="52" y="1220">· GUI 의 조그·이동·정지는 실행기를 거침. 실행기는 읽은 관절값과 가상 로봇인지를 GUI 에 알려 줌. 실행기가 꺼지면 GUI 의 관절 표시와 MuJoCo 의 팔도 멈춤</text>
+<text class="nt" x="52" y="1248">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
+<text class="nt" x="52" y="1276">· motion.h 는 두 PC 가 같은 파일을 씀: 모델PC 는 모의 실행과 so 를 빌드할 때, 심PC 는 so 와의 약속(motion_abi.h)을 맞출 때. 약속을 바꾸면 버전을 올리고 두 PC 를 같이 바꿈</text>
+<text class="nt" x="52" y="1304">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌. 틀이 비스듬히 놓일 수 있어 그리퍼의 회전각도 함께 줌</text>
+<text class="nt" x="52" y="1332">· 장면은 큐브(큐브 3개, 홀 2개)와 틀(틀 A·B·C, 칸 6개, 원기둥) 두 가지. 심PC 가 띄운 장면에 맞춰 LLM Node 의 프롬프트와 검사가 바뀜. “칸 상태”는 틀 장면에만 있고, ⑦ 의 칸 상태는 코드를 만들 때 본 것</text>
+<text class="nt" x="52" y="1360">· 인식 Node 는 큐브 장면에서 손목 카메라만, 틀 장면에서 손목과 고정 카메라를 함께 씀. 집을 좌표는 손목 카메라로 재고 고정 카메라는 틀과 칸의 상태를 늘 봄. 전체 뷰는 사람이 보는 화면일 뿐 인식에 쓰지 않음</text>
+<text class="nt" x="52" y="1388">· 그림에 줄인 것: GUI 는 실행기에 물체 다시 배치(리셋), 관찰 자세 변경도 보냄. 사용자가 보는 화면은 LLM Node 안에 있음. 실행기 PC 는 역할로 나눠 그린 것이고 지금 실행기 Node 는 심PC 에서 돎</text>
 </svg>

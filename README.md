@@ -21,7 +21,9 @@
 지금 구현된 구성이고 시뮬레이션에서 확인했습니다. M1013 실기 연결은 보류 중입니다.
 쓰는 방법은 심PC 쪽이 [linux/README.md](linux/README.md), GUI 쪽이 [windows/README.md](windows/README.md#gui-와-llm-node) 에 있습니다.
 
-![현재 구성도](docs/구성도.png)
+![구성도](docs/구성도.png)
+
+그림의 DRFL 연결은 2026-12-18 에 적용할 예정입니다([계획](docs/03_DRFL_전환_계획.md)). 그전까지는 로봇 명령이 `doosan-robot2` 를 거칩니다([지금 동작하는 구성](docs/구성도_초안/17_구성도_doosan-robot2.png)).
 
 여기까지 오는 동안의 초안은 [docs/구성도_초안/](docs/구성도_초안/) 에 있습니다. LLM 이 스킬 이름만 나열하던 처음 방식은 `linux/llm`, `linux/robot` 에 남아 있고 모델 비교([eval/](eval/))에 씁니다.
 
