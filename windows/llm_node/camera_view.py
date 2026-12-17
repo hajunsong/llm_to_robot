@@ -28,7 +28,10 @@ def main():
             img = img.reshape(msg.height, msg.width, 3)
             if msg.encoding == "rgb8":
                 img = img[:, :, ::-1]
-            latest[name] = (cv2.resize(img, (W, H)), time.monotonic())
+            img = cv2.resize(img, (W, H))
+            if name.startswith("wrist"):  # 거꾸로 달려 있다
+                img = cv2.rotate(img, cv2.ROTATE_180)
+            latest[name] = (img, time.monotonic())
         return cb
 
     for name, topic in VIEWS.items():

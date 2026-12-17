@@ -31,8 +31,9 @@ import frames
 import generate
 from robot_link import GRIPPER_CLOSED, GRIPPER_TOPIC, RobotLink, tip_height
 
-CAMERAS = {"전체 뷰 (로봇)": "/dsr01/mj/d435/overview/color", "손목 카메라 (D435)": "/camera/camera/color/image_raw"}
-FIXED_CAMERA = "/fixed_camera/color/image_raw"  # 틀 장면에만 있다. 영상이 들어오면 화면에 나타난다
+WRIST_CAMERA = "/camera/camera/color/image_raw"  # 거꾸로 달려 있어 화면에만 180도 돌려 보여 준다
+CAMERAS = {"전체 뷰 (로봇)": "/dsr01/mj/d435/overview/color", "손목 카메라 (D435)": WRIST_CAMERA,
+           "고정 카메라": "/fixed_camera/color/image_raw"}  # 고정 카메라 영상은 틀 장면에서만 나온다
 ARM_TOPIC = "/dsr01/joint_states"
 SIM_TOPIC = "/dsr01/mj/joint_states"  # 팔과 그리퍼 관절이 함께 들어 있다
 GRIPPER_JOINT = "left_driver_joint"
@@ -54,7 +55,7 @@ class Receiver:
         rclpy.init()
         self.latest = {}  # 토픽 → (메시지, 받은 시각)
         self.node = rclpy.create_node("llm_gui")
-        for topic in (*CAMERAS.values(), FIXED_CAMERA):
+        for topic in CAMERAS.values():
             self._subscribe(Image, topic)
         self._subscribe(JointState, ARM_TOPIC)
         self._subscribe(JointState, SIM_TOPIC)
@@ -94,8 +95,9 @@ def to_qimage(msg):
 
 
 class CameraView(QWidget):
-    def __init__(self):
+    def __init__(self, turned=False):
         super().__init__()
+        self.turned = turned  # 180도 돌려 보여 준다
         self.setMinimumSize(400, 300)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.msg = self.image = None
@@ -104,6 +106,8 @@ class CameraView(QWidget):
     def show_message(self, msg, age):
         if msg is not self.msg:
             self.msg, self.image = msg, to_qimage(msg)
+            if self.image and self.turned:
+                self.image = self.image.mirrored(True, True)
         if msg is None:
             self.note = "영상 기다리는 중"
         elif self.image is None:
@@ -242,12 +246,8 @@ class Window(QWidget):
         cameras = QHBoxLayout()
         self.cameras = {}
         for title, topic in CAMERAS.items():
-            self.cameras[topic] = CameraView()
+            self.cameras[topic] = CameraView(turned=topic == WRIST_CAMERA)
             cameras.addWidget(self._group(title, self.cameras[topic]), 1)
-        self.cameras[FIXED_CAMERA] = CameraView()
-        self.fixed_camera = self._group("고정 카메라", self.cameras[FIXED_CAMERA])
-        self.fixed_camera.hide()
-        cameras.addWidget(self.fixed_camera, 1)
 
         self.joints, grid = [], QGridLayout()
         for i in range(6):
@@ -466,8 +466,6 @@ class Window(QWidget):
         self.jog.check_held()
         if self.started:
             self.state.setText(f"코드 만드는 중... {time.monotonic() - self.started:.0f}초")
-        if self.fixed_camera.isHidden() and self.receiver.get(FIXED_CAMERA)[0] is not None:
-            self.fixed_camera.show()
         for topic, view in self.cameras.items():
             view.show_message(*self.receiver.get(topic))
 
