@@ -1,5 +1,5 @@
 // 모의 실행용 프로그램. 생성된 코드와 함께 링크해, 로봇 없이 호출된 동작만 한 줄씩 찍는다.
-// 인자: 이름 x y z 를 반복
+// 인자: 이름 x y z 회전각 을 반복
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -26,10 +26,10 @@ static int gripper(void*, int close) {
     printf("gripper %d\n", close);
     return count();
 }
-static int locate(void*, const char* name, double* xyz) {
-    for (int i = 1; i + 3 < g_argc; i += 4) {
+static int locate(void*, const char* name, double* pose) {
+    for (int i = 1; i + 4 < g_argc; i += 5) {
         if (strcmp(g_argv[i], name) == 0) {
-            for (int k = 0; k < 3; ++k) xyz[k] = atof(g_argv[i + 1 + k]);
+            for (int k = 0; k < 4; ++k) pose[k] = atof(g_argv[i + 1 + k]);
             return count();
         }
     }

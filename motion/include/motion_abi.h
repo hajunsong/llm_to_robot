@@ -4,7 +4,7 @@
 #ifndef MOTION_ABI_H
 #define MOTION_ABI_H
 
-#define MOTION_ABI_VERSION 1
+#define MOTION_ABI_VERSION 2
 
 #ifdef _WIN32
 #define MOTION_EXPORT __declspec(dllexport)
@@ -26,9 +26,9 @@ struct MotionApi {
     int (*movel)(void* ctx, const double* pose, double vel, double acc);
     // 그리퍼. close 가 0 이면 열기, 1 이면 닫기
     int (*gripper)(void* ctx, int close);
-    // 이름으로 좌표 조회. xyz[3]: 로봇 베이스 기준 [mm].
-    // z 는 물체면 집을 때, 놓을 위치면 놓을 때의 손끝 높이. 없는 이름이면 실패
-    int (*locate)(void* ctx, const char* name, double* xyz);
+    // 이름으로 좌표 조회. pose[4]: 로봇 베이스 기준 손끝 x, y, z [mm], 그리퍼의 회전각 yaw [deg].
+    // z 는 물체면 집을 때, 놓을 위치면 놓을 때의 손끝 높이. yaw 는 -90~90, 돌릴 필요가 없으면 0. 없는 이름이면 실패
+    int (*locate)(void* ctx, const char* name, double* pose);
     // 기록 남기기
     void (*log)(void* ctx, const char* text);
 };

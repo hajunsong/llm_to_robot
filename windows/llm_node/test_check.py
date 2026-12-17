@@ -50,7 +50,9 @@ CASES = [
     ("낮은 높이로 옆 이동", wrap('posx c = cam.locate("red_cube"); posx h = cam.locate("blue_hole"); gripper.open();'
                          "robot.movel(posx(c.x, c.y, c.z, 0, 180, 0), 150, 150); gripper.close(); robot.movel(posx(h.x, h.y, h.z, 0, 180, 0), 150, 150);"), "motion"),
     ("빈 곳에서 집기", wrap("robot.movel(posx(600, 0, 200, 0, 180, 0), 150, 150); gripper.close();"), "motion"),
-    ("든 채로 끝남", wrap('posx c = cam.locate("red_cube"); robot.movel(posx(c.x, c.y, c.z, 0, 180, 0), 150, 150); gripper.close();'), "motion"),
+    ("든 채로 끝남", wrap('posx c = cam.locate("red_cube"); gripper.open(); robot.movel(posx(c.x, c.y, c.z, 0, 180, 0), 150, 150); gripper.close();'), "motion"),
+    ("그리퍼를 안 열고 내려감", wrap('posx c = cam.locate("red_cube"); robot.movel(posx(c.x, c.y, c.z, 0, 180, 0), 150, 150); gripper.close();'), "motion"),
+    ("그리퍼를 안 열고 물체 위까지만", wrap('posx c = cam.locate("red_cube"); robot.movel(posx(c.x, c.y, c.z + 100, 0, 180, 0), 150, 150);'), None),
     ("아무것도 안 함", wrap("double a = 1;"), "motion"),
 ]
 

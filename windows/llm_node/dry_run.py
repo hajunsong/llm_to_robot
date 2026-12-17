@@ -42,7 +42,7 @@ def trace(code: str, scene: dict) -> list[list[str]]:
     coords = []
     for group in ("objects", "places"):
         for name, p in scene[group].items():
-            coords += [name, *map(str, p)]
+            coords += [name, *map(str, [*p, 0][:4])]  # 회전각이 없으면 0
     with tempfile.TemporaryDirectory(prefix="motion_dry_") as tmp:
         src = Path(tmp) / "motion_gen.cpp"
         src.write_text(code, encoding="utf-8")
@@ -82,6 +82,7 @@ def analyze(steps, scene) -> list[tuple[str, str]]:
     """제한을 확인하고, 집어서 놓은 (물체, 위치) 쌍을 돌려준다. 제한을 벗어나면 MotionError."""
     lim = scene["limits"]
     pos, closed, holding, pairs = None, False, None, []
+    opened = False  # 시작할 때 그리퍼가 열려 있는지 알 수 없으므로 gripper.open() 을 불러야 열린 것으로 본다
     if not any(s[0] != "log" for s in steps):
         raise MotionError("the program does not move the robot")
     for n, s in enumerate(steps, start=1):
@@ -107,7 +108,12 @@ def analyze(steps, scene) -> list[tuple[str, str]]:
                 raise MotionError(f"step {n}: sideways move at z={min(z, pos[2]):g} mm would hit things; "
                                   f"go up to z >= {lim['travel_z']} first")
             pos = (x, y, z)
+            target = nearest(pos, scene["objects"])
+            if target and not opened and not holding:
+                raise MotionError(f"step {n}: the gripper goes down to {target} without being opened; "
+                                  "call gripper.open() before going down")
         elif s[0] == "gripper":
+            opened = s[1] == "0"
             if s[1] == "1" and not closed:
                 holding = nearest(pos, scene["objects"]) if pos else None
                 if not holding:

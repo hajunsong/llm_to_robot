@@ -18,7 +18,7 @@ struct posj {
         : j1(j1), j2(j2), j3(j3), j4(j4), j5(j5), j6(j6) {}
 };
 
-// 로봇 베이스 기준 손끝 위치 [mm] 와 방향 [deg, Euler ZYZ]. 그리퍼가 아래를 향하면 (0, 180, 0)
+// 로봇 베이스 기준 손끝 위치 [mm] 와 방향 [deg, Euler ZYZ]. 그리퍼가 아래를 향하면 (회전각, 180, 0)
 struct posx {
     double x, y, z, a, b, c;
     posx(double x = 0, double y = 0, double z = 0, double a = 0, double b = 0, double c = 0)
@@ -70,9 +70,9 @@ public:
 
     // 물체를 집을 위치, 또는 놓을 위치 (그리퍼가 아래를 향한 방향 포함). 없는 이름이면 중단
     posx locate(const std::string& name) {
-        double p[3] = {0, 0, 0};
+        double p[4] = {0, 0, 0, 0};
         if (api_->locate(api_->ctx, name.c_str(), p) != 0) throw std::runtime_error("찾을 수 없음: " + name);
-        return posx(p[0], p[1], p[2], 0, 180, 0);
+        return posx(p[0], p[1], p[2], p[3], 180, 0);
     }
 
 private:
