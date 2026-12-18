@@ -24,3 +24,6 @@ windows/llm_node/generated/
 
 # 크로스 컴파일러 (zig) 와 빌드 캐시
 cross_ws/
+
+# 흐름 애니메이션의 gif (용량이 커서 올리지 않음, mp4 만 올림)
+docs/구성도_흐름*.gif
