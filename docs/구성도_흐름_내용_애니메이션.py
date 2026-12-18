@@ -4,7 +4,7 @@
 점만 움직이는 판은 구성도_흐름_애니메이션.py 이고, 선 좌표는 그 파일의 STEPS 를 그대로 쓴다.
 
 사용법:
-    python docs/구성도_흐름_내용_애니메이션.py            # docs/구성도_흐름_내용.gif 와 .mp4
+    python docs/구성도_흐름_내용_애니메이션.py            # docs/구성도_흐름_내용.mp4
     python docs/구성도_흐름_내용_애니메이션.py --check 폴더  # 단계마다 한 장씩 PNG 로 저장 (확인용)
 
 예는 틀 장면이다. 보여 주는 코드는 windows/llm_node/frames.py 의 프롬프트 예제 형식을 따라 쓴 것이고,
@@ -21,7 +21,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 base = importlib.import_module("구성도_흐름_애니메이션")
 
-OUT_GIF = HERE / "구성도_흐름_내용.gif"
 OUT_MP4 = HERE / "구성도_흐름_내용.mp4"
 
 FPS = 15
@@ -314,22 +313,6 @@ def main():
         return
 
     images = [render(i) for i in range(total)]
-
-    # 팔레트는 한 번만 만들어 모든 프레임에 쓴다. 강조 색은 색 띠로 넉넉히 넣는다
-    accents = (base.RED, base.RED_DONE, base.ORANGE, base.ORANGE_DONE, GLOW, BAR_BG, PANEL_BG, SRC, DST, NOTE)
-    picks = [k for k, f in enumerate(tl) if f[1] in (1, 2, 10)][::40][:3] + [0, total - 1]
-    sample = Image.new("RGB", (OUT_W, OUT_H * (len(picks) + 1)))
-    for k, idx in enumerate(picks):
-        sample.paste(images[idx], (0, OUT_H * k))
-    band = OUT_W // len(accents)
-    for k, c in enumerate(accents):
-        sample.paste(c, (band * k, OUT_H * len(picks), band * (k + 1), OUT_H * (len(picks) + 1)))
-    pal = sample.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    pframes = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in images]
-    gif_ms = round(1000 / FPS) // 10 * 10   # GIF 는 10ms 단위로만 저장됨
-    pframes[0].save(OUT_GIF, save_all=True, append_images=pframes[1:],
-                    duration=gif_ms, loop=0, optimize=False)
-    print(f"GIF: {OUT_GIF} ({OUT_GIF.stat().st_size / 1e6:.1f} MB, {total} 프레임, {total * gif_ms / 1000:.1f} 초)")
 
     write_mp4(images)
 

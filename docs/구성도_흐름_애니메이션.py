@@ -1,11 +1,11 @@
 """구성도.png 위에 지시문 하나가 처리되는 순서(① ~ ⑩)대로 점이 움직이는 영상을 만든다.
 
 사용법:
-    python docs/구성도_흐름_애니메이션.py            # docs/구성도_흐름.gif 와 .mp4
+    python docs/구성도_흐름_애니메이션.py            # docs/구성도_흐름.mp4
     python docs/구성도_흐름_애니메이션.py --check 폴더  # 단계마다 한 장씩 PNG 로 저장 (확인용)
 
 좌표는 docs/구성도.svg 의 값(2950x1440)을 그대로 쓴다. 구성도를 바꾸면 STEPS 의 좌표도 맞춰야 한다.
-mp4 는 pixi_ws 안의 ffmpeg.exe 로 만든다. 없으면 gif 만 만든다.
+mp4 는 pixi_ws 안의 ffmpeg.exe 로 만든다. 없으면 만들지 않는다.
 """
 import math
 import re
@@ -18,7 +18,6 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 BG_PATH = HERE / "구성도.png"
 SVG_PATH = HERE / "구성도.svg"
-OUT_GIF = HERE / "구성도_흐름.gif"
 OUT_MP4 = HERE / "구성도_흐름.mp4"
 FFMPEG = HERE.parent / "pixi_ws/.pixi/envs/default/Library/bin/ffmpeg.exe"
 
@@ -225,22 +224,6 @@ def main():
         return
 
     images = [r.frame(*f, (i + 1) / total) for i, f in enumerate(tl)]
-
-    # 팔레트는 한 번만 만들어 모든 프레임에 쓴다 (프레임마다 만들면 색이 깜빡임)
-    # 강조 색은 화면에서 차지하는 넓이가 작아 뭉개지므로 색 띠로 넉넉히 넣는다
-    accents = (RED, RED_DONE, ORANGE, ORANGE_DONE, GLOW, BAR_BG)
-    sample = Image.new("RGB", (OUT_W, OUT_H * 4))
-    for k, idx in enumerate((0, total * 2 // 3, total - 1)):
-        sample.paste(images[idx], (0, OUT_H * k))
-    band = OUT_W // len(accents)
-    for k, c in enumerate(accents):
-        sample.paste(c, (band * k, OUT_H * 3, band * (k + 1), OUT_H * 4))
-    pal = sample.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    pframes = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in images]
-    gif_ms = round(1000 / FPS) // 10 * 10   # GIF 는 10ms 단위로만 저장됨
-    pframes[0].save(OUT_GIF, save_all=True, append_images=pframes[1:],
-                    duration=gif_ms, loop=0, optimize=False)
-    print(f"GIF: {OUT_GIF} ({OUT_GIF.stat().st_size / 1e6:.1f} MB, {total} 프레임, {total * gif_ms / 1000:.1f} 초)")
 
     write_mp4(images)
 
