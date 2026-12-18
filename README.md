@@ -10,7 +10,7 @@
 | 장비 | 역할 | 폴더 |
 |---|---|---|
 | 모델PC: Windows PC (RTX 4080 16GB) | LLM 추론(Ollama), 코드 생성·검사, so 빌드, GUI, ROS2 Jazzy | [windows/](windows/) |
-| 심PC: Linux PC (RTX 4080 Laptop 12GB) | so 실행기, 물체 인식, `doosan-robot2`, 시뮬레이션 | [linux/](linux/) |
+| 심PC: Linux PC (RTX 4080 Laptop 12GB) | so 실행기(DRFL 로 로봇 연결), 물체 인식, 시뮬레이션(두산 에뮬레이터 + MuJoCo) | [linux/](linux/) |
 
 ```
 모델PC: [지시문] → LLM → C++ 코드 → 검사·모의 실행 → so 빌드 → 사람 확인
@@ -25,7 +25,7 @@
 
 ![구성도](docs/구성도.png)
 
-그림의 DRFL 연결은 2026-12-18 에 적용할 예정입니다([계획](docs/03_DRFL_전환_계획.md)). 그전까지는 로봇 명령이 `doosan-robot2` 를 거칩니다([지금 동작하는 구성](docs/구성도_초안/17_구성도_doosan-robot2.png)).
+실행기는 두산 C++ 라이브러리 DRFL 로 에뮬레이터에 직접 연결해 로봇을 움직이고 관절값을 읽습니다(2026-12-18 적용, [계획과 시험 결과](docs/03_DRFL_전환_계획.md)). 그전에는 로봇 명령이 `doosan-robot2` 를 거쳤습니다([예전 구성](docs/구성도_초안/17_구성도_doosan-robot2.png)).
 
 여기까지 오는 동안의 초안은 [docs/구성도_초안/](docs/구성도_초안/) 에 있습니다. LLM 이 스킬 이름만 나열하던 처음 방식은 `linux/llm`, `linux/robot` 에 남아 있고 모델 비교([eval/](eval/))에 씁니다.
 

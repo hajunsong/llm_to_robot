@@ -166,7 +166,7 @@
 <text class="lt" x="2103" y="795">⑨ 이동 명령 ↔ 관절값</text>
 <rect class="pl" x="1948" y="511" width="58" height="28" rx="14"/><text class="pt" x="1977" y="525">ROS2</text>
 <rect class="lb" x="2013" y="510" width="180" height="30" stroke-dasharray="6 4"/><text class="lt" x="2103" y="525">상시 · 팔 관절값</text>
-<rect class="nb" x="30" y="1070" width="2890" height="340" rx="10"/><text class="nh" x="52" y="1106">구성도 (2026-12-17). DRFL 연결과 조그·이동·정지 경로는 2026-12-18 에 적용할 예정이고 아직 시험하지 않음. 나머지는 시뮬레이션에서 확인</text>
+<rect class="nb" x="30" y="1070" width="2890" height="340" rx="10"/><text class="nh" x="52" y="1106">현재 구성 (2026-12-18). 시뮬레이션에서 확인. 기본 예제는 틀 장면이고 큐브 장면은 부가 예제</text>
 <text class="nt" x="52" y="1136">· 번호는 지시문 하나가 처리되는 순서. ⑨ 는 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
 <text class="nt" x="52" y="1164">· 주황색은 DRFL(두산 C++ 라이브러리) 연결. 실행기가 이동 명령을 보내고 관절값도 읽음. 두산 ROS2 제어기(doosan-robot2)를 거치지 않음. 나머지 PC 사이의 화살표는 모두 ROS2</text>
 <text class="nt" x="52" y="1192">· 점선은 실제 로봇에 적용하면 빠지는 부분: MuJoCo 와, MuJoCo 의 팔을 움직이려고 보내는 관절값. 에뮬레이터 자리에는 로봇 컨트롤러가 오고, 카메라와 그리퍼는 실제 장비로 바뀜</text>

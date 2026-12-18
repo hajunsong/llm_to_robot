@@ -323,6 +323,8 @@ class RobotLink(QObject):
             return self.finished.emit(kind, stage, detail)
         text = {"done": "관찰 자세에 도착했습니다", "failed": "관찰 자세로 가지 못했습니다",
                 "busy": "심PC 가 다른 작업 중이라 거부했습니다"}.get(stage, "관찰 자세로 갔는지 알 수 없습니다")
+        if stage == "failed" and detail == "stopped":
+            text, detail = "관찰 자세로 가던 중 정지했습니다", ""
         self.note.emit(f"{text}: {detail}" if detail else text)
 
     # ---- 주기 확인 ----
