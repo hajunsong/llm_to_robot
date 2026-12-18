@@ -15,6 +15,8 @@ limits:
   travel_z: {cubes: 110, frames: 160}   # 옆으로 움직일 때의 최저 손끝 높이 [mm]. 장면마다 다르다
   linear_speed: 250        # mm/s, mm/s^2
   joint_speed: 60          # deg/s, deg/s^2
+  tilt_max: 1              # 손끝 축이 수직 아래에서 벗어나도 되는 각도 [deg] (gripper_down)
+  yaw: [-90, 90]           # 수직축 둘레의 회전각 범위 [deg] (gripper_down)
   home: [0, 0, 90, 0, 90, 0]
 
 allow:
@@ -205,7 +207,7 @@ args:
 named:
   joint_path: 목표 관절값이 관절 한계 안이고, 지금 자세에서 가는 동안 손끝·카메라·손목·팔꿈치가 travel_z 아래로 내려가지 않는다 (scene.cpp 의 check_joint_path). 팔 치수가 필요해 실행기에서만 검사한다. 모의 실행은 관절 한계만 보고 나머지는 실행기에서 검사한다고 알린다
   workspace: 손끝 목표 x, y, z 가 limits 범위 안이다 (check_movel)
-  gripper_down: 그리퍼가 아래를 향한다. a 는 -90~90, b 는 180, c 는 0 (check_movel)
+  gripper_down: 그리퍼가 아래를 향한다. a, b, c 의 숫자가 아니라 방향으로 본다 (사용자 결정 2026-12-18). R = Rz(a)·Ry(b)·Rz(c) 로 놓고, 손끝 축 R 의 셋째 열이 (0, 0, -1) 에서 tilt_max 도 안이고, 수직축 둘레의 회전각 atan2(-R[1][0], -R[0][0]) 이 yaw 범위 안이다. b 가 180 이면 회전각은 a - c 이다. 읽은 자세(a, c 가 읽을 때마다 달라진다)를 그대로 넣어도 통과한다
   no_low_sideways: 옆으로 5 mm 넘게 움직이면 시작과 끝의 손끝 높이가 travel_z 이상이다 (check_movel)
   curve_in_workspace: 경유점과 목표가 모두 작업 범위 안이고 그리퍼가 아래를 향하며, 시작점부터 모든 점의 손끝 높이가 travel_z 이상이다. 원호는 세 점으로 정한 원을 따라 잘게 나눈 점도 본다
   envelope_in_workspace: 지금 손끝 위치에서 최대 반지름(나선)이나 진폭(주기 운동), 축 방향 길이만큼 벗어난 상자가 작업 범위 안이고 travel_z 이상이다. 지금 위치를 모르면 거부한다
