@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 
 // 실행을 계속해도 되면 true. 자식이 죽었거나 시간이 넘었거나 정지 명령이 오면 false
@@ -39,6 +40,29 @@ public:
     // 로봇 컨트롤러와 연결되어 있고 제어권이 있는지, 가상 로봇인지. /motion/robot 을 내는 스레드에서도 부른다
     virtual bool connected() { return true; }
     virtual bool is_virtual() { return true; }
+
+    // ---- DRFL 코드 실행(drfl_pass.cpp)이 쓰는 것. DRFL 연결에서만 된다 ----
+    // 컨트롤러 핸들과, DRFL 을 한 번에 하나씩 부르게 하는 잠금. 없으면 둘 다 nullptr
+    struct DrflLink {
+        void* handle = nullptr;
+        std::mutex* mutex = nullptr;
+    };
+    virtual DrflLink drfl() { return {}; }
+    // 손끝을 컨트롤러의 TCP 로 등록하고 지운다. 등록한 동안 DRFL 의 좌표는 손끝 기준이다
+    virtual bool tool_begin() { return true; }
+    virtual void tool_end() {}
+    // 지금 손끝 자세 x, y, z [mm], a, b, c [deg]. tool_begin 뒤에만 손끝이다
+    virtual bool pose(double*) { return false; }
+    // 바로 돌아오는 이동 명령(send)을 보낸다. 끝났는지는 motion_poll 로 묻는다.
+    // target: 도착했는지 볼 목표. Joint 는 관절 6개 [deg], Pose 는 손끝 자세 6개. None 이면 보지 않는다
+    enum class Arrive { None, Joint, Pose };
+    virtual bool motion_begin(const std::function<bool()>&, Arrive, const double*) {
+        error = "이 연결에서는 DRFL 코드를 실행할 수 없음";
+        return false;
+    }
+    // 2: 아직 움직이는 중 (MuJoCo 팔이 따라오는 중 포함), 0: 끝, -1: 실패 (error 에 이유)
+    virtual int motion_poll() { return 0; }
+    virtual bool motion_active() { return false; }
 
     std::string error;
 };

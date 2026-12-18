@@ -33,6 +33,7 @@
 #include "so_file.h"
 #ifdef WITH_ROS
 #include "backend_drfl.h"
+#include "drfl_pass.h"
 #include "ros_link.h"
 #endif
 
@@ -80,6 +81,7 @@ bool take_stop() {
 
 #ifdef WITH_ROS
 RosLink* g_link = nullptr;
+std::shared_ptr<const DrflRules> g_drfl_rules;  // DRFL 함수를 그대로 쓰는 코드의 규칙. 파일이 없으면 비어 있다
 #endif
 
 // 실행이나 빌드를 멈춰야 하면 이유, 아니면 빈 문자열
@@ -334,6 +336,15 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
         return abort.empty() && !child_dead();
     };
 
+#ifdef WITH_ROS
+    // so 가 DRFL 함수를 그대로 쓰는 코드일 때 (run_drfl), 그 호출을 규칙과 대조해 넘긴다
+    std::unique_ptr<DrflPass> pass;
+    if (g_drfl_rules)
+        pass = std::make_unique<DrflPass>(robot, cfg, g_drfl_rules, keep_going, [&] { return lift_if_low(robot, cfg, keep_going); });
+#endif
+    std::vector<char> message(sizeof(Request) > 65536 ? sizeof(Request) : 65536), answer;
+    bool drfl_stopped = false;  // DRFL 호출을 거부했거나 호출이 실패했다
+
     bool done = false;
     int run_result = 0;
     while (!done && keep_going()) {
@@ -345,11 +356,36 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
             }
             continue;
         }
-        Request req;
-        if (recv(sv[0], &req, sizeof req, 0) != sizeof req) {
+        Request req{};
+        const ssize_t got = recv(sv[0], message.data(), message.size(), 0);
+        if (got >= ssize_t(sizeof(Op))) std::memcpy(&req.op, message.data(), sizeof(Op));
+        if (got > ssize_t(sizeof(Op)) && req.op == Op::Drfl) {
+            answer.assign(1, 0);  // 거부
+#ifdef WITH_ROS
+            if (pass) {
+                moving = true;
+                pass->handle(message.data() + sizeof(Op), got - sizeof(Op), answer);
+            } else {
+                why = "규칙 파일(motion/drfl_rules.yaml)이 없어 DRFL 코드를 실행할 수 없음";
+            }
+            if (pass && answer.size() >= 1 && answer[0] != 1) why = pass->why();
+#else
+            why = "이 실행기는 DRFL 코드를 실행할 수 없음";
+#endif
+            if (!abort.empty() || child_dead()) break;
+#ifdef WITH_ROS
+            moving = pass && pass->moving();  // 보낸 이동이 끝나기 전에 자식이 사라지면 로봇을 멈춘다
+#endif
+            drfl_stopped = answer.empty() || answer[0] != 1;
+            send(sv[0], answer.data(), answer.size(), MSG_NOSIGNAL);
+            last_call = Clock::now();
+            continue;
+        }
+        if (got != sizeof req) {
             usleep(20000);  // 소켓이 닫혔다: 자식이 끝나는 중
             continue;
         }
+        std::memcpy(&req, message.data(), sizeof req);
         req.text[sizeof req.text - 1] = 0;
         Reply rep{};
         switch (req.op) {
@@ -442,6 +478,8 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
         case kExitDlopenFailed: return {"error", "so 를 읽지 못함: " + why};
         case kExitNoRunSymbol: return {"error", "so 에 run 이 없음"};
         case kExitSandboxFailed: return {"error", "자식 프로세스의 접근 제한을 걸지 못함"};
+        case kExitNoDrfl: return {"error", "이 실행기는 DRFL 코드를 실행할 수 없음"};
+        case kExitDrflStopped: return {"failed", why.empty() || !drfl_stopped ? "DRFL 호출 실패" : why};
         case 127: return {"error", "자식 프로세스를 띄우지 못함"};
         default: return {"crashed", "exit=" + std::to_string(WEXITSTATUS(status)) + " run 이 끝나기 전에 종료"};
     }
@@ -513,6 +551,11 @@ int main(int argc, char** argv) try {
                         g_exe_dir.parent_path() / (use_frames ? "config/observe_joints_frames.json" : "config/observe_joints.json")));
     g_link = &link;
     link.attach_robot(robot.get());
+    {
+        const std::string rules = option(argc, argv, "--drfl-rules", g_exe_dir.parent_path().parent_path().parent_path() / "motion/drfl_rules.yaml");
+        if (std::filesystem::exists(rules)) g_drfl_rules = load_drfl_rules(rules, scene_mode);
+        else std::printf("DRFL_RULES 없음 (%s). DRFL 함수를 그대로 쓰는 코드는 실행하지 않는다\n", rules.c_str());
+    }
 #else
     robot = make_fake_backend(fake_move_time);
 #endif

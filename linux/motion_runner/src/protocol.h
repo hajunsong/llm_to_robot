@@ -2,7 +2,8 @@
 #pragma once
 #include <cstdint>
 
-enum class Op : int32_t { MoveJ, MoveL, Gripper, Locate, Log, Done };
+// Drfl: DRFL 함수 호출 하나. 이 메시지는 길이가 정해져 있지 않다 (drfl_wire.h)
+enum class Op : int32_t { MoveJ, MoveL, Gripper, Locate, Log, Done, Drfl };
 
 struct Request {
     Op op;
@@ -20,4 +21,6 @@ struct Reply {
 constexpr int kExitDlopenFailed = 10;
 constexpr int kExitNoRunSymbol = 11;
 constexpr int kExitSandboxFailed = 13;
+constexpr int kExitDrflStopped = 14;  // 실행기가 DRFL 호출을 거부했거나 호출이 실패해서 끝냄
+constexpr int kExitNoDrfl = 15;       // DRFL 코드를 실행할 수 없게 빌드된 자식
 constexpr int kSocketFd = 3;  // 자식이 물려받는 소켓 번호

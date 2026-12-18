@@ -63,7 +63,10 @@ double angle_between(const double* p, const double* q) {
 }
 
 // DRFL 의 콜백은 함수 포인터라서 연결과 그 상태를 하나만 둔다. 콜백에서는 값만 적는다
-DRAFramework::CDRFLEx g_drfl;
+struct Drfl : DRAFramework::CDRFLEx {
+    void* handle() { return _rbtCtrl; }  // DRFL 코드 실행이 C 함수를 직접 부를 때 쓴다
+} g_drfl;
+constexpr const char* kTcpName = "motion_tip";
 std::atomic<int> g_access{-1}, g_system{-1};
 std::atomic<bool> g_disconnected{false};
 std::mutex g_alarm_mutex;
@@ -82,6 +85,7 @@ public:
             if (g_drfl.get_robot_system() != ROBOT_SYSTEM_VIRTUAL) throw std::runtime_error("가상 로봇이 아니라서 시작하지 않음");
             g_system = ROBOT_SYSTEM_VIRTUAL;
             take_control();
+            clear_tip();  // 앞서 띄운 실행기가 DRFL 코드를 돌리다 죽었으면 손끝 등록이 남아 있다
             if (!g_drfl.set_robot_mode(ROBOT_MODE_AUTONOMOUS)) throw std::runtime_error("set_robot_mode 실패");
             g_drfl.set_auto_servo_off(false, 5.0f);  // 5분 쉬면 서보가 꺼지는 기능을 끈다
             std::this_thread::sleep_for(300ms);      // 서보를 켠 직후에는 관절값이 0 으로 읽히는 일이 있다
@@ -135,7 +139,7 @@ public:
 
     int lift(double dz, const KeepGoing& ok) override {
         double p[6];
-        if (!flange(p)) {
+        if (!pose(p)) {
             error = "현재 위치를 읽지 못함";
             return 1;
         }
@@ -153,11 +157,137 @@ public:
 
     bool tip(double* xyz) override {
         double p[6];
-        if (!flange(p)) return false;
-        // 플랜지 z 축 방향으로 tcp_offset_z 만큼 나간 곳
-        xyz[0] = p[0] + tcp_offset_z_ * std::cos(rad(p[3])) * std::sin(rad(p[4]));
-        xyz[1] = p[1] + tcp_offset_z_ * std::sin(rad(p[3])) * std::sin(rad(p[4]));
-        xyz[2] = p[2] + tcp_offset_z_ * std::cos(rad(p[4]));
+        if (!pose(p)) return false;
+        // 손끝을 등록하지 않았으면 읽은 것은 플랜지다. 플랜지 z 축 방향으로 tcp_offset_z 만큼 나간 곳이 손끝
+        const double out = tool_on_ ? 0 : tcp_offset_z_;
+        xyz[0] = p[0] + out * std::cos(rad(p[3])) * std::sin(rad(p[4]));
+        xyz[1] = p[1] + out * std::sin(rad(p[3])) * std::sin(rad(p[4]));
+        xyz[2] = p[2] + out * std::cos(rad(p[4]));
+        return true;
+    }
+
+    // DRFL 코드를 실행하는 동안에만 손끝을 컨트롤러의 TCP 로 등록한다. 그동안 좌표는 모두 손끝 기준이다.
+    // 평소에는 등록하지 않아 조그와 기존 이동이 로봇(플랜지) 기준으로 동작한다 (사용자 결정 2026-12-18)
+    bool tool_begin() override {
+        if (tool_on_) return true;
+        if (!ready()) return false;
+        const auto start = Clock::now();
+        float tcp[6] = {0, 0, float(tcp_offset_z_), 0, 0, 0};
+        bool ok = g_drfl.set_robot_mode(ROBOT_MODE_MANUAL);
+        std::this_thread::sleep_for(300ms);
+        ok = ok && g_drfl.add_tcp(kTcpName, tcp);
+        std::this_thread::sleep_for(300ms);
+        ok = ok && g_drfl.set_tcp(kTcpName);
+        std::this_thread::sleep_for(300ms);
+        ok = ok && g_drfl.get_tcp() == kTcpName;
+        tool_on_ = ok;
+        if (!ok) clear_tip();
+        if (!g_drfl.set_robot_mode(ROBOT_MODE_AUTONOMOUS)) ok = false;
+        std::this_thread::sleep_for(100ms);
+        if (!ok) error = "손끝(TCP)을 컨트롤러에 등록하지 못함";
+        std::printf("TCP %s z=%g mm 등록 %s (%.1f s)\n", kTcpName, tcp_offset_z_, ok ? "함" : "실패",
+                    std::chrono::duration<double>(Clock::now() - start).count());
+        return ok;
+    }
+
+    void tool_end() override {
+        if (!tool_on_) return;
+        // 정지 명령 직후일 수 있어 로봇이 멈출 때까지 기다린다
+        const auto start = Clock::now();
+        for (int i = 0; i < 40 && in_motion(); ++i) std::this_thread::sleep_for(50ms);
+        clear_tip();
+        g_drfl.set_robot_mode(ROBOT_MODE_AUTONOMOUS);
+        std::this_thread::sleep_for(100ms);
+        tool_on_ = false;
+        std::printf("TCP 지움 (%.1f s), 남은 TCP '%s'\n", std::chrono::duration<double>(Clock::now() - start).count(),
+                    g_drfl.get_tcp().c_str());
+    }
+
+    DrflLink drfl() override { return {g_drfl.handle(), &query_}; }
+
+    bool motion_begin(const std::function<bool()>& send, Arrive kind, const double* target) override {
+        motion_ = Motion{};
+        if (!ready()) return false;
+        {
+            const std::lock_guard<std::mutex> lock(g_alarm_mutex);
+            g_alarm.clear();
+        }
+        if (!send()) {
+            error = "이동 명령을 보내지 못함";
+            return false;
+        }
+        motion_.phase = Motion::Controller;
+        motion_.kind = kind;
+        std::copy(target, target + 6, motion_.target);
+        motion_.idle_since = Clock::now();
+        return true;
+    }
+
+    // move() 와 follow() 를 한 번에 한 걸음씩 하는 것
+    int motion_poll() override {
+        Motion& m = motion_;
+        const auto fail = [&](const std::string& why) {
+            error = why;
+            m.phase = Motion::None;
+            return -1;
+        };
+        if (m.phase == Motion::None) return 0;
+        const auto now = Clock::now();
+        if (m.phase == Motion::Controller) {
+            if (in_motion()) {
+                m.idle_since = now;
+                return 2;
+            }
+            // 명령 직후 잠깐은 아직 움직이지 않는 것으로 보일 수 있어, 멈춘 뒤 0.3초까지는 다시 본다
+            const bool waited = now - m.idle_since > 300ms;
+            if (m.kind == Arrive::None ? !waited : !arrived(m)) {
+                if (!waited) return 2;
+                const std::lock_guard<std::mutex> lock(g_alarm_mutex);
+                return fail("목표에 도착하지 못함 (닿지 않는 좌표이거나 제어기가 거부)" + (g_alarm.empty() ? "" : ": " + g_alarm));
+            }
+            if (m.kind == Arrive::None) {
+                // 목표를 모르는 이동은 컨트롤러가 알람을 냈으면 실패로 본다
+                const std::lock_guard<std::mutex> lock(g_alarm_mutex);
+                if (!g_alarm.empty()) return fail("제어기가 거부: " + g_alarm);
+            }
+            if (!read_joints(m.want)) return fail("관절값을 읽지 못함");
+            m.phase = Motion::Follow;
+            m.seen = joint_count_;
+            m.best = 1e9;
+            m.progress = now;
+        }
+        rclcpp::spin_some(node_);
+        double e = 1e9;
+        if (joint_count_ != m.seen) {  // 지금부터 받은 값만 본다
+            e = 0;
+            for (int i = 0; i < 6; ++i) e = std::max(e, std::abs(actual_[i] - m.want[i]));
+        }
+        if (e < kFollowed) {
+            m.phase = Motion::None;
+            return 0;
+        }
+        if (e < m.best - 0.02) {
+            m.best = e;
+            m.progress = now;
+        }
+        if (now - m.progress < 1s) return 2;
+        if (e < kAngleTolerance) {
+            m.phase = Motion::None;
+            return 0;
+        }
+        char why[100];
+        std::snprintf(why, sizeof why, "팔이 목표까지 가지 못함 (관절 오차 %.1f deg, 무언가에 막혔을 수 있음)", e);
+        return fail(joint_count_ == m.seen ? "MuJoCo 의 관절 자세를 받지 못함" : why);
+    }
+
+    bool motion_active() override { return motion_.phase != Motion::None; }
+
+    // 지금 자세 x, y, z [mm], a, b, c [deg]. 베이스 기준. 손끝을 등록한 동안은 손끝, 아니면 플랜지
+    bool pose(double* p) override {
+        const std::lock_guard<std::mutex> lock(query_);
+        const LPROBOT_TASK_POSE x = g_drfl.get_current_posx();
+        if (!x) return false;
+        std::copy(x->_fTargetPos, x->_fTargetPos + 6, p);
         return true;
     }
 
@@ -194,6 +324,7 @@ public:
     // 다른 스레드가 이동을 기다리는 중에 불러도 된다
     bool stop() override {
         const bool sent = g_drfl.stop(STOP_TYPE_QUICK);
+        motion_.phase = Motion::None;
         std::printf("STOP drfl stop %s\n", sent ? "성공" : "실패");
         return sent;
     }
@@ -266,13 +397,36 @@ private:
         return true;
     }
 
-    // 지금 플랜지 위치 x, y, z [mm], a, b, c [deg]
-    bool flange(double* p) {
-        const std::lock_guard<std::mutex> lock(query_);
-        const LPROBOT_TASK_POSE x = g_drfl.get_current_posx();  // 베이스 기준
-        if (!x) return false;
-        std::copy(x->_fTargetPos, x->_fTargetPos + 6, p);
-        return true;
+    // 등록된 손끝(TCP)이 있으면 지운다. 수동 모드에서만 되므로 모드를 바꾼다. 부른 쪽이 자동 모드로 되돌린다.
+    // 기다리는 시간이 짧으면 지워지지 않고, 그 TCP 에 남은 상태(movesx 뒤 직선 이동이 1 mm 어긋나는 것)가 이어진다
+    void clear_tip() {
+        if (g_drfl.get_tcp().empty()) return;
+        g_drfl.set_robot_mode(ROBOT_MODE_MANUAL);
+        std::this_thread::sleep_for(300ms);
+        g_drfl.set_tcp("");
+        std::this_thread::sleep_for(300ms);
+        g_drfl.del_tcp(kTcpName);
+        std::this_thread::sleep_for(300ms);
+        if (!g_drfl.get_tcp().empty()) std::printf("TCP 손끝 등록을 지우지 못함\n");
+    }
+
+    struct Motion {
+        enum { None, Controller, Follow } phase = None;
+        Arrive kind = Arrive::None;
+        double target[6] = {}, want[6] = {}, best = 0;
+        unsigned seen = 0;
+        Clock::time_point idle_since, progress;
+    };
+    bool arrived(const Motion& m) {
+        double at[6];
+        if (m.kind == Arrive::Joint) {
+            double off = 0;
+            if (!read_joints(at)) return false;
+            for (int i = 0; i < 6; ++i) off = std::max(off, std::abs(at[i] - m.target[i]));
+            return off < kAngleTolerance;
+        }
+        return pose(at) && std::hypot(at[0] - m.target[0], at[1] - m.target[1], at[2] - m.target[2]) < kPosTolerance &&
+               angle_between(&at[3], &m.target[3]) < kAngleTolerance;
     }
 
     bool in_motion() {
@@ -313,13 +467,13 @@ private:
         }
     }
 
-    // 플랜지를 p 로 직선 이동
+    // p 로 직선 이동. 손끝을 등록한 동안은 손끝, 아니면 플랜지의 좌표
     int line(const double* p, double vel, double acc, const KeepGoing& ok) {
         float target[6], v[2] = {float(vel), kCondNone}, a[2] = {float(acc), kCondNone};
         std::copy(p, p + 6, target);
         const auto arrived = [&] {
             double at[6];
-            return flange(at) && std::hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) < kPosTolerance &&
+            return pose(at) && std::hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) < kPosTolerance &&
                    angle_between(&at[3], &p[3]) < kAngleTolerance;
         };
         if (const int r = move([&] { return g_drfl.amovel(target, v, a); }, arrived, ok)) return r;
@@ -407,7 +561,9 @@ private:
 
     rclcpp::Node::SharedPtr node_;
     double tcp_offset_z_;
+    bool tool_on_ = false;  // 손끝을 TCP 로 등록해 둔 동안
     std::mutex query_;
+    Motion motion_;
     rclcpp::Client<PlaceObjects>::SharedPtr place_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr grip_;
     rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_pub_;
