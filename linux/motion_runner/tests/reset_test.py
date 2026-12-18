@@ -1,6 +1,6 @@
 """리셋을 여러 번 보내 조건을 확인하고, 사이사이 옮긴 큐브를 옮긴 홀에 넣어 본다.
 
-시뮬레이션, 인식 Node, motion_runner 가 떠 있어야 한다.
+큐브 장면으로 시뮬레이션(scene:=cubes), 인식 Node 와 motion_runner(--scene cubes)가 떠 있어야 한다.
 사용: python3 tests/reset_test.py [리셋 횟수] [집어 옮기기를 해 볼 횟수]
 """
 import base64

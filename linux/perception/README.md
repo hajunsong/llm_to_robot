@@ -1,13 +1,13 @@
 # perception: 물체 인식 Node
 
-장면에 따라 큐브와 홀(기본값) 또는 마커가 붙은 틀을 찾습니다. 틀 장면은 아래 [틀 장면](#틀-장면)에 있습니다.
+장면에 따라 마커가 붙은 틀(기본값) 또는 큐브와 홀을 찾습니다. 틀 장면은 아래 [틀 장면](#틀-장면)에 있고, 여기서부터는 큐브 장면의 설명입니다.
 
-손목 카메라의 색상·뎁스 영상에서 색 큐브와 홀을 찾아 카메라 기준 좌표를 계속 냅니다. 로봇이나 실행기와는 토픽으로만 연결되고 파일을 공유하지 않으므로, 카메라 토픽이 보이는 다른 PC 에서도 띄울 수 있습니다.
+큐브 장면에서는 손목 카메라의 색상·뎁스 영상에서 색 큐브와 홀을 찾아 카메라 기준 좌표를 계속 냅니다. 로봇이나 실행기와는 토픽으로만 연결되고 파일을 공유하지 않으므로, 카메라 토픽이 보이는 다른 PC 에서도 띄울 수 있습니다.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-python3 perception_node.py                  # 큐브 장면. --rate 5: 초당 인식 횟수
-python3 perception_node.py --scene frames   # 틀 장면
+python3 perception_node.py                  # 틀 장면. --rate 5: 초당 인식 횟수
+python3 perception_node.py --scene cubes    # 큐브 장면
 ```
 
 필요한 것: ROS 2 Jazzy(`rclpy`, `sensor_msgs`, `std_msgs`), `numpy`, `opencv-python`. 틀 장면은 `pupil-apriltags` 도 필요합니다(`python3 -m pip install --user --break-system-packages --no-deps pupil-apriltags`).

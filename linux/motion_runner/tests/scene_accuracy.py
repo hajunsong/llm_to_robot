@@ -1,6 +1,6 @@
 """큐브를 무작위로 옮기며 /motion/scene 의 좌표를 실제 위치와 비교한다.
 
-시뮬레이션과 인식 Node 와 motion_runner 가 떠 있고 로봇이 관찰 자세에 있어야 한다.
+큐브 장면으로 시뮬레이션(scene:=cubes), 인식 Node 와 motion_runner(--scene cubes)가 떠 있고 로봇이 관찰 자세에 있어야 한다.
 사용: python3 tests/scene_accuracy.py [배치 수]
 """
 import json

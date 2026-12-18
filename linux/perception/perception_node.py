@@ -1,12 +1,12 @@
 """카메라 영상에서 물체와 놓을 위치를 계속 찾아 토픽으로 낸다.
 
---scene cubes (기본값): 손목 카메라로 큐브와 홀을 찾아 /perception/objects 로 낸다.
---scene frames        : 손목 카메라와 고정 카메라로 마커가 붙은 틀을 찾아 /perception/frames 로 낸다.
+--scene frames (기본값): 손목 카메라와 고정 카메라로 마커가 붙은 틀을 찾아 /perception/frames 로 낸다.
+--scene cubes         : 손목 카메라로 큐브와 홀을 찾아 /perception/objects 로 낸다.
 
 카메라 기준 좌표만 낸다. 로봇 베이스 기준 변환은 받는 쪽이 한다. 로봇이나 실행기와는 토픽으로만
 연결되므로 카메라 토픽이 보이는 어느 PC 에서든 띄울 수 있다.
 
-사용: python3 perception_node.py [--scene cubes|frames] [--rate 5]
+사용: python3 perception_node.py [--scene frames|cubes] [--rate 5]
 """
 import argparse
 import json
@@ -131,7 +131,7 @@ class FramePerception(Node):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rate", type=float, default=5, help="초당 인식 횟수")
-    ap.add_argument("--scene", choices=["cubes", "frames"], default="cubes", help="시뮬레이션과 실행기에 준 장면과 같게")
+    ap.add_argument("--scene", choices=["frames", "cubes"], default="frames", help="시뮬레이션과 실행기에 준 장면과 같게")
     args = ap.parse_args()
     rclpy.init()
     node = (FramePerception if args.scene == "frames" else CubePerception)(args.rate)

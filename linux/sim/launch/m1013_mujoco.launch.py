@@ -4,6 +4,9 @@
 로봇 MJCF를 sim/model_builder.py 로 만든다는 점(그리퍼 + link_5의 D435 카메라)과
 씬 기본값이 sim/scenes/table_cubes.xml 이라는 점뿐이다 (scene:=frames 면 table_frames.xml).
 
+예전 방식이다. 지금은 m1013_drfl.launch.py 를 쓰고, 이 파일은 두산 ROS2 제어기가 필요한 스킬 프로그램
+(robot/, examples/)을 돌릴 때만 쓴다. 그 프로그램들이 큐브 장면의 고정 좌표를 쓰므로 여기 기본값은 큐브 장면이다.
+
 동작 경로: DSR_ROBOT2(movej/movel) → 에뮬레이터(Docker) → dsr_controller2 →
 /dsr01/joint_states → mujoco_bridge → MuJoCo 위치 제어기.  그리퍼는
 /dsr01/mj/left_knuckle_position_controller/commands 로 직접 제어한다.

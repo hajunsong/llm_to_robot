@@ -12,8 +12,8 @@
 | 수동 집기-놓기 (`examples/pick_place_manual.py`) | 완료 |
 | 모델PC 가 빌드한 동작 so 를 ROS2 로 받아 실행 ([motion_runner/](motion_runner/)) | 시뮬레이션에서 완료 |
 | 손목 카메라로 물체·홀 위치 인식 ([perception/](perception/)) | 시뮬레이션에서 완료 |
-| 큐브와 홀을 무작위 자리로 옮기는 리셋 | 시뮬레이션에서 완료 |
-| 틀 장면: 마커가 붙은 틀 3개, 원기둥, 고정 카메라 ([계획](../docs/01_틀_옮기기_계획.md)) | 시뮬레이션에서 완료. LLM 이 만든 코드로 여섯 방향 6/6, 무작위 배치 10/10 |
+| 틀 장면(기본 예제): 마커가 붙은 틀 3개, 원기둥, 고정 카메라 ([계획](../docs/01_틀_옮기기_계획.md)) | 시뮬레이션에서 완료. LLM 이 만든 코드로 여섯 방향 6/6, 무작위 배치 10/10 |
+| 큐브 장면(부가 예제): 큐브와 홀을 무작위 자리로 옮기는 리셋 | 시뮬레이션에서 완료 |
 | 모델 비교 | 공용 `eval/` 로 옮김 (과제 69개). 기본 모델은 `qwen4:35b-a3b` 로 확정 |
 | 예전 방식: 스킬 프로그램 생성 → 검사 → 실행, 수행 불가 지시 거부(`cannot_do`) | 완료. 지금은 모델 비교에만 씀 ([eval/README.md](../eval/README.md)) |
 | 실행기가 DRFL 로 에뮬레이터에 직접 연결 ([계획](../docs/03_DRFL_전환_계획.md)). 두산 ROS2 제어기 없이 이동·조그·정지·관절값 | 시뮬레이션에서 완료 |
@@ -40,18 +40,19 @@ motion_runner/build/motion_runner                # 터미널 3: 실행기. 띄�
 실행기가 DRFL 로 에뮬레이터에 직접 연결해 로봇을 움직이고 관절값을 냅니다. 실행기를 띄우기 전에는 MuJoCo 의 팔이 움직이지 않고, GUI 에도 관절값이 나오지 않습니다.
 
 ### 장면 고르기
-고르지 않으면 큐브 장면입니다. 틀 장면은 세 프로그램에 모두 같은 이름을 줍니다.
+고르지 않으면 틀 장면입니다(틀 A·B·C 사이로 원기둥 옮기기). 틀과 원기둥의 치수, 마커 번호, 처음 배치는 [config/frames.yaml](config/frames.yaml) 한 곳에 있습니다. 바꾸면 세 프로그램을 다시 띄웁니다.
+
+큐브 장면(큐브 3개를 홀 2개에 넣기)은 부가 예제입니다. 세 프로그램에 모두 같은 이름을 줍니다.
 ```bash
-ros2 launch sim/launch/m1013_drfl.launch.py scene:=frames
-python3 perception/perception_node.py --scene frames
-motion_runner/build/motion_runner --scene frames
+ros2 launch sim/launch/m1013_drfl.launch.py scene:=cubes
+python3 perception/perception_node.py --scene cubes
+motion_runner/build/motion_runner --scene cubes
 ```
-틀과 원기둥의 치수, 마커 번호, 처음 배치는 [config/frames.yaml](config/frames.yaml) 한 곳에 있습니다. 바꾸면 세 프로그램을 다시 띄웁니다.
 
 지시문은 모델PC 의 GUI 나 LLM Node 에서 넣습니다([../windows/README.md](../windows/README.md)). 토픽과 제한은 [motion_runner/README.md](motion_runner/README.md)에 있습니다.
 
 ### 예전 방식 (스킬 프로그램)
-LLM 이 스킬 호출만 나열한 Python 프로그램을 만드는 방식입니다. 지금은 로봇을 움직이는 데 쓰지 않고, 생성과 검사 부분을 모델 비교에 씁니다. 돌려 볼 때는 두산 ROS2 제어기가 들어 있는 예전 launch(`ros2 launch sim/launch/m1013_mujoco.launch.py`)만 띄우고 실행기는 끕니다. 고정 좌표를 쓰므로 물체를 옮긴 뒤(리셋 포함)에는 맞지 않습니다.
+LLM 이 스킬 호출만 나열한 Python 프로그램을 만드는 방식입니다. 지금은 로봇을 움직이는 데 쓰지 않고, 생성과 검사 부분을 모델 비교에 씁니다. 돌려 볼 때는 두산 ROS2 제어기가 들어 있는 예전 launch(`ros2 launch sim/launch/m1013_mujoco.launch.py`, 기본값이 큐브 장면)만 띄우고 실행기는 끕니다. 고정 좌표를 쓰므로 물체를 옮긴 뒤(리셋 포함)에는 맞지 않습니다.
 ```bash
 OLLAMA_URL=http://<WINDOWS_IP>:11434 python3 llm/generate.py "빨간 큐브를 파란 홀에 넣어줘"
 python3 robot/run_program.py generated/<생성된 파일>.py

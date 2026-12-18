@@ -500,8 +500,8 @@ int main(int argc, char** argv) try {
                                   std::stoi(option(argc, argv, "--drfl-port", "12345")));
     else if (robot_mode == "fake") robot = make_fake_backend(fake_move_time);
     else throw std::runtime_error("--robot 은 sim, drfl, fake 가운데 하나");
-    // cubes: 큐브 장면을 카메라로. frames: 틀 장면을 카메라 두 대로. fixed: 큐브 장면을 설정 파일의 고정 좌표로
-    std::string scene_mode = option(argc, argv, "--scene", "cubes");
+    // frames: 틀 장면을 카메라 두 대로 (기본값). cubes: 큐브 장면을 카메라로. fixed: 큐브 장면을 설정 파일의 고정 좌표로
+    std::string scene_mode = option(argc, argv, "--scene", "frames");
     if (scene_mode == "camera") scene_mode = "cubes";  // 예전 이름
     if (scene_mode != "cubes" && scene_mode != "frames" && scene_mode != "fixed")
         throw std::runtime_error("--scene 은 cubes, frames, fixed 가운데 하나");

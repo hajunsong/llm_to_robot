@@ -1,4 +1,4 @@
-"""시뮬레이션의 큐브와 홀을 옮긴다. 이름을 주지 않은 것은 처음 자리로 되돌린다.
+"""큐브 장면(scene:=cubes)에서 시뮬레이션의 큐브와 홀을 옮긴다. 이름을 주지 않은 것은 처음 자리로 되돌린다.
 
 사용: python3 tests/place_objects.py [red_cube=550,-200] [blue_hole=550,220] [green_cube=away] ...   단위 mm
 away 는 테이블 밖 바닥에 둔다 (큐브만).

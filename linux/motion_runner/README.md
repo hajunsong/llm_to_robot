@@ -29,9 +29,13 @@ python3 tests/robot_topics.py    # 조그, 관절 이동, 정지, 로봇 상태 
 # 시뮬레이션. 터미널을 나눠 차례로 띄운다
 ros2 launch ../sim/launch/m1013_drfl.launch.py   # 에뮬레이터와 MuJoCo. 두산 ROS2 제어기는 띄우지 않는다
 python3 ../perception/perception_node.py
-./build/motion_runner            # --scene frames: 틀 장면 (launch 에 scene:=frames, 인식 Node 에 --scene frames)
-                                 # --scene fixed: 인식 대신 ../config/objects.yaml 의 고정 좌표
+./build/motion_runner            # 고르지 않으면 틀 장면
+                                 # --scene cubes: 큐브 장면 (launch 에 scene:=cubes, 인식 Node 에 --scene cubes)
+                                 # --scene fixed: 큐브 장면에서 인식 대신 ../config/objects.yaml 의 고정 좌표
 
+python3 tests/frames_test.py 3 2   # 틀 장면: 리셋하고 틀 사이로 옮기기
+
+# 큐브 장면으로 띄웠을 때
 python3 tests/send_motion.py ../../motion/examples/pick_red_place_blue_hole.cpp
 python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-120 처럼 옮길 수도 있음)
 ```
@@ -51,10 +55,10 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 
 | 토픽 | 방향 | 내용 |
 |---|---|---|
-| `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm) |
+| `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm). 틀 장면은 아래 [틀 장면](#틀-장면) |
 | `/motion/request` | 받음 | `{"id", "so", "expect"}`. `so` 는 so 파일의 base64 (4 MB 까지). `expect` 는 틀 장면에서만, 없어도 됨. 같은 id 는 한 번만 처리 |
 | `/motion/status` | 보냄 | `{"id", "stage", "detail"}` |
-| `/perception/objects` | 받음 | `{"stamp", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm) |
+| `/perception/objects` | 받음 | 큐브 장면. `{"stamp", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm) |
 | `/perception/frames` | 받음 | 틀 장면. 카메라마다 틀의 위치와 칸의 상태. [../perception/](../perception/) 참고 |
 | `/motion/reset` | 받음 | `{"id"}`. 물체를 무작위 자리로 옮김. 회신은 `/motion/status`. 아래 [리셋](#리셋) 참고 |
 | `/motion/stop` | 받음 | `{"id"}`. id 가 달라도 실행 중이면 멈춤 |
@@ -85,7 +89,7 @@ GUI 의 조그·"관찰 자세로 이동"·정지도 실행기를 거칩니다. 
 
 ## 틀 장면
 
-`--scene frames` 로 띄웁니다. 이름과 JSON 은 [계획 문서](../../docs/01_틀_옮기기_계획.md)의 "두 PC 사이의 약속"을 따릅니다.
+기본 장면입니다. 이름과 JSON 은 [계획 문서](../../docs/01_틀_옮기기_계획.md)의 "두 PC 사이의 약속"을 따릅니다.
 
 - `/motion/scene` 의 좌표는 `A_left` 처럼 칸 이름으로 나가고, 손끝 x, y, z 에 그리퍼의 회전각이 붙습니다. 빈 칸은 칸의 중심이고, 물체가 든 칸은 잰 물체의 중심 쪽으로 최대 4 mm 옮긴 자리입니다.
 - 손끝 높이는 `../config/frames.yaml` 의 마커 판 높이와 물체 지름으로 계산합니다. 2F-85 는 오므릴수록 손가락 끝이 내려가므로, 물체를 쥔 상태에서 손가락이 마커 판 위로 4 mm 지나가게 합니다.
@@ -117,7 +121,7 @@ python3 tests/frames_test.py 10 2   # 시뮬레이션. 리셋 10번, 리셋마�
 
 ```bash
 ./build/layout_test ../config/objects.yaml config/runner.yaml  # 자리 정하기만. 로봇 없이
-python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 3번은 홀에 넣기까지
+python3 tests/reset_test.py 10 3 # 큐브 장면의 시뮬레이션. 리셋 10번, 그 가운데 3번은 홀에 넣기까지
 ```
 
 ## 표준 입력 명령

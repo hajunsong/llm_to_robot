@@ -12,8 +12,8 @@ robot_state_publisher, RViz)을 뺀 것이다. 로봇 명령과 관절값은 실
 
 사용:
   source ~/ros2_ws/install/setup.bash
-  ros2 launch sim/launch/m1013_drfl.launch.py
-  ros2 launch sim/launch/m1013_drfl.launch.py scene:=frames   # 틀 장면
+  ros2 launch sim/launch/m1013_drfl.launch.py                # 틀 장면 (기본값)
+  ros2 launch sim/launch/m1013_drfl.launch.py scene:=cubes   # 큐브 장면
 """
 import shutil
 import sys
@@ -41,8 +41,8 @@ ARGUMENTS = [
     DeclareLaunchArgument('model', default_value='m1013', description='ROBOT_MODEL'),
     DeclareLaunchArgument('color', default_value='white', description='ROBOT_COLOR'),
     DeclareLaunchArgument('gripper', default_value='2f85', description='Gripper (2f85 / none)'),
-    DeclareLaunchArgument('scene', default_value='cubes', choices=['cubes', 'frames'],
-                          description='Scene: cubes and holes / frames with markers'),
+    DeclareLaunchArgument('scene', default_value='frames', choices=['frames', 'cubes'],
+                          description='Scene: frames with markers / cubes and holes'),
     DeclareLaunchArgument('scene_path', default_value='',
                           description='Scene template XML to use instead of scene (robot is included automatically)'),
     DeclareLaunchArgument('headless', default_value='false', description='Run MuJoCo without viewer'),
@@ -55,7 +55,7 @@ def prepare_mjcf(context, *args, **kwargs):
     gripper = context.launch_configurations['gripper']
     scene_path = context.launch_configurations['scene_path']
     if not scene_path:
-        scene_path = SIM_DIR / 'scenes' / f"table_{context.launch_configurations['scene']}.xml"
+        scene_path = SIM_DIR / 'scenes' / f"table_{context.launch_configurations['scene']}.xml"  # 기본값은 틀 장면
     scene_template = Path(scene_path).expanduser().resolve()
     if not scene_template.exists():
         raise FileNotFoundError(f"scene template not found: {scene_template}")
