@@ -1,0 +1,440 @@
+"""발표자료(LLM_to_Robot_진행보고_발표자료.pptx)를 만든다.
+
+    python docs/보고_20261218/build_slides.py
+
+수치는 README, docs/, eval/README.md 와 2026-12-18 의 DRFL 전환 세션 보고에서 옮겨 적었다.
+"""
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.chart.data import CategoryChartData
+from pptx.dml.color import RGBColor
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.util import Inches, Pt
+
+HERE = Path(__file__).resolve().parent
+ASSETS = HERE / "assets"
+OUT = HERE / "LLM_to_Robot_진행보고_발표자료.pptx"
+VIDEO = HERE.parent / "구성도_흐름_내용.mp4"
+
+FONT = "맑은 고딕"
+NAVY = RGBColor(0x1F, 0x2A, 0x44)
+BLUE = RGBColor(0x2F, 0x52, 0x8F)
+SKY = RGBColor(0xE3, 0xEC, 0xFB)
+ORANGE = RGBColor(0xC5, 0x5A, 0x11)
+PEACH = RGBColor(0xFD, 0xE9, 0xD9)
+GOLD = RGBColor(0xFF, 0xC8, 0x00)
+INK = RGBColor(0x22, 0x26, 0x30)
+MUTE = RGBColor(0x5B, 0x65, 0x78)
+PALE = RGBColor(0xF3, 0xF5, 0xF9)
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+GREEN = RGBColor(0x2E, 0x7D, 0x32)
+GRAY = RGBColor(0x9A, 0xA3, 0xB2)
+FOOT = "LLM to Robot 진행 보고 · 2026-12-18"
+
+prs = Presentation()
+prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+BLANK = prs.slide_layouts[6]
+page = [0]
+
+
+def style(run, size, bold=False, color=INK):
+    f = run.font
+    f.size, f.bold, f.name = Pt(size), bold, FONT
+    f.color.rgb = color
+    rpr = run._r.get_or_add_rPr()
+    for tag in ("a:ea", "a:cs"):
+        el = rpr.find(qn(tag))
+        if el is None:
+            el = rpr.makeelement(qn(tag), {})
+            rpr.append(el)
+        el.set("typeface", FONT)
+
+
+def fill_frame(tf, paras, size, color, bold, align, space, bullet):
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    for i, para in enumerate(paras):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        if align:
+            p.alignment = align
+        p.space_after = Pt(space)
+        if bullet:
+            ppr = p._p.get_or_add_pPr()
+            ppr.set("marL", "228600")
+            ppr.set("indent", "-228600")
+            bu = ppr.makeelement(qn("a:buChar"), {"char": "•"})
+            ppr.append(bu)
+        runs = [(para, {})] if isinstance(para, str) else para
+        for text, o in runs:
+            r = p.add_run()
+            r.text = text
+            style(r, o.get("size", size), o.get("bold", bold), o.get("color", color))
+
+
+def tb(slide, x, y, w, h, paras, size=16, color=INK, bold=False, align=None, anchor=None, space=6, bullet=False):
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    if isinstance(paras, str):
+        paras = [paras]
+    fill_frame(box.text_frame, paras, size, color, bold, align, space, bullet)
+    if anchor:
+        box.text_frame.vertical_anchor = anchor
+    return box
+
+
+def card(slide, x, y, w, h, fill=PALE, line=None, radius=0.06):
+    s = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    s.adjustments[0] = radius
+    s.fill.solid()
+    s.fill.fore_color.rgb = fill
+    if line is None:
+        s.line.fill.background()
+    else:
+        s.line.color.rgb = line
+        s.line.width = Pt(1.25)
+    s.shadow.inherit = False
+    return s
+
+
+def pill(slide, x, y, w, h, text, fill, color, size=14):
+    s = card(slide, x, y, w, h, fill, radius=0.5)
+    tf = s.text_frame
+    fill_frame(tf, [text], size, color, True, PP_ALIGN.CENTER, 0, False)
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    return s
+
+
+def new_slide(title=None, dark=False):
+    s = prs.slides.add_slide(BLANK)
+    page[0] += 1
+    if dark:
+        bg = s.background.fill
+        bg.solid()
+        bg.fore_color.rgb = NAVY
+    if title:
+        tb(s, 0.6, 0.42, 12.1, 1.0, title, size=30, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+        tb(s, 0.6, 7.02, 8, 0.3, FOOT, size=10, color=GRAY)
+        tb(s, 11.7, 7.02, 1.03, 0.3, str(page[0]), size=10, color=GRAY, align=PP_ALIGN.RIGHT)
+    return s
+
+
+def table(slide, x, y, w, col_w, rows, size=13, head_fill=BLUE, row_h=0.42, fills=None):
+    t = slide.shapes.add_table(len(rows), len(col_w), Inches(x), Inches(y), Inches(w), Inches(row_h * len(rows))).table
+    tbl = t._tbl
+    tbl.tblPr.set("bandRow", "0")
+    tbl.tblPr.set("firstRow", "0")
+    for i, cw in enumerate(col_w):
+        t.columns[i].width = Inches(cw)
+    for r, row in enumerate(rows):
+        t.rows[r].height = Inches(row_h)
+        for c, val in enumerate(row):
+            cell = t.cell(r, c)
+            cell.fill.solid()
+            if r == 0:
+                cell.fill.fore_color.rgb = head_fill
+            elif fills and fills.get((r, c)):
+                cell.fill.fore_color.rgb = fills[(r, c)]
+            else:
+                cell.fill.fore_color.rgb = WHITE if r % 2 else PALE
+            cell.margin_left = cell.margin_right = Inches(0.1)
+            cell.margin_top = cell.margin_bottom = Inches(0.05)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            tf = cell.text_frame
+            tf.word_wrap = True
+            runs = [(val, {})] if isinstance(val, str) else val
+            p = tf.paragraphs[0]
+            for text, o in runs:
+                run = p.add_run()
+                run.text = text
+                style(run, o.get("size", size), o.get("bold", r == 0), o.get("color", WHITE if r == 0 else INK))
+    return t
+
+
+# ---------------------------------------------------------------- 1. 표지
+s = new_slide(dark=True)
+tb(s, 0.9, 1.7, 11.5, 0.5, "LLM to Robot 진행 보고", size=18, bold=True, color=GOLD)
+tb(s, 0.9, 2.3, 11.5, 2.0, ["지시문 한 줄을", "로봇 동작 코드로 바꾸는 로컬 LLM 제어기"], size=38, bold=True, color=WHITE, space=4)
+tb(s, 0.9, 4.6, 11.5, 0.9, ["두산 M1013 시뮬레이션에서 확인한 것과, 로봇 연결을 DRFL 로 바꾼 결과"],
+   size=20, color=RGBColor(0xCA, 0xD6, 0xF0))
+tb(s, 0.9, 6.3, 11.5, 0.4, "2026-12-18 · 작업 기간 2026-12-11 ~ 12-18", size=14, color=RGBColor(0xCA, 0xD6, 0xF0))
+
+# ---------------------------------------------------------------- 2. 요약
+s = new_slide("지시문에서 로봇 동작까지, DRFL 연결로 시뮬레이션 확인")
+cards = [
+    ("40 / 40", "틀 지시문의 코드 생성", "LLM 이 만든 코드를 모의 실행해 끝난 뒤의 칸 상태로 채점. 로봇은 쓰지 않음 (12-17)", SKY, BLUE),
+    ("20 / 20", "DRFL 구성에서 틀 옮기기", "시험 스크립트로 리셋 10/10, 옮기기 20/20. 칸 중심에서 최대 2.1 mm. 바꾸기 전과 같다 (12-18)", SKY, BLUE),
+    ("DRFL", "로봇 연결을 바꿔 적용", "실행기가 에뮬레이터에 직접 연결한다. 두산 제어기 없이 틀·큐브 장면을 실행 (12-18)", PEACH, ORANGE),
+]
+for i, (big, head, body, fill, col) in enumerate(cards):
+    x = 0.6 + i * 4.1
+    card(s, x, 1.75, 3.9, 3.9, fill)
+    tb(s, x + 0.3, 2.0, 3.3, 1.0, big, size=44, bold=True, color=col)
+    tb(s, x + 0.3, 3.15, 3.3, 0.5, head, size=18, bold=True, color=NAVY)
+    tb(s, x + 0.3, 3.75, 3.3, 1.7, body, size=14, color=INK)
+tb(s, 0.6, 5.95, 12.1, 0.8,
+   [[("아직 아닌 것  ", {"bold": True, "color": ORANGE}),
+     ("DRFL 구성에서 LLM 지시문은 A -> B 한 건만 끝까지 실행했다. GUI 명령은 프로그램으로 보내 확인했고 창의 버튼을 사람이 누른 것은 아니다. 실제 로봇 연결은 보류 상태다.", {})]], size=15)
+
+# ---------------------------------------------------------------- 3. 목표
+s = new_slide("목표: 사람이 쓴 한 줄을 로봇이 실행할 수 있는 프로그램으로")
+card(s, 0.6, 1.75, 5.9, 4.9, NAVY)
+tb(s, 0.95, 2.05, 5.2, 0.4, "입력", size=14, bold=True, color=GOLD)
+tb(s, 0.95, 2.5, 5.2, 1.5, ["A -> B", "red -> green 1개만", "A의 흰 물체를 B로"], size=24, bold=True, color=WHITE, space=4)
+tb(s, 0.95, 4.35, 5.2, 0.4, "출력", size=14, bold=True, color=GOLD)
+tb(s, 0.95, 4.8, 5.2, 1.6, ["로봇 API 를 조합한 C++ 코드", "→ 검사와 모의 실행 → so 파일", "→ 사람이 확인하고 실행"], size=18, color=WHITE, space=4)
+conds = [
+    ("로컬에서 도는 무료 모델", "Ollama, qwen4:35b-a3b. 모델PC 한 대(RTX 4080 16GB)에서 추론"),
+    ("대상 로봇은 두산 M1013", "지금은 두산 에뮬레이터와 MuJoCo 시뮬레이션. 그리퍼는 2F-85"),
+    ("실행은 사람이 정한다", "LLM 은 코드만 만든다. 사용자가 코드를 보고 실행을 눌러야 로봇이 움직인다"),
+    ("없는 것은 지어내지 않는다", "없는 물체, 맞지 않는 색과 글자, 모자란 빈 칸은 “수행 불가”로 답한다"),
+]
+for i, (h, b) in enumerate(conds):
+    y = 1.75 + i * 1.25
+    card(s, 6.8, y, 5.9, 1.1, PALE)
+    tb(s, 7.05, y + 0.14, 5.4, 0.4, h, size=17, bold=True, color=NAVY)
+    tb(s, 7.05, y + 0.55, 5.4, 0.5, b, size=14, color=INK)
+
+# ---------------------------------------------------------------- 4. 구성
+s = new_slide("구성: 모델PC 가 코드를 만들고 실행기가 로봇을 움직인다")
+s.shapes.add_picture(str(ASSETS / "구성도_DRFL.png"), Inches(0.6), Inches(1.55), width=Inches(12.1))
+tb(s, 0.6, 6.0, 12.1, 0.9,
+   [[("주황색 ", {"bold": True, "color": ORANGE}),
+     ("은 DRFL(두산 C++ 라이브러리) 연결로, 2026-12-18 에 적용했다. 나머지 PC 사이의 화살표는 모두 ROS2. 점선은 실제 로봇에서는 빠지는 부분(MuJoCo).", {})],
+    "실행기 PC 는 역할로 나눠 그린 것이고, 지금 실행기 Node 는 심PC 에서 돈다."], size=14, color=INK, space=3)
+
+# ---------------------------------------------------------------- 5. 흐름
+s = new_slide("지시문은 프롬프트, C++ 코드, so 파일을 거쳐 로봇 명령이 된다")
+poster = ASSETS / "frames" / "step_02.png"
+if VIDEO.exists():
+    s.shapes.add_movie(str(VIDEO), Inches(0.6), Inches(1.6), Inches(8.3), Inches(4.55),
+                       poster_frame_image=str(poster), mime_type="video/mp4")
+else:
+    s.shapes.add_picture(str(poster), Inches(0.6), Inches(1.6), width=Inches(8.3))
+stages = [("지시문", "A의 흰 물체를 B로"), ("프롬프트", "API 설명 + 칸 상태 + 지시문"), ("C++ 코드", "칸 이름만 있고 좌표는 없음"),
+          ("검사한 코드", "문법 확인, 모의 실행, 사람 확인"), ("so 파일", "모델PC 에서 빌드해 ROS2 로 전송"),
+          ("로봇·그리퍼 명령", "이름이 좌표로, 한 줄이 명령으로"), ("실행 결과", "GUI 에 표시")]
+for i, (h, b) in enumerate(stages):
+    y = 1.6 + i * 0.66
+    pill(s, 9.2, y, 0.42, 0.42, str(i + 1), NAVY, WHITE, size=13)
+    tb(s, 9.75, y - 0.03, 3.0, 0.3, h, size=15, bold=True, color=NAVY)
+    tb(s, 9.75, y + 0.25, 3.0, 0.3, b, size=11, color=MUTE)
+tb(s, 0.6, 6.3, 12.1, 0.6,
+   "영상(51초). 화면의 C++ 코드는 프롬프트의 예제 형식에 맞춰 쓴 예시이고 실제 LLM 출력을 받아 온 것은 아니다.",
+   size=12, color=MUTE)
+
+# ---------------------------------------------------------------- 6. 일정
+s = new_slide("8일 동안: 모델 선정에서 틀 옮기기, DRFL 전환까지")
+days = [
+    ("12-11", "환경 구성", "ROS2 Jazzy + MuJoCo 시뮬레이션, 처음 방식(스킬 나열) 생성기와 검사기"),
+    ("12-14", "모델 선정", "과제 69개로 두 PC 에서 비교, 기본 모델 확정. Node 사이 통신은 ROS2 로 확정"),
+    ("12-15", "두 PC 연결", "모델PC 에 ROS2 Jazzy 설치, 심PC 의 영상·관절 상태 수신 확인"),
+    ("12-16", "C++ so 방식", "코드 생성·검사·GUI, so 실행기와 물체 인식, 모델PC 에서 so 빌드"),
+    ("12-17", "틀 장면", "마커 틀 3개와 고정 카메라, 시뮬레이션 시험. DRFL 사용 결정"),
+    ("12-18", "DRFL 전환", "에뮬레이터 시험, 실행기와 GUI 구현, 시뮬레이션 시험까지 적용"),
+]
+line = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.9), Inches(2.37), Inches(11.5), Inches(0.05))
+line.fill.solid()
+line.fill.fore_color.rgb = SKY
+line.line.fill.background()
+for i, (d, h, b) in enumerate(days):
+    x = 0.6 + i * 2.05
+    last = i == len(days) - 1
+    pill(s, x + 0.35, 2.12, 1.15, 0.55, d, ORANGE if last else BLUE, WHITE, size=15)
+    card(s, x, 2.95, 1.9, 3.1, PEACH if last else PALE)
+    tb(s, x + 0.15, 3.12, 1.6, 0.7, h, size=16, bold=True, color=ORANGE if last else NAVY)
+    tb(s, x + 0.15, 3.85, 1.6, 2.1, b, size=14, color=INK)
+tb(s, 0.6, 6.3, 12.1, 0.4, "git 커밋 이력 기준. 12-12, 12-13 은 커밋이 없다.", size=12, color=MUTE)
+
+# ---------------------------------------------------------------- 7. 모델 선정
+s = new_slide("모델: 69개를 모두 맞힌 구성은 qwen4:35b-a3b 생각 켬뿐")
+cd = CategoryChartData()
+names = ["qwen3:8b 생각 끔", "qwen2.5-coder:14b", "gemma3:12b", "qwen3:8b 생각 켬", "qwen4:35b-a3b 생각 끔", "qwen4:35b-a3b 생각 켬 (기본값)"]
+cd.categories = names
+cd.add_series("바꿔치기 (다른 동작을 하는 코드)", (7, 2, 2, 1, 1, 0))
+cd.add_series("과잉 거부 (할 수 있는데 거부)", (0, 3, 2, 0, 1, 0))
+gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_STACKED, Inches(0.6), Inches(1.6), Inches(7.6), Inches(4.6), cd)
+ch = gf.chart
+ch.has_legend = True
+ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+ch.legend.include_in_layout = False
+ch.legend.font.size = Pt(12)
+ch.legend.font.name = FONT
+ch.has_title = True
+ch.chart_title.text_frame.text = "틀린 과제 수 (69개 가운데, 모델PC)"
+style(ch.chart_title.text_frame.paragraphs[0].runs[0], 13, True, NAVY)
+plot = ch.plots[0]
+plot.gap_width = 60
+plot.overlap = 100
+plot.has_data_labels = True
+plot.data_labels.font.size = Pt(12)
+plot.data_labels.font.bold = True
+plot.data_labels.font.color.rgb = WHITE
+plot.data_labels.position = XL_LABEL_POSITION.CENTER
+plot.data_labels.number_format = "0;;"
+plot.data_labels.number_format_is_linked = False
+for ser, col in zip(plot.series, (ORANGE, GRAY)):
+    ser.format.fill.solid()
+    ser.format.fill.fore_color.rgb = col
+ch.category_axis.tick_labels.font.size = Pt(12)
+ch.category_axis.tick_labels.font.name = FONT
+ch.category_axis.format.line.color.rgb = GRAY
+ch.value_axis.tick_labels.font.size = Pt(12)
+ch.value_axis.maximum_scale = 8
+ch.value_axis.major_unit = 2
+ch.value_axis.has_major_gridlines = True
+ch.value_axis.major_gridlines.format.line.color.rgb = SKY
+ch.value_axis.format.line.fill.background()
+card(s, 8.5, 1.6, 4.2, 4.6, PALE)
+tb(s, 8.8, 1.85, 3.6, 0.4, "결정 (2026-12-14)", size=14, bold=True, color=ORANGE)
+tb(s, 8.8, 2.3, 3.6, 1.0, ["qwen4:35b-a3b", "생각 수준은 모델 기본값(high)"], size=18, bold=True, color=NAVY, space=2)
+tb(s, 8.8, 3.45, 3.6, 2.7,
+   ["두 PC 모두 69개 정답, 과제당 중앙값 1.3초(모델PC)", "바꿔치기는 그대로 실행하면 로봇이 엉뚱하게 움직이는 오답이라 가장 무겁게 봤다",
+    "VRAM 16GB 에 다 들어가지 않아 CPU 62% / GPU 38% 로 나뉘어 돈다"], size=13, color=INK, bullet=True, space=8)
+tb(s, 0.6, 6.35, 12.1, 0.5,
+   "처음 방식(스킬 이름 나열)으로 잰 비교다. 온도 0, 시드 0, 과제당 한 번. 생각 low·medium 도 69개 정답이었다.", size=12, color=MUTE)
+
+# ---------------------------------------------------------------- 8. 방식 전환
+s = new_slide("방식 전환: 스킬 이름 나열에서 로봇 API 를 조합한 C++ 로")
+card(s, 0.6, 1.7, 5.6, 4.5, PALE)
+tb(s, 0.9, 1.95, 5.0, 0.4, "처음 방식 (12-11 ~ 12-15)", size=14, bold=True, color=MUTE)
+tb(s, 0.9, 2.4, 5.0, 0.5, "LLM 이 스킬 호출만 나열", size=22, bold=True, color=NAVY)
+tb(s, 0.9, 3.15, 5.0, 2.9,
+   ["pick, place 같은 스킬을 순서대로 적은 Python 프로그램", "좌표는 설정 파일의 고정 값. 물체를 옮기면 맞지 않는다",
+    "지금은 모델 비교(eval)에만 쓴다"], size=15, bullet=True, space=10)
+arrow = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(6.35), Inches(3.6), Inches(0.6), Inches(0.6))
+arrow.fill.solid()
+arrow.fill.fore_color.rgb = ORANGE
+arrow.line.fill.background()
+card(s, 7.1, 1.7, 5.6, 4.5, NAVY)
+tb(s, 7.4, 1.95, 5.0, 0.4, "지금 방식 (12-16 ~)", size=14, bold=True, color=GOLD)
+tb(s, 7.4, 2.4, 5.0, 0.5, "LLM 이 C++ 함수 하나를 작성", size=22, bold=True, color=WHITE)
+tb(s, 7.4, 3.15, 5.0, 2.9,
+   ["movej, movel, gripper.open/close, cam.locate 다섯 함수만 사용", "좌표는 코드에 없고, 실행할 때 카메라가 잰 값을 이름으로 받는다",
+    "모델PC 에서 Zig 로 Linux 용 so 로 빌드(약 0.8초)해 so 만 보낸다", "주석에 지시문의 어느 말을 수행하는지 적게 해, 사람이 확인하기 쉽다"],
+   size=15, color=WHITE, bullet=True, space=10)
+tb(s, 0.6, 6.4, 12.1, 0.4, "C++ so 로 가는 것은 2026-12-16 의 사용자 결정이다.", size=12, color=MUTE)
+
+# ---------------------------------------------------------------- 9. 안전장치
+s = new_slide("LLM 이 틀려도 다섯 단계에서 걸러 로봇을 지킨다")
+steps = [
+    ("1", "문법 검사", "모델PC", "허용한 문법과 이름만 썼는지 확인. 다른 include, 포인터, 배열, 다른 함수는 거부"),
+    ("2", "모의 실행", "모델PC", "로봇 없이 돌려 범위·높이·속도·홈을 확인. 걸리면 오류를 돌려주고 최대 3회 다시 생성"),
+    ("3", "사람 확인", "모델PC", "코드와 “집어서 놓은 것”을 보고 사용자가 실행을 누른다. 확인한 코드와 보내는 so 가 같다"),
+    ("4", "격리 실행", "실행기", "so 는 별도 프로세스에서 돈다. 파일·네트워크·새 프로세스를 막고, 10초 무응답이나 300초 초과면 끝낸다"),
+    ("5", "이동 제한", "실행기", "명령마다 영역·높이·방향·속도·가속도를 확인. 가상 로봇일 때만 시작. 틀 장면은 움직이기 직전에 칸 상태를 다시 본다"),
+]
+for i, (n, h, where, b) in enumerate(steps):
+    y = 1.65 + i * 0.98
+    card(s, 0.6, y, 12.1, 0.86, PALE)
+    pill(s, 0.8, y + 0.17, 0.52, 0.52, n, NAVY, WHITE, size=16)
+    tb(s, 1.55, y + 0.08, 2.2, 0.7, h, size=18, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+    pill(s, 3.6, y + 0.24, 1.1, 0.38, where, SKY if where == "모델PC" else PEACH, BLUE if where == "모델PC" else ORANGE, size=12)
+    tb(s, 4.95, y + 0.08, 7.55, 0.7, b, size=14, color=INK, anchor=MSO_ANCHOR.MIDDLE)
+tb(s, 0.6, 6.6, 12.1, 0.4, "실행기는 so 의 내용 자체는 검사할 수 없다. 그래서 4번과 5번으로 막는다.", size=12, color=MUTE)
+
+# ---------------------------------------------------------------- 10. 틀 장면
+s = new_slide("기본 예제: 마커가 붙은 틀 A·B·C 사이에서 원기둥 옮기기")
+rows = [["지시문", "동작"],
+        ["A -> B", "A 틀이 빌 때까지 모두 B 틀의 빈 칸으로"],
+        ["A -> B 1개만", "A 틀의 물체 1개만 B 틀의 빈 칸으로"],
+        ["red -> green", "빨간 틀(B)의 물체를 모두 초록 틀(C)로"],
+        ["blue A -> red B", "A -> B 와 같음"],
+        ["blue B -> green C", "색과 글자가 맞지 않아 수행 불가"]]
+table(s, 0.6, 1.7, 6.6, [2.3, 4.3], rows, size=14, row_h=0.5, fills={(5, 0): PEACH, (5, 1): PEACH})
+tb(s, 0.6, 4.95, 6.6, 1.7,
+   ["받는 틀에서는 비어 있는 칸에 놓고, 고를 칸이 둘이면 왼쪽부터 쓴다", "옮길 물체보다 빈 칸이 적으면 하나도 옮기지 않고 수행 불가로 알린다",
+    "큐브를 구멍에 넣는 장면은 부가 예제로 남아 있다"], size=14, bullet=True, space=8)
+feats = [("틀 3개, 칸 6개", "blue A, red B, green C. 틀마다 칸이 왼쪽·오른쪽 둘"),
+         ("마커 3개로 위치와 방향", "모서리 12점을 한꺼번에 써서 틀의 위치와 기울기를 구한다"),
+         ("카메라 두 대", "고정 카메라는 칸 상태를 늘 보고, 집을 좌표는 손목 카메라로 잰다. 두 값이 3 mm 넘게 다르면 움직이지 않는다"),
+         ("회전각도 함께", "틀이 비스듬히 놓일 수 있어 좌표에 그리퍼 회전각이 붙는다")]
+for i, (h, b) in enumerate(feats):
+    y = 1.7 + i * 1.25
+    card(s, 7.5, y, 5.2, 1.12, SKY)
+    tb(s, 7.75, y + 0.12, 4.7, 0.35, h, size=16, bold=True, color=NAVY)
+    tb(s, 7.75, y + 0.5, 4.7, 0.6, b, size=12, color=INK)
+
+# ---------------------------------------------------------------- 11. 시험 결과
+s = new_slide("시험 결과: 코드 생성은 모의 실행, 옮기기는 시뮬레이션")
+rows = [["구분", "시험", "결과", "조건"],
+        ["코드 생성", "큐브 과제 69개", "69개 정답, 모두 첫 시도", "모의 실행 채점, 로봇 없음 (12-16)"],
+        ["코드 생성", "틀 과제 40개", "40개 정답, 39개 첫 시도", "모의 실행 채점. LLM 시간 중앙값 13.8초 (12-17)"],
+        ["이전 구성 (12-17)", "틀: 여섯 방향, 무작위 배치", "6 / 6, 10 / 10", "LLM 이 만든 so. 칸 중심에서 최대 1.9 mm"],
+        ["이전 구성 (12-17)", "틀: 색·글자 불일치, 없는 틀, 빈 틀", "3 / 3 거절", "로봇에 보낸 것 없음"],
+        ["이전 구성 (12-17)", "큐브 장면 예제", "4 / 4", "구멍 중심에서 최대 2.6 mm"],
+        ["이전 구성 (12-17)", "큐브 장면에 없는 물체", "1 / 1 거절", ""]]
+table(s, 0.6, 1.65, 12.1, [2.2, 3.6, 2.4, 3.9], rows, size=13, row_h=0.56)
+card(s, 0.6, 5.85, 12.1, 0.9, PEACH)
+tb(s, 0.85, 5.9, 11.6, 0.8,
+   [[("이전 구성은 로봇 명령이 doosan-robot2 를 거치던 구성이다. ", {"bold": True, "color": ORANGE}),
+     ("LLM 이 만든 so 를 실행해 카메라가 본 상태로 채점했다. 실행 시간은 1개에 약 50초, 2개에 약 80초. DRFL 구성의 결과는 13쪽에 있다.", {})]],
+   size=14, anchor=MSO_ANCHOR.MIDDLE)
+
+# ---------------------------------------------------------------- 12. DRFL 이유와 확인
+s = new_slide("DRFL 전환: 실행기가 두산 라이브러리로 직접 연결한다")
+card(s, 0.6, 1.7, 5.0, 4.9, NAVY)
+tb(s, 0.9, 1.95, 4.4, 0.4, "왜 바꾸나", size=14, bold=True, color=GOLD)
+tb(s, 0.9, 2.45, 4.4, 2.2,
+   ["시뮬레이션에서도 실제 로봇을 돌릴 때 쓰는 함수로 움직인다. 에뮬레이터는 실제 컨트롤러와 같은 DRFL 함수를 받는다",
+    "로봇을 바꿀 때 실행기의 로봇 연결 부분, 로봇별 값, MuJoCo 모델만 바꾸면 된다. 그 로봇의 ROS2 패키지가 없어도 된다"],
+   size=14, color=WHITE, bullet=True, space=10)
+tb(s, 0.9, 4.75, 4.4, 0.4, "바뀌는 것", size=14, bold=True, color=GOLD)
+tb(s, 0.9, 5.2, 4.4, 1.3,
+   ["이동 명령, 관절값, GUI 의 조그·이동·정지, 가상 로봇 확인", "LLM 프롬프트, 코드 검사, so 빌드와 격리, 그리퍼·카메라는 그대로"],
+   size=13, color=WHITE, bullet=True, space=6)
+tb(s, 5.9, 1.7, 6.8, 0.4, "에뮬레이터만 띄우고 작은 C++ 프로그램으로 확인한 것 (심PC, 12-18)", size=14, bold=True, color=NAVY)
+stats = [("약 2초", "제어권을 얻는 시간"), ("9 ms", "amovej·amovel 이 돌아오는 시간"),
+         ("0.12초", "이동 중 다른 스레드에서 부른 stop"), ("약 0.1초", "프로그램이 죽었을 때 로봇이 멈추는 시간")]
+for i, (big, lab) in enumerate(stats):
+    x = 5.9 + (i % 2) * 3.45
+    y = 2.2 + (i // 2) * 1.45
+    card(s, x, y, 3.3, 1.3, SKY)
+    tb(s, x + 0.2, y + 0.12, 2.9, 0.6, big, size=28, bold=True, color=BLUE)
+    tb(s, x + 0.2, y + 0.78, 2.9, 0.45, lab, size=12, color=INK)
+tb(s, 5.9, 5.2, 6.8, 1.5,
+   ["관절값은 105 ms 마다 바뀌어 전과 같다. MuJoCo 제어 값은 그대로 둔다", "닿지 않는 좌표는 이동 함수가 성공을 돌려주고 움직이지 않는다. 도착 확인을 유지한다",
+    "조그는 hold2run 이 끊기면 0.5~0.6초 뒤 멈춘다. 실행기가 stop 으로 먼저 멈춘다"], size=13, bullet=True, space=6)
+
+# ---------------------------------------------------------------- 13. DRFL 결과
+s = new_slide("DRFL 전환 결과: 옮기기 성공률은 바꾸기 전과 같았다")
+rows = [["시험", "DRFL 구성 (12-18)", "바꾸기 전"],
+        ["틀 장면: 리셋 10번, 옮기기 20번", "10 / 10, 20 / 20. 칸 중심에서 최대 2.1 mm", "10 / 10, 20 / 20"],
+        ["큐브 장면: 리셋 6번, 넣기 6번", "6 / 6, 6 / 6. 놓은 자리의 차이 최대 1.9 mm", "6 / 6, 6 / 6"],
+        ["이동 중 정지", "0.05~0.13초에 멈춤 (8번), 그 뒤 정상 실행", "0.03~0.12초 (10번)"],
+        ["관절값", "100 Hz, 값은 106 ms 마다 바뀜", "100 Hz, 110 ms"],
+        ["새 토픽, 실제 에뮬레이터", "26개 통과. 조그를 떼면 0.03초에 끝나고 신호가 끊기면 0.19초에 멈춤", "새 항목"],
+        ["GUI 명령", "가짜 실행기 19개, 실제 실행기 20개 통과", "새 항목"],
+        ["지시문 A -> B", "코드 생성부터 실행까지 끝남. A 가 비고 B 에 둘 다 들어감", ""]]
+fills = {(r, 1): RGBColor(0xE3, 0xF2, 0xE4) for r in range(1, len(rows))}
+table(s, 0.6, 1.65, 12.1, [3.6, 6.2, 2.3], rows, size=13, row_h=0.5, fills=fills)
+card(s, 0.6, 5.85, 12.1, 0.95, PEACH)
+tb(s, 0.85, 5.9, 11.6, 0.85,
+   [[("알아 둘 점  ", {"bold": True, "color": ORANGE}),
+     ("두산 제어기(dsr_controller2) 없이 잰 값이고 모두 시뮬레이션이다. GUI 명령은 GUI 가 쓰는 프로그램으로 보낸 것이고 창의 버튼을 사람이 누른 것은 아니다. 정지 시간은 관절값이 약 0.1초마다 바뀌어 0.1초보다 잘게 구분하지 못한다.", {})]],
+   size=13, anchor=MSO_ANCHOR.MIDDLE)
+tb(s, 0.6, 6.8, 11, 0.25, "docs/03_DRFL_전환_계획.md 7절에서 옮긴 값이다. 심PC 의 실행기 구현 파일은 이 작업 폴더에 아직 들어오지 않았다.", size=10, color=MUTE)
+
+# ---------------------------------------------------------------- 14. 한계와 남은 일
+s = new_slide(dark=True)
+tb(s, 0.6, 0.42, 12.1, 1.0, "한계와 남은 일", size=30, bold=True, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
+card(s, 0.6, 1.7, 5.9, 4.4, RGBColor(0x2B, 0x38, 0x5A))
+tb(s, 0.9, 1.95, 5.3, 0.4, "지금의 한계", size=16, bold=True, color=GOLD)
+tb(s, 0.9, 2.5, 5.3, 4.0,
+   ["모든 결과는 시뮬레이션이다. 실제 로봇 연결은 보류 상태다", "그리퍼가 물체를 실제로 잡았는지 확인하지 않는다. 놓쳐도 실행을 마쳤다고 나온다",
+    "DRFL 구성에서 LLM 지시문은 A -> B 한 건만 끝까지 확인했다", "평가는 과제당 한 번씩 돌린 결과다",
+    "GUI 명령은 프로그램으로 보내 확인했다. 창의 버튼을 사람이 누른 것은 아니다",
+    "팔이 자기 몸이나 다른 물체에 부딪히는지는 확인하지 않는다"], size=15, color=WHITE, bullet=True, space=9)
+card(s, 6.8, 1.7, 5.9, 4.4, WHITE)
+tb(s, 7.1, 1.95, 5.3, 0.4, "남은 일", size=16, bold=True, color=ORANGE)
+tb(s, 7.1, 2.5, 5.3, 4.0,
+   [[("큐브 장면에 고정 카메라  ", {"bold": True, "color": NAVY}), ("인식에도 쓰도록. DRFL 전환 다음 작업으로 정해 둠", {})],
+    [("로봇별 코드 생성  ", {"bold": True, "color": NAVY}), ("로봇이 자주 바뀔 것에 대비한 방식. 논의 중이고 정해진 것은 없다", {})],
+    [("VLA  ", {"bold": True, "color": NAVY}), ("틀 옮기기 다음으로 미뤄 둔 상태", {})]],
+   size=16, color=INK, bullet=True, space=16)
+tb(s, 0.6, 7.02, 8, 0.3, FOOT, size=10, color=GRAY)
+
+prs.save(OUT)
+print(OUT, f"{OUT.stat().st_size / 1e6:.1f} MB, {len(prs.slides)} 장")
