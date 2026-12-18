@@ -12,7 +12,7 @@
 | 방화벽 | `ollama.exe` 인바운드 허용, 원격 주소는 사내 LAN 대역 `/24`로 제한 |
 | 기본 모델 | `qwen4:35b-a3b`, 생각(thinking) 수준은 모델 기본값(high). 2026-12-14 사용자 결정 |
 | 받아 둔 다른 모델 | `gemma3:12b`, `qwen2.5-coder:14b`, `qwen3:8b` (비교용) |
-| ROS2 | Jazzy (2026-01-28 Windows 바이너리), 저장소 아래 `pixi_ws/`. `dsr_msgs2` 도 설치돼 있지만 2026-12-18 부터 GUI 는 쓰지 않음 |
+| ROS2 | Jazzy (2026-01-28 Windows 바이너리), 저장소 아래 `pixi_ws/` |
 | 크로스 컴파일러 | Zig 0.17.1, 저장소 아래 `cross_ws/`. 생성된 C++ 를 심PC 용 so 로 빌드 |
 
 ## GUI 와 LLM Node
@@ -169,8 +169,7 @@ curl http://<WINDOWS_IP>:11434/api/generate -d '{
 | 위치 | 저장소 아래 `pixi_ws/` (약 4.2 GB, `.gitignore` 로 제외) |
 | 설치 도구 | pixi 0.86.0 (winget `prefix-dev.pixi`, 사용자 범위). 관리자 권한 없이 설치 |
 | ROS2 | Jazzy `release-jazzy-20260128` (Patch Release 7) 의 Windows 바이너리 |
-| 두산 메시지 | `dsr_msgs2` (메시지 18, 서비스 141, 액션 4). `doosan-robot2` jazzy 브랜치의 커밋 `8a17c43`, 심PC 와 같은 커밋 |
-| 빌드 도구 | Visual Studio 2019 (`dsr_msgs2` 빌드와 모의 실행에 씀) |
+| 빌드 도구 | Visual Studio 2019 (모의 실행에 씀) |
 | RMW, 도메인 | `rmw_fastrtps_cpp`, 도메인 0. 두 PC 모두 환경 변수 기본값 |
 
 - Jazzy 문서는 Windows 10 만 지원한다고 적고 있습니다. 이 PC 는 Windows 11 이고, 아래 확인은 모두 통과했습니다.
@@ -179,7 +178,7 @@ curl http://<WINDOWS_IP>:11434/api/generate -d '{
 
 ### 실행
 
-새 터미널에서 `pixi_ws` 폴더로 가서 부릅니다. `ros2env.bat` 이 ROS2 와 `dsr_msgs2` 의 환경을 불러온 뒤 넘겨받은 명령을 실행합니다.
+새 터미널에서 `pixi_ws` 폴더로 가서 부릅니다. `ros2env.bat` 이 ROS2 의 환경을 불러온 뒤 넘겨받은 명령을 실행합니다.
 
 ```powershell
 cd <저장소>\pixi_ws
@@ -193,7 +192,7 @@ pixi run cmd /c .\ros2env.bat ros2 daemon stop    # 쓰고 난 뒤 정리
 
 ### 심PC 와 확인한 것
 
-2026-12-15 에 심PC 에 에뮬레이터와 MuJoCo 시뮬레이션을 띄우고 모델PC 에서 쟀습니다. 이때는 모두 읽기만 했고 동작 명령은 보내지 않았습니다.
+2026-12-15 에 심PC 에 에뮬레이터와 MuJoCo 시뮬레이션을 띄우고 모델PC 에서 쟀습니다. 이때는 모두 읽기만 했고 동작 명령은 보내지 않았습니다. 당시에는 두산 ROS2 제어기가 떠 있었고, 아래 `/dsr01/aux_control`, `/dsr01/system` 서비스는 2026-12-18 에 DRFL 로 바꾼 뒤에는 없습니다. 두산 메시지 패키지(`dsr_msgs2`)도 모델PC 에서 지웠습니다.
 
 | 항목 | 모델PC 에서 본 값 | 심PC 기준값 |
 |---|---|---|
@@ -308,30 +307,7 @@ pixi run python ros2-windows\preinstall_setup_windows.py
 ```bat
 @echo off
 call %~dp0ros2-windows\local_setup.bat
-if exist %~dp0dsr_ws\install\local_setup.bat call %~dp0dsr_ws\install\local_setup.bat
 %*
 ```
-
-`dsr_msgs2` 는 인터페이스 패키지만 받아 빌드합니다(Visual Studio 2019, 약 4분).
-
-```powershell
-mkdir dsr_ws\src; cd dsr_ws\src
-git clone --filter=blob:none --no-checkout https://github.com/DoosanRobotics/doosan-robot2.git
-cd doosan-robot2
-git sparse-checkout set dsr_msgs2
-git checkout 8a17c43590f30ed21b229fa9beb0047e66def641     # 심PC 와 같은 커밋으로 맞춥니다
-```
-
-`pixi_ws\dsr_ws\build_dsr.bat` 을 아래 내용으로 만들고 `pixi_ws` 폴더에서 `pixi run cmd /c .\dsr_ws\build_dsr.bat` 으로 돌립니다.
-
-```bat
-@echo off
-call "C:\Program Files (x86)\Microsoft Visual Studio\2019\Professional\VC\Auxiliary\Build\vcvars64.bat"
-call %~dp0..\ros2-windows\local_setup.bat
-cd /d %~dp0
-colcon build --merge-install --packages-select dsr_msgs2 --cmake-args -DCMAKE_BUILD_TYPE=Release
-```
-
-- 메시지 정의가 심PC 와 다르면 타입이 맞지 않아 서로 붙지 않습니다. 심PC 의 `doosan-robot2` 커밋이 바뀌면 여기도 같은 커밋으로 다시 빌드합니다.
 - 빌드 폴더의 가장 긴 경로가 209자였습니다(저장소가 `D:\` 아래 두 단계 폴더에 있을 때). 저장소 경로가 더 길면 260자 제한에 걸릴 수 있습니다.
 - 빌드 중 `warning C4819` (코드 페이지 949) 가 많이 나오지만 결과에는 영향이 없었습니다.

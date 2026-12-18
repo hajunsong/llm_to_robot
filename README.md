@@ -25,7 +25,7 @@
 
 ![구성도](docs/구성도.png)
 
-실행기는 두산 C++ 라이브러리 DRFL 로 에뮬레이터에 직접 연결해 로봇을 움직이고 관절값을 읽습니다(2026-12-18 적용, [계획과 시험 결과](docs/03_DRFL_전환_계획.md)). 그전에는 로봇 명령이 `doosan-robot2` 를 거쳤습니다([예전 구성](docs/구성도_초안/17_구성도_doosan-robot2.png)).
+실행기는 두산 C++ 라이브러리 DRFL 로 에뮬레이터에 직접 연결해 로봇을 움직이고 관절값을 읽습니다(2026-12-18 적용, [계획과 시험 결과](docs/03_DRFL_전환_계획.md)).
 
 여기까지 오는 동안의 초안은 [docs/구성도_초안/](docs/구성도_초안/) 에 있습니다. LLM 이 스킬 이름만 나열하던 처음 방식은 `linux/llm`, `linux/robot` 에 남아 있고 모델 비교([eval/](eval/))에 씁니다.
 
@@ -47,13 +47,13 @@ Windows 세션과 Linux 세션이 같은 저장소의 `main` 브랜치에 함께
 | Ollama 설치, LAN 접속 설정 | Windows | 완료 |
 | 모델 내려받기와 추론 시험 (`gemma3:12b`, `qwen2.5-coder:14b`, `qwen4:35b-a3b`, `qwen3:8b`) | Windows | 완료 |
 | Ubuntu 24.04 확인, ROS 2 Jazzy 설치 | Linux | 완료 |
-| `doosan-robot2` 빌드, 에뮬레이터 실행 | Linux | 완료 |
+| `doosan-robot2` 빌드(에뮬레이터 실행, 로봇 모델, DRFL 라이브러리에 씀), 에뮬레이터 실행 | Linux | 완료 |
 | Linux에서 Windows LLM 서버 호출 확인 | Linux | 완료 |
 | 수행 불가 지시를 거부하는 경로 추가 | Linux | 완료 |
 | 모델 비교 과제를 공용 폴더 `eval/` 로 합치기 (69개) | 공동 | 완료 |
 | 두 PC 에서 모델 측정 (과제 69개, 속도, VRAM, 이미지 호출) | 공동 | 완료 ([eval/README.md](eval/README.md)) |
 | 기본 모델 확정 | 공동 | 완료: `qwen4:35b-a3b`, 생각 수준은 모델 기본값(high). 2026-12-14 사용자 결정 |
-| 모델PC 에 ROS2 Jazzy 설치, `dsr_msgs2` 빌드 | Windows | 완료 ([windows/README.md](windows/README.md)) |
+| 모델PC 에 ROS2 Jazzy 설치 | Windows | 완료 ([windows/README.md](windows/README.md)) |
 | 두 PC 사이 ROS2 확인 (Node 탐색, 영상, 관절 상태, 두산 조회 서비스) | 공동 | 완료 |
 | 지시문 → C++ 코드 생성·검사, GUI | Windows | 완료 ([windows/README.md](windows/README.md)) |
 | so 실행기, 손목 카메라 물체 인식 | Linux | 시뮬레이션에서 완료 ([linux/motion_runner/](linux/motion_runner/), [linux/perception/](linux/perception/)) |
