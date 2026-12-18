@@ -29,6 +29,9 @@ struct CameraPose {
 
 // 관절 각도 [rad] → 그때 손목 카메라의 자세
 CameraPose wrist_camera_pose(const Config& cfg, const std::array<double, 6>& rad);
+// 고정 카메라의 자세. right, down: 영상의 오른쪽과 아래가 향하는 방향 (베이스 기준)
+CameraPose fixed_camera_pose(const std::array<double, 3>& pos, const std::array<double, 3>& right,
+                             const std::array<double, 3>& down);
 
 // 로봇이 관찰 자세에 멈춰 있는지와 인식 결과의 시각을 본다. 큐브 장면과 틀 장면이 함께 쓴다
 class SceneTracker {
@@ -65,13 +68,22 @@ protected:
 class CameraScene : public SceneTracker {
 public:
     using SceneTracker::SceneTracker;
-    // seen: 이름 → 윗면 중심 (카메라 광학 좌표계, mm)
+    // seen: 이름 → 윗면 중심 (카메라 광학 좌표계, mm). 손목 카메라의 결과. 집는 좌표는 이 값을 쓴다
     void on_detection(double stamp, const Scene& seen);
+    // 고정 카메라의 결과. 손목 카메라의 값과 비교하는 데만 쓴다
+    void on_fixed(double stamp, const Scene& seen);
+    std::string why_not_ready() const override;
+    // 두 카메라가 잰 위치가 다르면 이유. 고정 카메라에 안 보이는 물체는 비교하지 않는다
+    std::string disagreement() const;
     const Scene& latest() const { return scene_; }
     Poses poses() const override { return scene_.poses(); }
 
 private:
+    Scene to_base(const CameraPose& camera, const Scene& seen) const;
+
     Scene scene_, published_, candidate_;
+    Scene fixed_;
+    double fixed_stamp_ = -1;
 };
 
 // 관절 각도 [rad] → 베이스 기준 팔의 위치 [mm]

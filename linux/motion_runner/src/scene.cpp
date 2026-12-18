@@ -154,6 +154,19 @@ CameraPose wrist_camera_pose(const Config& cfg, const std::array<double, 6>& rad
     return out;
 }
 
+CameraPose fixed_camera_pose(const std::array<double, 3>& pos, const std::array<double, 3>& right,
+                             const std::array<double, 3>& down) {
+    CameraPose camera;
+    camera.pos = pos;
+    for (int i = 0; i < 3; ++i) {
+        const int j = (i + 1) % 3, k = (i + 2) % 3;
+        camera.rot[i][0] = right[i];
+        camera.rot[i][1] = down[i];
+        camera.rot[i][2] = right[j] * down[k] - right[k] * down[j];  // 앞 = 오른쪽 x 아래
+    }
+    return camera;
+}
+
 std::optional<CameraPose> SceneTracker::wrist_camera(double stamp) const {
     if (stamp < not_before_) return std::nullopt;
     // 관절 값이 조금 늦게 올 수 있어, 영상 시각까지만 확인한다
@@ -171,16 +184,7 @@ std::optional<CameraPose> SceneTracker::wrist_camera(double stamp) const {
 void CameraScene::on_detection(double stamp, const Scene& seen) {
     const auto camera = wrist_camera(stamp);
     if (!camera) return;
-
-    Scene now;
-    for (const auto& [from, to] : {std::pair{&seen.objects, &now.objects}, std::pair{&seen.places, &now.places}})
-        for (const auto& [name, c] : *from) {
-            const auto offset = cfg_.tip_above_top.find(name.substr(name.rfind('_') + 1));
-            if (offset == cfg_.tip_above_top.end()) continue;  // 다룰 줄 모르는 모양
-            auto& p = (*to)[name] = camera->at(c);
-            p[2] += offset->second;
-            for (double& v : p) v = std::round(v * 10) / 10;
-        }
+    const Scene now = to_base(*camera, seen);
 
     repeats_ = same_names(now.objects, candidate_.objects) && same_names(now.places, candidate_.places) ? repeats_ + 1 : 1;
     candidate_ = now;
@@ -192,6 +196,47 @@ void CameraScene::on_detection(double stamp, const Scene& seen) {
         published_ = scene_;
         changed_ = true;
     }
+}
+
+// 카메라 기준 윗면 중심 → 베이스 기준 손끝 좌표
+Scene CameraScene::to_base(const CameraPose& camera, const Scene& seen) const {
+    Scene now;
+    for (const auto& [from, to] : {std::pair{&seen.objects, &now.objects}, std::pair{&seen.places, &now.places}})
+        for (const auto& [name, c] : *from) {
+            const auto offset = cfg_.tip_above_top.find(name.substr(name.rfind('_') + 1));
+            if (offset == cfg_.tip_above_top.end()) continue;  // 다룰 줄 모르는 모양
+            auto& p = (*to)[name] = camera.at(c);
+            p[2] += offset->second;
+            for (double& v : p) v = std::round(v * 10) / 10;
+        }
+    return now;
+}
+
+void CameraScene::on_fixed(double stamp, const Scene& seen) {
+    if (stamp < not_before_) return;
+    fixed_ = to_base(fixed_camera_pose(cfg_.fixed_pos, cfg_.fixed_x, cfg_.fixed_y), seen);
+    fixed_stamp_ = stamp;
+}
+
+std::string CameraScene::why_not_ready() const {
+    if (const std::string why = SceneTracker::why_not_ready(); !why.empty()) return why;
+    if (fixed_stamp_ < not_before_ || !(std::abs(joints_.back().first - fixed_stamp_) < kMaxAge))
+        return "고정 카메라의 인식 결과를 받지 못함";
+    return "";
+}
+
+std::string CameraScene::disagreement() const {
+    for (const auto& [mine, other] : {std::pair{&scene_.objects, &fixed_.objects}, std::pair{&scene_.places, &fixed_.places}})
+        for (const auto& [name, p] : *mine) {
+            const auto q = other->find(name);
+            if (q == other->end()) continue;  // 팔에 가리는 등으로 고정 카메라에 안 보일 수 있다
+            const double apart = std::hypot(p[0] - q->second[0], p[1] - q->second[1]);
+            if (apart <= cfg_.agree) continue;
+            char why[200];
+            std::snprintf(why, sizeof why, "%s: 손목과 고정 카메라가 잰 위치가 %.1f mm 다름", name.c_str(), apart);
+            return why;
+        }
+    return "";
 }
 
 std::string SceneTracker::why_not_ready() const {

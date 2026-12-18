@@ -61,6 +61,9 @@ struct Config {
     std::map<std::string, double> tip_above_top;  // 모양 → 윗면에서 손끝까지 [mm]
     std::array<double, 3> camera_in_link5;        // [mm]
     std::string joint_topic, info_topic;
+    // 고정 카메라의 위치와 영상의 오른쪽, 아래 방향 (베이스 기준). 두 장면이 같은 카메라를 쓴다
+    std::array<double, 3> fixed_pos, fixed_x, fixed_y;
+    double agree;  // 큐브 장면: 두 카메라가 잰 물체의 위치가 이보다 다르면 움직이지 않는다 [mm]
     ResetConfig reset;
     std::optional<FramesConfig> frames;  // 틀 장면일 때만
 };

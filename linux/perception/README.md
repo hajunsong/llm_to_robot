@@ -2,7 +2,7 @@
 
 장면에 따라 마커가 붙은 틀(기본값) 또는 큐브와 홀을 찾습니다. 틀 장면은 아래 [틀 장면](#틀-장면)에 있고, 여기서부터는 큐브 장면의 설명입니다.
 
-큐브 장면에서는 손목 카메라의 색상·뎁스 영상에서 색 큐브와 홀을 찾아 카메라 기준 좌표를 계속 냅니다. 로봇이나 실행기와는 토픽으로만 연결되고 파일을 공유하지 않으므로, 카메라 토픽이 보이는 다른 PC 에서도 띄울 수 있습니다.
+큐브 장면에서는 손목 카메라와 고정 카메라의 색상·뎁스 영상에서 각각 색 큐브와 홀을 찾아 카메라 기준 좌표를 계속 냅니다. 로봇이나 실행기와는 토픽으로만 연결되고 파일을 공유하지 않으므로, 카메라 토픽이 보이는 다른 PC 에서도 띄울 수 있습니다.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -16,10 +16,13 @@ python3 perception_node.py --scene cubes    # 큐브 장면
 
 | 토픽 | 방향 | 내용 |
 |---|---|---|
-| `/camera/camera/color/image_raw`, `/camera/camera/aligned_depth_to_color/image_raw`, `/camera/camera/color/camera_info` | 받음 | 같은 시각의 색상과 뎁스만 씀 |
-| `/perception/objects` | 보냄 | `std_msgs/String`, JSON: `{"stamp": 영상 시각[s], "frame", "objects": {"red_cube": [x, y, z]}, "places": {"blue_hole": [x, y, z]}}` |
+| `/camera/camera/color/image_raw`, `/camera/camera/aligned_depth_to_color/image_raw`, `/camera/camera/color/camera_info` | 받음 | 손목 카메라. 같은 시각의 색상과 뎁스만 씀 |
+| `/fixed_camera/color/image_raw`, `/fixed_camera/aligned_depth_to_color/image_raw`, `/fixed_camera/color/camera_info` | 받음 | 고정 카메라 |
+| `/perception/objects` | 보냄 | `std_msgs/String`, JSON: `{"stamp": 영상 시각[s], "camera": "wrist" 또는 "fixed", "frame", "objects": {"red_cube": [x, y, z]}, "places": {"blue_hole": [x, y, z]}}`. 카메라마다 따로 냄 |
 
-좌표는 윗면 중심이고 카메라 광학 좌표계(x 오른쪽, y 아래, z 앞), 단위 mm 입니다. 지금 온전히 보이는 것만 넣습니다.
+좌표는 윗면 중심이고 그 카메라의 광학 좌표계(x 오른쪽, y 아래, z 앞), 단위 mm 입니다. 지금 온전히 보이는 것만 넣습니다.
+
+실행기는 손목 카메라의 값으로 집을 좌표를 정하고, 고정 카메라의 값은 움직이기 직전에 손목 값과 비교하는 데만 씁니다. 리셋과 같은 범위의 무작위 배치 40개(큐브 120, 홀 80. `motion_runner/tests/fixed_camera_accuracy.py`, 2026-12-18)에서 고정 카메라는 모두를 봤고, 실제 위치와의 수평 거리는 최대 1.15 mm, 손목 카메라 값과는 최대 2.80 mm 였습니다. 처음 배치에서는 3.0 mm 인 것도 있었습니다. 차이의 대부분은 손목 카메라 쪽의 일정한 치우침(x +1.45, y +0.6 mm)입니다.
 
 ## 방법
 

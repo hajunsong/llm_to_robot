@@ -12,7 +12,7 @@
 //   /motion/stopped    (보냄) {"id", "ok"} /motion/stop 의 회신. 쉬는 중에 온 정지도 로봇에 보낸다
 //   /motion/set_observe (받음) {"id", "joints"} 관찰 자세 바꾸기 [deg]. 로봇은 움직이지 않고 다음 이동부터 쓴다
 //   /motion/observe     (보냄) {"joints", "id", "error"} 지금 쓰는 관찰 자세와 마지막 요청의 결과
-//   /perception/objects (받음, 큐브 장면) {"stamp", "objects", "places"} 카메라 기준 [mm]
+//   /perception/objects (받음, 큐브 장면) {"stamp", "camera": "wrist"|"fixed", "objects", "places"} 카메라 기준 [mm]
 //   /perception/frames  (받음, 틀 장면) {"stamp", "camera": "wrist"|"fixed", "frames", "missing"} 카메라 기준 [mm]
 #pragma once
 #include <json/json.h>

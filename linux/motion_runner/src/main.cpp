@@ -213,7 +213,7 @@ std::optional<NewLayout> new_cubes(const Config& cfg, const CameraScene& camera,
             if (it == group.end()) return name + " 이 보이지 않음";
             if (!(std::hypot(it->second[0] - p[0], it->second[1] - p[1]) < 10)) return name + " 이 놓은 자리에 없음";
         }
-        return std::string();
+        return camera.disagreement();
     };
     return out;
 }
@@ -542,6 +542,8 @@ int main(int argc, char** argv) try {
                 std::string why = frames.disagreement();
                 if (why.empty() && expect) why = check_expect(frames.latest(), *expect);
                 if (!why.empty()) return {"error", why};
+            } else if (const std::string why = cubes.disagreement(); !why.empty()) {
+                return {"error", why};
             }
             const Poses frozen = camera.poses();
             link.set_running(true);

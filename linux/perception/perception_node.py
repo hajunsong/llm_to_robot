@@ -1,7 +1,7 @@
 """카메라 영상에서 물체와 놓을 위치를 계속 찾아 토픽으로 낸다.
 
 --scene frames (기본값): 손목 카메라와 고정 카메라로 마커가 붙은 틀을 찾아 /perception/frames 로 낸다.
---scene cubes         : 손목 카메라로 큐브와 홀을 찾아 /perception/objects 로 낸다.
+--scene cubes         : 손목 카메라와 고정 카메라로 큐브와 홀을 찾아 /perception/objects 로 낸다.
 
 카메라 기준 좌표만 낸다. 로봇 베이스 기준 변환은 받는 쪽이 한다. 로봇이나 실행기와는 토픽으로만
 연결되므로 카메라 토픽이 보이는 어느 PC 에서든 띄울 수 있다.
@@ -79,29 +79,31 @@ class CameraInput:
 class CubePerception(Node):
     def __init__(self, rate: float):
         super().__init__("perception")
-        self.wrist = CameraInput(self, "wrist")
-        self.ambiguous: set[str] = set()
+        self.cameras = {name: CameraInput(self, name) for name in CAMERAS}
+        self.ambiguous: dict[str, set] = {name: set() for name in CAMERAS}
         self.pub = self.create_publisher(String, "/perception/objects", 10)
         self.create_timer(1.0 / rate, self.tick)
 
     def tick(self):
-        if (images := self.wrist.take()) is None:
-            return
-        color, depth = images
-        found = detect(rgb_image(color), depth_mm(depth), self.wrist.k)
+        for name, camera in self.cameras.items():
+            if (images := camera.take()) is None:
+                continue
+            color, depth = images
+            found = detect(rgb_image(color), depth_mm(depth), camera.k)
 
-        # 같은 이름이 둘 이상이면 어느 것인지 알 수 없으므로 내지 않는다
-        ambiguous = {name for name, points in found.items() if len(points) > 1}
-        if ambiguous - self.ambiguous:
-            self.get_logger().warning(f"같은 이름이 둘 이상이라 뺌: {sorted(ambiguous)}")
-        self.ambiguous = ambiguous
-        one = {name: points[0] for name, points in sorted(found.items()) if len(points) == 1}
-        self.pub.publish(String(data=json.dumps({
-            "stamp": stamp(color),
-            "frame": color.header.frame_id,
-            "objects": {n: p for n, p in one.items() if n.endswith("_cube")},
-            "places": {n: p for n, p in one.items() if not n.endswith("_cube")},
-        })))
+            # 같은 이름이 둘 이상이면 어느 것인지 알 수 없으므로 내지 않는다
+            ambiguous = {n for n, points in found.items() if len(points) > 1}
+            if ambiguous - self.ambiguous[name]:
+                self.get_logger().warning(f"{name} 카메라: 같은 이름이 둘 이상이라 뺌: {sorted(ambiguous)}")
+            self.ambiguous[name] = ambiguous
+            one = {n: points[0] for n, points in sorted(found.items()) if len(points) == 1}
+            self.pub.publish(String(data=json.dumps({
+                "stamp": stamp(color),
+                "camera": name,
+                "frame": color.header.frame_id,
+                "objects": {n: p for n, p in one.items() if n.endswith("_cube")},
+                "places": {n: p for n, p in one.items() if not n.endswith("_cube")},
+            })))
 
 
 class FramePerception(Node):

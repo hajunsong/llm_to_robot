@@ -43,6 +43,11 @@ Config load_config(const std::string& objects, const std::string& runner) {
     c.camera_in_link5 = cam["camera_in_link5"].as<std::array<double, 3>>();
     c.joint_topic = cam["joint_topic"].as<std::string>();
     c.info_topic = cam["info_topic"].as<std::string>();
+    c.agree = cam["agree"].as<double>();
+    const YAML::Node fixed = r["frames"]["fixed_camera"];
+    c.fixed_pos = fixed["position"].as<std::array<double, 3>>();
+    c.fixed_x = fixed["right"].as<std::array<double, 3>>();
+    c.fixed_y = fixed["down"].as<std::array<double, 3>>();
     const YAML::Node reset = r["reset"];
     const auto mm = [&](const char* key) { return reset[key].as<double>(); };
     c.reset = {{}, range(reset["table_x"]), range(reset["table_y"]), mm("item_height"), mm("table_z"),

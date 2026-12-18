@@ -123,15 +123,7 @@ void FrameScene::on_wrist(double stamp, const Seen& seen, const Missing& missing
 void FrameScene::on_fixed(double stamp, const Seen& seen) {
     if (stamp < not_before_) return;
     const FramesConfig& f = *cfg_.frames;
-    CameraPose camera;
-    camera.pos = f.fixed_pos;
-    for (int i = 0; i < 3; ++i) {
-        const int j = (i + 1) % 3, k = (i + 2) % 3;
-        camera.rot[i][0] = f.fixed_x[i];
-        camera.rot[i][1] = f.fixed_y[i];
-        camera.rot[i][2] = f.fixed_x[j] * f.fixed_y[k] - f.fixed_x[k] * f.fixed_y[j];
-    }
-    fixed_ = convert(camera, seen);
+    fixed_ = convert(fixed_camera_pose(f.fixed_pos, f.fixed_x, f.fixed_y), seen);
     fixed_stamp_ = stamp;
 }
 

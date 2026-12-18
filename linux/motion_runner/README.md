@@ -45,6 +45,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 1. 인식 Node([../perception/](../perception/))가 카메라 기준 좌표를 계속 냅니다.
 2. 실행기는 시작할 때와 동작을 끝낸 뒤 관찰 자세(`config/runner.yaml` 의 `observe_joints`)로 가서 쉽니다. **실행기를 띄우면 로봇이 바로 움직입니다.** 이 자세에 멈춰 있을 때만 베이스 기준 손끝 좌표를 계산해 `/motion/scene` 으로 냅니다.
 3. 요청을 받으면 관찰 자세에서 다시 재고, 그 값을 고정한 뒤 동작 코드를 실행합니다. `locate` 는 고정한 값만 돌려줍니다.
+   큐브 장면에서는 이때 손목 카메라와 고정 카메라가 잰 물체의 수평 위치를 비교해, `config/runner.yaml` 의 `perception.agree` 보다 다르면 로봇을 움직이지 않고 `failed` 를 보냅니다. 집을 좌표는 손목 카메라의 값입니다. 고정 카메라에 안 보이는 물체는 비교하지 않습니다. 리셋 뒤의 확인에도 같은 비교가 들어갑니다. 틀 장면의 비교는 아래 [틀 장면](#틀-장면)에 있습니다.
 4. 실패했거나 정지시킨 뒤에는 그 자리에 있습니다. 다음 요청 때 관찰 자세로 갑니다. 그 사이 `/motion/scene` 은 예전 값입니다.
 
 기본 관찰 자세에서는 테이블 전체가 보입니다. `/motion/set_observe` 로 바꿀 수 있고, 바꾼 값은 `config/observe_joints.json` 에 저장되어 다시 띄워도 남습니다. 틀 장면은 따로 `config/observe_joints_frames.json` 에 저장합니다. 기본값으로 돌아가려면 이 파일을 지우고 다시 띄웁니다. 관절 한계를 넘거나, 홈에서 그 자세까지 가는 동안 손끝·카메라·손목·팔꿈치가 `travel_z`(큐브 장면 110 mm, 틀 장면 160 mm)보다 낮아지면 거부합니다. 팔이 자기 몸이나 다른 물체에 부딪히는지는 확인하지 않습니다.
@@ -58,7 +59,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 | `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm). 틀 장면은 아래 [틀 장면](#틀-장면) |
 | `/motion/request` | 받음 | `{"id", "so", "expect"}`. `so` 는 so 파일의 base64 (4 MB 까지). `expect` 는 틀 장면에서만, 없어도 됨. 같은 id 는 한 번만 처리 |
 | `/motion/status` | 보냄 | `{"id", "stage", "detail"}` |
-| `/perception/objects` | 받음 | 큐브 장면. `{"stamp", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm) |
+| `/perception/objects` | 받음 | 큐브 장면. `{"stamp", "camera", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm). `camera` 는 `wrist` 나 `fixed` |
 | `/perception/frames` | 받음 | 틀 장면. 카메라마다 틀의 위치와 칸의 상태. [../perception/](../perception/) 참고 |
 | `/motion/reset` | 받음 | `{"id"}`. 물체를 무작위 자리로 옮김. 회신은 `/motion/status`. 아래 [리셋](#리셋) 참고 |
 | `/motion/stop` | 받음 | `{"id"}`. id 가 달라도 실행 중이면 멈춤 |

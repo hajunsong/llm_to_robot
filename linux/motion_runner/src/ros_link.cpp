@@ -277,7 +277,9 @@ void RosLink::on_perception(const std::string& text) {
             (*out)[name] = {p[0].asDouble(), p[1].asDouble(), p[2].asDouble()};
         }
     }
-    cubes_->on_detection(v["stamp"].asDouble(), seen);
+    // "camera" 가 없으면 손목 카메라 (예전 인식 Node)
+    if (v["camera"].isString() && v["camera"].asString() == "fixed") cubes_->on_fixed(v["stamp"].asDouble(), seen);
+    else cubes_->on_detection(v["stamp"].asDouble(), seen);
 }
 
 void RosLink::on_frames(const std::string& text) {
