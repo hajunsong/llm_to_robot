@@ -35,6 +35,10 @@
     <default class="hole_wall">
       <geom type="box" condim="3" friction="0.6 0.01 0.001"/>
     </default>
+    <!-- 고정 카메라와 지지대의 모양. 부딪히지 않는다 -->
+    <default class="stand">
+      <geom type="box" contype="0" conaffinity="0" mass="0" rgba="0.45 0.45 0.48 1"/>
+    </default>
   </default>
 
   <worldbody>
@@ -82,5 +86,16 @@
 
     <!-- 전체 장면 확인용 고정 카메라 -->
     <camera name="overview" pos="1.6 -1.0 1.1" xyaxes="0.53 0.85 0 -0.4 0.25 0.88" fovy="45" resolution="640 480"/>
+    <!-- 인식에 쓰는 고정 카메라: 로봇 맞은편에서 테이블을 내려다본다. 틀 장면(table_frames.xml)과 같은 자리, 방향, 화각, 해상도.
+         위치를 바꾸면 motion_runner/config/runner.yaml 도 바꾼다 -->
+    <body name="fixed_camera" pos="1.35 0 1.0" xyaxes="0 1 0 -0.8 0 0.6">
+      <camera name="fixed_camera" fovy="42" resolution="1280 720"/>
+      <!-- 외형: 손목 D435 와 같은 90 x 25 x 25 mm 상자. 카메라 바로 뒤에 둔다 -->
+      <geom class="stand" size="0.045 0.0125 0.0125" pos="0 0 0.0135" rgba="0.75 0.75 0.78 1"/>
+      <geom class="stand" size="0.03 0.004 0.0005" pos="0 0 0.0008" rgba="0.05 0.05 0.05 1"/>
+    </body>
+    <geom class="stand" type="capsule" size="0.008" fromto="1.37 0 1.015 1.45 0 1.015"/>
+    <geom class="stand" type="capsule" size="0.012" fromto="1.45 0 0 1.45 0 1.015"/>
+    <geom class="stand" type="cylinder" size="0.09 0.006" pos="1.45 0 0.006"/>
   </worldbody>
 </mujoco>
