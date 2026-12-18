@@ -27,3 +27,9 @@ cross_ws/
 
 # 흐름 애니메이션의 gif (용량이 커서 올리지 않음, mp4 만 올림)
 docs/구성도_흐름*.gif
+
+# 두산 API 매뉴얼의 오프라인 사본과 그것으로 만든 PDF. 공식 홈페이지에서 내려받은 파일이 아니라
+# 사이트 내용을 모아 만든 것이므로 올리지 않는다 (사용자 지시 2026-12-18). reference/ 가 통째로 빠져 있지만 따로 적어 둔다
+reference/doosan_api_manual_GL013306/
+# 0단계 시험 폴더. manual/ 에 매뉴얼 본문을 옮긴 글이 들어 있다
+windows/llm_node/trial_drfl/
