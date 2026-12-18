@@ -1,6 +1,6 @@
 // 두산 컨트롤러(지금은 에뮬레이터)에 DRFL 로 직접 연결한다. 두산 ROS2 제어기(dsr_controller2)를 거치지 않는다.
 // 이동 명령과 정지를 보내고, 읽은 관절값을 /dsr01/joint_states 로 낸다. MuJoCo 팔은 그 값을 따라온다.
-// 그리퍼와 물체 옮기기는 backend_sim.cpp 와 같이 MuJoCo 쪽 토픽과 서비스를 쓴다.
+// 그리퍼와 물체 옮기기는 MuJoCo 쪽 토픽과 서비스를 쓴다.
 //
 // 2026-12-18 에 에뮬레이터 3.0.1 로 확인한 것:
 // - amovej, amovel 은 바로 돌아오고, 끝났는지는 check_motion() 으로 본다 (이동 중 2, 끝나면 0)
@@ -38,7 +38,7 @@ constexpr float kCondNone = -10000;    // DR_COND_NONE: 회전 속도는 제어�
 constexpr double kPosTolerance = 2;    // 도착 판정 [mm]
 constexpr double kAngleTolerance = 1;  // 도착 판정 [deg]
 constexpr double kFollowed = 0.05;     // 실제 관절이 다 왔다고 보는 차이 [deg]
-constexpr auto kJointPeriod = 10ms;    // 관절값을 내는 주기. 두산 제어기가 내던 것과 같다
+constexpr auto kJointPeriod = 10ms;    // 관절값을 내는 주기 (100 Hz)
 constexpr double kJump = 10;           // 한 주기에 이보다 크게 바뀐 관절값은 바로 믿지 않는다 [deg]
 constexpr const char* kJointTopic = "/dsr01/joint_states";
 

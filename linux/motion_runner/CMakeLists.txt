@@ -22,22 +22,21 @@ target_link_libraries(motion_runner_fake yaml-cpp)
 add_executable(layout_test tests/layout_test.cpp src/layout.cpp src/scene.cpp src/config.cpp)
 target_link_libraries(layout_test yaml-cpp)
 
-# ROS 2 와 dsr_msgs2 를 source 한 터미널에서는 시뮬레이션과 ROS2 연결이 들어간 실행기도 만든다
+# ROS 2 와 doosan-robot2 워크스페이스를 source 한 터미널에서는 DRFL 과 ROS2 연결이 들어간 실행기도 만든다.
+# DRFL(두산 C++ 라이브러리)은 doosan-robot2 의 dsr_common2 에 들어 있다. 정적 라이브러리와 Poco 를 함께 건다
 find_package(rclcpp QUIET)
-find_package(dsr_msgs2 QUIET)
-if(rclcpp_FOUND AND dsr_msgs2_FOUND)
+find_package(dsr_common2 QUIET)
+if(rclcpp_FOUND AND dsr_common2_FOUND)
   find_package(ament_cmake REQUIRED)
   find_package(std_msgs REQUIRED)
   find_package(sensor_msgs REQUIRED)
   find_package(mujoco_ros2_control_msgs REQUIRED)
   find_package(jsoncpp REQUIRED)
-  # DRFL(두산 C++ 라이브러리)은 doosan-robot2 의 dsr_common2 에 들어 있다. 정적 라이브러리와 Poco 를 함께 건다
-  find_package(dsr_common2 REQUIRED)
   get_target_property(DRFL_INCLUDE dsr_common2::drfl INTERFACE_INCLUDE_DIRECTORIES)
   get_target_property(DRFL_LIBS dsr_common2::drfl INTERFACE_LINK_LIBRARIES)
-  add_executable(motion_runner ${RUNNER_SOURCES} src/backend_sim.cpp src/backend_drfl.cpp src/ros_link.cpp src/frames.cpp)
+  add_executable(motion_runner ${RUNNER_SOURCES} src/backend_drfl.cpp src/ros_link.cpp src/frames.cpp)
   target_compile_definitions(motion_runner PRIVATE WITH_ROS)
   target_include_directories(motion_runner SYSTEM PRIVATE ${DRFL_INCLUDE})  # SYSTEM: 두산 헤더의 경고는 보지 않는다
-  ament_target_dependencies(motion_runner rclcpp std_msgs sensor_msgs dsr_msgs2 mujoco_ros2_control_msgs)
+  ament_target_dependencies(motion_runner rclcpp std_msgs sensor_msgs mujoco_ros2_control_msgs)
   target_link_libraries(motion_runner yaml-cpp JsonCpp::JsonCpp ${DRFL_LIBS})
 endif()

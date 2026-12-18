@@ -147,7 +147,7 @@ python3 tests/reset_test.py 10 3 # 큐브 장면의 시뮬레이션. 리셋 10�
 - 홈이나 관찰 자세로 가기 전에 손끝이 `travel_z` 보다 낮으면 먼저 곧게 올립니다. 그리퍼는 그대로 둡니다.
 - 그리퍼가 물체를 실제로 잡았는지는 확인하지 않습니다. 놓쳐도 `done` 이 됩니다.
 - `motion_runner` 자체가 강제 종료되면 로봇은 바로 멈추고 컨트롤러의 서보가 꺼집니다. 다시 띄우면 실행기가 서보를 켜고 제어권을 얻습니다. 조그 중이었어도 같습니다.
-- 다른 프로그램이 같은 컨트롤러의 제어권을 가져가면 실행기는 움직이는 명령을 보내지 않습니다. 예전 launch(`m1013_mujoco.launch.py`)와 함께 띄우지 않습니다.
+- 다른 프로그램이 같은 컨트롤러의 제어권을 가져가면 실행기는 움직이는 명령을 보내지 않습니다.
 - 같은 네트워크의 ROS2 Node 는 누구나 `/motion/request` 로 so 를 보낼 수 있고, so 는 내용을 검사할 수 없습니다. 그래서 so 를 돌리는 자식은 so 를 읽기 전에 파일(`/usr` 과 so 읽기만 가능), 네트워크, 새 프로세스를 쓰지 못하게 막고, 실행기가 열어 둔 소켓도 닫습니다. 로봇을 움직이는 것 자체는 막지 못합니다.
 
 ## 폴더
@@ -155,6 +155,6 @@ python3 tests/reset_test.py 10 3 # 큐브 장면의 시뮬레이션. 리셋 10�
 | 경로 | 내용 |
 |---|---|
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
-| `src/` | 실행기와 자식 프로세스. `backend_drfl.cpp` 가 DRFL 연결(기본값), `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`), `backend_sim.cpp` 는 두산 ROS2 서비스를 쓰던 예전 방식(`--robot sim`, `m1013_mujoco.launch.py` 와 함께) |
+| `src/` | 실행기와 자식 프로세스. `backend_drfl.cpp` 가 DRFL 연결(기본값), `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`) |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |
 | `tests/` | `run_fake.py`, `run_ros_fake.py`, `run_ros_frames.py`(로봇 없이), `frames_test.py`(틀 장면 리셋과 옮기기, 시뮬레이션 필요), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `robot_topics.py`(조그·관절 이동·정지·로봇 상태. `running` 을 주면 떠 있는 실행기로), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `fixed_camera_accuracy.py`(큐브 장면에서 고정 카메라로 잰 위치를 실제 값, 손목 카메라 값과 비교), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |

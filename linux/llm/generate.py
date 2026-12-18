@@ -6,7 +6,7 @@ robot/program_check.py 로 검사하고, 실패하면 오류를 돌려주며 다
 단, 없는 물체/위치 이름을 쓴 경우는 다시 생성하지 않고 바로 실패로 끝낸다
 (재생성하면 모델이 지시와 다른 물체로 바꿔 내기 때문). 수행할 수 없는 지시는
 모델이 cannot_do("이유") 한 줄로 답하고, 이때는 프로그램 파일을 만들지 않는다.
-결과는 generated/ 에 저장만 하고 실행하지 않는다 (실행: robot/run_program.py).
+결과는 generated/ 에 저장만 하고 실행하지 않는다. 지금은 모델 비교(저장소 최상위 eval/)에만 쓴다.
 
 사용:
   python3 llm/generate.py "pick red cube, place blue hole"
@@ -170,7 +170,7 @@ def main():
     path = out_dir / f"{stamp}_{safe_model}.py"
     path.write_text(f"# task: {args.task}\n# model: {args.model}\n{code}\n", encoding="utf-8")
     print(code)
-    print(f"\n저장: {path}\n실행: python3 robot/run_program.py {path.relative_to(ROOT)}")
+    print(f"\n저장: {path}")
     return 0
 
 
