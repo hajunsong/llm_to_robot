@@ -1,8 +1,6 @@
 """M1013 + 2F-85 + 손목 D435 MuJoCo 시뮬레이션. 두산 ROS2 제어기 없이 에뮬레이터와 MuJoCo 만 띄운다.
 
-m1013_mujoco.launch.py 에서 두산 제어기 쪽(ros2_control_node, dsr_controller2, joint_state_broadcaster,
-robot_state_publisher, RViz)을 뺀 것이다. 로봇 명령과 관절값은 실행기가 DRFL 로 에뮬레이터에 직접 연결해
-맡는다 (motion_runner --robot drfl).
+로봇 명령과 관절값은 실행기(motion_runner)가 DRFL 로 에뮬레이터에 직접 연결해 맡는다.
 
 동작 경로: motion_runner → (DRFL) → 에뮬레이터(Docker)
            motion_runner → /dsr01/joint_states → mujoco_bridge → MuJoCo 위치 제어기

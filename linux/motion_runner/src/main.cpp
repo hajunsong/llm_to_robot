@@ -33,7 +33,6 @@
 #include "so_file.h"
 #ifdef WITH_ROS
 #include "backend_drfl.h"
-#include "backend_sim.h"
 #include "ros_link.h"
 #endif
 
@@ -492,14 +491,13 @@ int main(int argc, char** argv) try {
     // 정지 처리는 여기서 하므로 rclcpp 의 신호 처리는 끈다
     rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
     const auto node = std::make_shared<rclcpp::Node>("motion_runner", "dsr01");
-    // drfl: 로봇 컨트롤러에 DRFL 로 직접 (기본값). sim: 두산 ROS2 제어기의 서비스로 (예전 방식). fake: 로봇 없이
+    // drfl: 로봇 컨트롤러에 DRFL 로 직접 (기본값). fake: 로봇 없이
     const std::string robot_mode = option(argc, argv, "--robot", "drfl");
-    if (robot_mode == "sim") robot = make_sim_backend(node, cfg.tcp_offset_z, cfg.joint_topic);
-    else if (robot_mode == "drfl")
+    if (robot_mode == "drfl")
         robot = make_drfl_backend(node, cfg.tcp_offset_z, cfg.joint_topic, option(argc, argv, "--drfl-host", "127.0.0.1"),
                                   std::stoi(option(argc, argv, "--drfl-port", "12345")));
     else if (robot_mode == "fake") robot = make_fake_backend(fake_move_time);
-    else throw std::runtime_error("--robot 은 sim, drfl, fake 가운데 하나");
+    else throw std::runtime_error("--robot 은 drfl, fake 가운데 하나");
     // frames: 틀 장면을 카메라 두 대로 (기본값). cubes: 큐브 장면을 카메라로. fixed: 큐브 장면을 설정 파일의 고정 좌표로
     std::string scene_mode = option(argc, argv, "--scene", "frames");
     if (scene_mode == "camera") scene_mode = "cubes";  // 예전 이름
@@ -514,8 +512,7 @@ int main(int argc, char** argv) try {
                  option(argc, argv, "--observe-file",
                         g_exe_dir.parent_path() / (use_frames ? "config/observe_joints_frames.json" : "config/observe_joints.json")));
     g_link = &link;
-    // 두산 ROS2 제어기를 거칠 때는 GUI 가 조그·이동·정지를 두산 서비스로 직접 보낸다
-    if (robot_mode != "sim") link.attach_robot(robot.get());
+    link.attach_robot(robot.get());
 #else
     robot = make_fake_backend(fake_move_time);
 #endif

@@ -2,7 +2,6 @@
 
 자식 강제 종료(kill -9)와 stop 명령을 각각 시험하고, 그 뒤 같은 실행기로 정상 이동이 되는지 본다.
 """
-import os
 import subprocess
 import threading
 import time
@@ -24,8 +23,7 @@ spinner.start()
 
 so = subprocess.run([ROOT / "build_motion.sh", ROOT / "tests/long_move.cpp"], check=True, capture_output=True,
                     text=True).stdout.strip()
-# MOTION_ROBOT=sim 이면 예전 방식(sim/launch/m1013_mujoco.launch.py, 두산 ROS2 제어기)으로 시험한다
-p = subprocess.Popen([ROOT / "build/motion_runner", "--scene", "fixed", "--robot", os.environ.get("MOTION_ROBOT", "drfl")],
+p = subprocess.Popen([ROOT / "build/motion_runner", "--scene", "fixed"],
                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
 
 
