@@ -18,3 +18,4 @@ limits:
   linear_speed: 250  # mm/s
   joint_speed: 60    # deg/s
   home: [0, 0, 90, 0, 90, 0]  # movej 로 갈 수 있는 자세 [deg]
+  home_tip: [559.0, 34.5, 495.2, 0, 180, 0]  # 홈 자세의 손끝 자세. DRFL 모의 실행이 쓴다 (심PC 가 2026-12-18 에 잰 값)
