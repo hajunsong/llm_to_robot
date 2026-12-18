@@ -85,3 +85,6 @@ ArmPose arm_pose(const std::array<double, 6>& rad);
 
 // 관찰 자세 [deg] 로 써도 되면 빈 문자열, 아니면 이유. 홈에서 그 자세까지의 관절 경로도 본다
 std::string check_observe(const Config& cfg, const std::array<double, 6>& deg);
+// from 에서 deg 로 관절 이동을 해도 되면 빈 문자열, 아니면 이유 [deg]. 관절 한계와, 가는 동안의 높이를 본다
+std::string check_joint_path(const Config& cfg, const std::array<double, 6>& from, const std::array<double, 6>& deg,
+                             const std::string& from_name);

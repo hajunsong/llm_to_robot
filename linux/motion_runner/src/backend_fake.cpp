@@ -11,10 +11,12 @@ namespace {
 class FakeBackend : public Backend {
 public:
     explicit FakeBackend(double move_time) : move_time_(move_time) {}
-    int movej(const double*, double, double, const KeepGoing& ok) override {
+    int movej(const double* j, double, double, const KeepGoing& ok) override {
         const double home[3] = {559, 34.5, 495};
         std::copy(home, home + 3, tip_);
-        return wait(ok);
+        if (const int r = wait(ok)) return r;
+        std::copy(j, j + 6, joints_);
+        return 0;
     }
     int movel(const double* p, double, double, const KeepGoing& ok) override {
         if (p[2] == 599) {
@@ -33,7 +35,18 @@ public:
         std::copy(tip_, tip_ + 3, xyz);
         return true;
     }
-    void stop() override { std::printf("STOP\n"); }
+    bool stop() override {
+        std::printf("STOP\n");
+        return true;
+    }
+    bool joints(double* deg) override {
+        std::copy(joints_, joints_ + 6, deg);
+        return true;
+    }
+    bool jog_start(int axis, int reference, double speed) override {
+        std::printf("JOG axis=%d reference=%d speed=%g\n", axis, reference, speed);
+        return true;
+    }
 
 private:
     int wait(const KeepGoing& ok) {
@@ -46,6 +59,7 @@ private:
     }
     double move_time_;
     double tip_[3] = {0, 0, 1000};
+    double joints_[6] = {0, 0, 0, 0, 0, 0};
 };
 
 }  // namespace

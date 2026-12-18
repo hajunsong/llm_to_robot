@@ -32,6 +32,7 @@
 #include "scene.h"
 #include "so_file.h"
 #ifdef WITH_ROS
+#include "backend_drfl.h"
 #include "backend_sim.h"
 #include "ros_link.h"
 #endif
@@ -123,6 +124,54 @@ bool go_observe(Backend& robot, const Config& cfg, const KeepGoing& ok) {
     if (lift_if_low(robot, cfg, ok) == 0 && robot.movej(cfg.observe.data(), speed, speed, ok) == 0) return true;
     if (!ok()) robot.stop();
     return false;
+}
+
+// GUI 의 "관찰 자세로 이동": 지금 자세에서 주어진 관절 자세로 간다. 손끝이 낮으면 먼저 곧게 올린다
+Result move_joint(Backend& robot, const Config& cfg, const MoveJointRequest& req) {
+    std::string stop;
+    const KeepGoing ok = [&] {
+        if (stop.empty()) stop = stop_reason();
+        return stop.empty();
+    };
+    const auto fail = [&](const std::string& why) {
+        if (!stop.empty()) robot.stop();
+        return Result{"failed", stop.empty() ? why : stop};
+    };
+    robot.error.clear();
+    const double max = cfg.limits.joint_speed;
+    if (!(req.speed > 0 && req.speed <= max))
+        return fail("제한: 관절 속도가 범위 0~" + std::to_string(int(max)) + " deg/s 밖");
+    std::array<double, 6> now;
+    // 올리기 전에 한 번 봐서, 갈 수 없는 목표면 움직이지 않는다
+    if (const std::string why = check_joint_path(cfg, req.joints, req.joints, ""); !why.empty()) return fail(why);
+    if (lift_if_low(robot, cfg, ok) != 0) return fail("올리지 못함: " + robot.error);
+    if (!robot.joints(now.data())) return fail("현재 관절값을 읽지 못함");
+    if (const std::string why = check_joint_path(cfg, now, req.joints, "지금 자세"); !why.empty()) return fail(why);
+    if (robot.movej(req.joints.data(), req.speed, req.speed, ok) != 0) return fail(robot.error);
+    return {"done", ""};
+}
+
+// 조그: GUI 가 신호를 보내는 동안만 움직인다. 높이·범위 제한은 걸지 않는다 (사용자 결정 2026-12-17)
+Result jog(Backend& robot, RosLink& link, const JogRequest& req) {
+    constexpr double kSilent = 0.2;  // 신호가 이만큼 끊기면 멈춘다 [s]
+    robot.error.clear();
+    std::printf("JOG_START axis=%d reference=%d speed=%g\n", req.axis, req.reference, req.speed);
+    if (!robot.jog_start(req.axis, req.reference, req.speed)) return {"failed", robot.error};
+    std::string why;
+    while (why.empty()) {
+        why = stop_reason();  // ROS2 에서 온 것도 여기서 받는다
+        if (!why.empty()) break;
+        if (link.jog_released()) why = "released";
+        else if (link.jog_silent() > kSilent) why = "조그 신호가 끊김";
+        else if (!robot.connected()) why = "로봇 컨트롤러와 연결이 끊김";
+        else {
+            robot.jog_keep();  // 이 신호가 끊기면 컨트롤러도 약 0.5초 뒤 스스로 멈춘다
+            usleep(10000);
+        }
+    }
+    const bool stopped = robot.stop();
+    std::printf("JOG_END %s\n", why.c_str());
+    return {stopped && why != "로봇 컨트롤러와 연결이 끊김" ? "done" : "failed", why};
 }
 
 // 이 뒤에 찍은 인식 결과가 올 때까지 기다린다. 빈 문자열이면 성공
@@ -443,8 +492,14 @@ int main(int argc, char** argv) try {
     // 정지 처리는 여기서 하므로 rclcpp 의 신호 처리는 끈다
     rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
     const auto node = std::make_shared<rclcpp::Node>("motion_runner", "dsr01");
-    if (option(argc, argv, "--robot", "sim") == "sim") robot = make_sim_backend(node, cfg.tcp_offset_z, cfg.joint_topic);
-    else robot = make_fake_backend(fake_move_time);
+    // drfl: 로봇 컨트롤러에 DRFL 로 직접 (기본값). sim: 두산 ROS2 제어기의 서비스로 (예전 방식). fake: 로봇 없이
+    const std::string robot_mode = option(argc, argv, "--robot", "drfl");
+    if (robot_mode == "sim") robot = make_sim_backend(node, cfg.tcp_offset_z, cfg.joint_topic);
+    else if (robot_mode == "drfl")
+        robot = make_drfl_backend(node, cfg.tcp_offset_z, cfg.joint_topic, option(argc, argv, "--drfl-host", "127.0.0.1"),
+                                  std::stoi(option(argc, argv, "--drfl-port", "12345")));
+    else if (robot_mode == "fake") robot = make_fake_backend(fake_move_time);
+    else throw std::runtime_error("--robot 은 sim, drfl, fake 가운데 하나");
     // cubes: 큐브 장면을 카메라로. frames: 틀 장면을 카메라 두 대로. fixed: 큐브 장면을 설정 파일의 고정 좌표로
     std::string scene_mode = option(argc, argv, "--scene", "cubes");
     if (scene_mode == "camera") scene_mode = "cubes";  // 예전 이름
@@ -459,6 +514,8 @@ int main(int argc, char** argv) try {
                  option(argc, argv, "--observe-file",
                         g_exe_dir.parent_path() / (use_frames ? "config/observe_joints_frames.json" : "config/observe_joints.json")));
     g_link = &link;
+    // 두산 ROS2 제어기를 거칠 때는 GUI 가 조그·이동·정지를 두산 서비스로 직접 보낸다
+    if (robot_mode != "sim") link.attach_robot(robot.get());
 #else
     robot = make_fake_backend(fake_move_time);
 #endif
@@ -505,8 +562,8 @@ int main(int argc, char** argv) try {
         // 저장된 자세로 못 가더라도 계속 떠 있어야 자세를 다시 바꿀 수 있다
         if (!go_observe(*robot, cfg, [] { return stop_reason().empty(); }))
             std::printf("ERROR 관찰 자세로 가지 못함: %s\n", robot->error.c_str());
-        link.set_busy(false);
     }
+    link.set_busy(false);
 #endif
     std::printf("READY pid=%d\n", getpid());
     while (!g_quit) {
@@ -529,6 +586,20 @@ int main(int argc, char** argv) try {
                 report(so, r);
                 r.state = r.state == "ok" ? "done" : "failed";
             }
+            link.status(req->id, r.state, r.detail);
+            link.set_busy(false);
+            continue;
+        }
+        if (const auto req = link.take_move()) {
+            link.status(req->id, "running", "");
+            const Result r = move_joint(*robot, cfg, *req);
+            link.status(req->id, r.state, r.detail);
+            link.set_busy(false);
+            continue;
+        }
+        if (const auto req = link.take_jog()) {
+            const Result r = jog(*robot, link, *req);
+            link.end_jog();
             link.status(req->id, r.state, r.detail);
             link.set_busy(false);
             continue;
@@ -559,6 +630,7 @@ int main(int argc, char** argv) try {
     }
 #ifdef WITH_ROS
     usleep(300000);  // 마지막 상태가 나갈 시간
+    link.detach_robot();
     robot.reset();
     rclcpp::shutdown();
 #endif

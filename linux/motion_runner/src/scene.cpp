@@ -73,7 +73,8 @@ ArmPose arm_pose(const std::array<double, 6>& rad) {
     return out;
 }
 
-std::string check_observe(const Config& cfg, const std::array<double, 6>& deg) {
+std::string check_joint_path(const Config& cfg, const std::array<double, 6>& from, const std::array<double, 6>& deg,
+                             const std::string& from_name) {
     constexpr double limit[6] = {360, 360, 160, 360, 360, 360};  // M1013 관절 한계 [deg]
     constexpr double kFlange = 121;                              // link_5 → 플랜지 [mm]
     for (int i = 0; i < 6; ++i)
@@ -82,8 +83,7 @@ std::string check_observe(const Config& cfg, const std::array<double, 6>& deg) {
     const double min_z = cfg.limits.travel_z;
     for (int step = 0; step <= 100; ++step) {
         std::array<double, 6> rad;
-        for (int i = 0; i < 6; ++i)
-            rad[i] = (cfg.home[i] + (deg[i] - cfg.home[i]) * step / 100) * M_PI / 180;
+        for (int i = 0; i < 6; ++i) rad[i] = (from[i] + (deg[i] - from[i]) * step / 100) * M_PI / 180;
         const ArmPose arm = arm_pose(rad);
         const std::pair<const char*, double> heights[] = {{"손끝", arm.at({0, -(kFlange + cfg.tcp_offset_z), 0})[2]},
                                                           {"카메라", arm.at(cfg.camera_in_link5)[2]},
@@ -91,10 +91,14 @@ std::string check_observe(const Config& cfg, const std::array<double, 6>& deg) {
                                                           {"팔꿈치", arm.elbow[2]}};
         for (const auto& [name, z] : heights)
             if (!(z >= min_z))
-                return std::string(step == 100 ? "" : "홈에서 가는 도중 ") + name + " 높이가 " +
+                return (step == 100 || from_name.empty() ? "" : from_name + "에서 가는 도중 ") + name + " 높이가 " +
                        std::to_string(int(std::lround(z))) + " mm (최소 " + std::to_string(int(min_z)) + " mm)";
     }
     return "";
+}
+
+std::string check_observe(const Config& cfg, const std::array<double, 6>& deg) {
+    return check_joint_path(cfg, cfg.home, deg, "홈");
 }
 
 void SceneTracker::on_joints(double stamp, const std::array<double, 6>& rad) {

@@ -2,6 +2,8 @@
 
 모델PC 가 빌드한 동작 so 를 ROS2 로 받아, 계속 떠 있는 실행기가 읽어 실행합니다. 빌드는 모델PC 에서 합니다. 지금은 시뮬레이션에서만 씁니다. 실기에 연결되어 있으면 시작하지 않습니다.
 
+로봇에는 DRFL(두산 C++ 라이브러리)로 직접 연결합니다. 이동 명령과 정지를 보내고, 읽은 관절값을 `/dsr01/joint_states` 로 냅니다. 두산 ROS2 제어기(`dsr_controller2`)는 쓰지 않습니다.
+
 ```text
 모델PC ── /motion/request ──▶ motion_runner (계속 떠 있음, 로봇 연결과 제한을 가짐)
        ◀── /motion/status ──      │  so 형식 확인 → so 하나마다 새로 띄움
@@ -9,7 +11,7 @@
                                          movej/movel/gripper/locate 는 소켓으로 motion_runner 에 요청
 ```
 
-so 가 죽거나 끝나지 않아도 `motion_runner` 는 살아 있고, 이동 중이었다면 `move_stop` 으로 로봇을 멈춥니다.
+so 가 죽거나 끝나지 않아도 `motion_runner` 는 살아 있고, 이동 중이었다면 로봇을 멈춥니다.
 
 ## 빌드와 실행
 
@@ -22,9 +24,10 @@ cmake -S . -B build && cmake --build build
 python3 tests/run_fake.py        # so 실행, 제한 (ROS 없이도 빌드되고 돈다)
 python3 tests/run_ros_fake.py    # /motion/* 토픽 약속
 python3 tests/run_ros_frames.py  # 틀 장면의 약속 (expect, 두 카메라 비교, 회전각)
+python3 tests/robot_topics.py    # 조그, 관절 이동, 정지, 로봇 상태 토픽
 
 # 시뮬레이션. 터미널을 나눠 차례로 띄운다
-ros2 launch ../sim/launch/m1013_mujoco.launch.py
+ros2 launch ../sim/launch/m1013_drfl.launch.py   # 에뮬레이터와 MuJoCo. 두산 ROS2 제어기는 띄우지 않는다
 python3 ../perception/perception_node.py
 ./build/motion_runner            # --scene frames: 틀 장면 (launch 에 scene:=frames, 인식 Node 에 --scene frames)
                                  # --scene fixed: 인식 대신 ../config/objects.yaml 의 고정 좌표
@@ -59,6 +62,24 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 | `/motion/observe` | 보냄 | `{"joints", "id", "error"}`. 지금 쓰는 관찰 자세와 마지막 요청의 결과. transient_local, depth 1 |
 
 `stage` 는 실행을 시작할 때 `running`, 끝날 때 `done` / `failed` / `busy` 가운데 하나입니다.
+
+### 로봇 상태, 조그, 관절 이동, 정지
+
+GUI 의 조그·"관찰 자세로 이동"·정지도 실행기를 거칩니다. `/motion/jog` 만 best_effort 입니다.
+
+| 토픽 | 방향 | 내용 |
+|---|---|---|
+| `/motion/robot` | 보냄 | `{"virtual", "connected", "state"}`. 0.5초마다, `state` 가 바뀌면 바로. `state` 는 `idle`, `busy`(so 실행, 리셋, 시작할 때 관찰 자세로 가는 중), `move`, `jog` |
+| `/motion/move_joint` | 받음 | `{"id", "joints", "speed"}` (deg, deg/s). 회신은 `/motion/status` 의 `running` 뒤 `done` / `failed` / `busy` |
+| `/motion/jog` | 받음 | `{"id", "axis", "reference", "speed"}`. 누르는 동안 같은 `id` 로 되풀이해서 보냄. `speed` [%] 의 부호가 방향 |
+| `/motion/stopped` | 보냄 | `{"id", "ok"}`. `/motion/stop` 의 회신. 로봇에 정지를 보냈으면 `ok` 가 `true` |
+| `/dsr01/joint_states` | 보냄 | `sensor_msgs/JointState`, `joint_1`~`joint_6`, rad. 100 Hz. GUI 와 MuJoCo 가 받음 |
+
+- 실행기는 `/motion/robot` 의 `connected` 를, 컨트롤러와의 연결이 끊겼거나 제어권을 잃었거나 명령 처리가 2초 넘게 멈췄을 때 `false` 로 냅니다. 실행기가 죽으면 이 토픽과 관절값이 모두 끊기고 MuJoCo 의 팔은 그 자리에 멈춥니다.
+- 관절 이동은 속도(`joint_speed` 이하), 관절 한계, 지금 자세에서 목표까지 가는 동안의 높이(손끝·카메라·손목·팔꿈치가 `travel_z` 이상)를 확인합니다. 손끝이 `travel_z` 보다 낮으면 먼저 곧게 올린 뒤 이동합니다.
+- 조그는 `speed` 가 0 인 신호가 오거나 신호가 200 ms 끊기면 멈추고, 끝날 때 `/motion/status` 로 `done` 이나 `failed` 를 한 번 보냅니다(`running` 은 보내지 않음). 끝난 `id` 로 늦게 온 신호는 무시합니다. `axis` 는 0~11(관절 1~6, x, y, z, rx, ry, rz), `reference` 는 0(베이스)~2 입니다. 높이·범위 제한은 걸지 않습니다. 관절 한계에서 스스로 멈춘 것은 따로 알리지 않습니다.
+- `/motion/stop` 은 쉬는 중에도 로봇에 정지를 보냅니다. 기억해 두지 않으므로 다음 요청에는 영향이 없습니다.
+- 관절 이동과 조그는 쉬는 중일 때만 받고, 아니면 `busy` 로 답합니다.
 
 받은 so 는 x86-64 공유 라이브러리인지, 잘리지 않았는지 확인하고 `build/so/received.so` 로 저장합니다(다음에 받으면 덮어씀). 잘못됐으면 로봇을 움직이지 않고 `failed` 를 보냅니다. so 는 glibc 2.39 이하에 맞추고, 다른 라이브러리는 `/usr` 아래 있는 것만 쓸 수 있습니다.
 
@@ -113,13 +134,15 @@ python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 
 
 ## 알아 둘 것
 
-- 두산 이동 서비스는 닿지 않는 좌표나 관절 한계를 넘는 명령을 거부해도 `success=True` 를 돌려줍니다. 그래서 이동 뒤에 현재 위치를 읽어 도착했는지 확인합니다(2mm, 1도).
+- 컨트롤러는 닿지 않는 좌표나 관절 한계를 넘는 명령을 받아도 성공으로 답하고 움직이지 않습니다. 그래서 이동 뒤에 현재 위치를 읽어 도착했는지 확인합니다(2mm, 1도). 컨트롤러가 알려 준 이유는 실패 문구 뒤에 붙습니다.
+- 관절값은 100 Hz 로 나가지만 에뮬레이터의 값은 약 0.1초마다 바뀝니다. MuJoCo 의 관절 제어 값은 이 주기에 맞춘 것입니다.
 - MuJoCo 팔은 관절마다 초당 약 15도까지만 낼 수 있어 에뮬레이터보다 늦게 옵니다. 그래서 이동마다 MuJoCo 의 관절이 다 올 때까지 기다립니다. 1초 동안 가까워지지 않고 1도 넘게 남아 있으면 막힌 것으로 보고 실패로 끝냅니다.
 - 그리퍼를 움직이기 전 0.5초, 움직인 뒤 4초를 기다립니다. 손끝 → 플랜지 변환도 실행기가 합니다. 그리퍼가 아래를 향한 자세에서만 맞습니다.
 - 이동 제한(범위, 높이, 속도, 가속도)은 `config/runner.yaml` 의 `limits` 이고 시뮬레이션용 값입니다. 벗어나면 움직이지 않고 실패로 끝납니다. `movej` 는 홈 자세로만, `movel` 은 그리퍼가 아래를 향한 자세(회전각 -90~90, 180, 0)로만 갈 수 있습니다.
 - 홈이나 관찰 자세로 가기 전에 손끝이 `travel_z` 보다 낮으면 먼저 곧게 올립니다. 그리퍼는 그대로 둡니다.
 - 그리퍼가 물체를 실제로 잡았는지는 확인하지 않습니다. 놓쳐도 `done` 이 됩니다.
-- `motion_runner` 자체가 강제 종료되면 진행 중이던 이동 하나는 끝까지 갑니다.
+- `motion_runner` 자체가 강제 종료되면 로봇은 바로 멈추고 컨트롤러의 서보가 꺼집니다. 다시 띄우면 실행기가 서보를 켜고 제어권을 얻습니다. 조그 중이었어도 같습니다.
+- 다른 프로그램이 같은 컨트롤러의 제어권을 가져가면 실행기는 움직이는 명령을 보내지 않습니다. 예전 launch(`m1013_mujoco.launch.py`)와 함께 띄우지 않습니다.
 - 같은 네트워크의 ROS2 Node 는 누구나 `/motion/request` 로 so 를 보낼 수 있고, so 는 내용을 검사할 수 없습니다. 그래서 so 를 돌리는 자식은 so 를 읽기 전에 파일(`/usr` 과 so 읽기만 가능), 네트워크, 새 프로세스를 쓰지 못하게 막고, 실행기가 열어 둔 소켓도 닫습니다. 로봇을 움직이는 것 자체는 막지 못합니다.
 
 ## 폴더
@@ -127,6 +150,6 @@ python3 tests/reset_test.py 10 3 # 시뮬레이션. 리셋 10번, 그 가운데 
 | 경로 | 내용 |
 |---|---|
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
-| `src/` | 실행기와 자식 프로세스. `backend_sim.cpp` 가 시뮬레이션, `backend_fake.cpp` 가 호출만 찍는 가짜 |
+| `src/` | 실행기와 자식 프로세스. `backend_drfl.cpp` 가 DRFL 연결(기본값), `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`), `backend_sim.cpp` 는 두산 ROS2 서비스를 쓰던 예전 방식(`--robot sim`, `m1013_mujoco.launch.py` 와 함께) |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |
-| `tests/` | `run_fake.py`, `run_ros_fake.py`, `run_ros_frames.py`(로봇 없이), `frames_test.py`(틀 장면 리셋과 옮기기, 시뮬레이션 필요), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |
+| `tests/` | `run_fake.py`, `run_ros_fake.py`, `run_ros_frames.py`(로봇 없이), `frames_test.py`(틀 장면 리셋과 옮기기, 시뮬레이션 필요), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `robot_topics.py`(조그·관절 이동·정지·로봇 상태. `running` 을 주면 떠 있는 실행기로), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |

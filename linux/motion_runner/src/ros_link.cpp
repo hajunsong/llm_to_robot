@@ -1,5 +1,6 @@
 #include "ros_link.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -76,10 +77,7 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* cubes, 
                                                   [this](const String& m) { on_request(m.data, false); });
     reset_ = node_->create_subscription<String>("/motion/reset", qos,
                                                 [this](const String& m) { on_request(m.data, true); });
-    stop_ = node_->create_subscription<String>("/motion/stop", qos, [this](const String&) {
-        // 늦게 도착했거나 id 가 다른 정지 요청이라도 멈추는 쪽이 안전하다
-        if (busy_) stop_requested_ = true;
-    });
+    stop_ = node_->create_subscription<String>("/motion/stop", qos, [this](const String& m) { on_stop(m.data); });
 
     observe_ = node_->create_publisher<String>("/motion/observe", rclcpp::QoS(1).reliable().transient_local());
     set_observe_ = node_->create_subscription<String>("/motion/set_observe", qos,
@@ -116,7 +114,152 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* cubes, 
         });
 }
 
+RosLink::~RosLink() { detach_robot(); }
+
+void RosLink::detach_robot() {
+    quit_ = true;
+    if (reporter_.joinable()) reporter_.join();
+    move_.reset();
+    jog_.reset();
+    robot_ = nullptr;
+}
+
+void RosLink::attach_robot(Backend* robot) {
+    robot_ = robot;
+    const auto qos = rclcpp::QoS(10).reliable();
+    robot_state_ = node_->create_publisher<String>("/motion/robot", qos);
+    stopped_ = node_->create_publisher<String>("/motion/stopped", qos);
+    move_ = node_->create_subscription<String>("/motion/move_joint", qos, [this](const String& m) { on_move(m.data); });
+    jog_ = node_->create_subscription<String>("/motion/jog", rclcpp::QoS(10).best_effort(),
+                                              [this](const String& m) { on_jog(m.data); });
+    polled_ = Clock::now().time_since_epoch().count();
+    reporter_ = std::thread([this] {
+        for (int tick = 0; !quit_; ++tick, std::this_thread::sleep_for(std::chrono::milliseconds(50)))
+            if (tick % 10 == 0) publish_robot();
+    });
+}
+
+// 명령 처리 루프가 멈춰도 이 스레드는 살아 있을 수 있다. 그때는 connected 를 false 로 내 GUI 가 알게 한다
+void RosLink::publish_robot() {
+    const std::lock_guard<std::mutex> lock(state_mutex_);
+    const auto idle = Clock::now().time_since_epoch() - Clock::duration(polled_.load());
+    Json::Value v;
+    v["virtual"] = robot_->is_virtual();
+    v["connected"] = robot_->connected() && idle < std::chrono::seconds(2);
+    v["state"] = state_;
+    String m;
+    m.data = to_text(v);
+    robot_state_->publish(m);
+}
+
+void RosLink::set_state(const char* state) {
+    {
+        const std::lock_guard<std::mutex> lock(state_mutex_);
+        if (state_ == state) return;
+        state_ = state;
+    }
+    if (robot_) publish_robot();  // 다음 주기를 기다리지 않고 바로 알린다
+}
+
+void RosLink::set_busy(bool busy) {
+    busy_ = busy;
+    set_state(busy ? "busy" : "idle");
+}
+
+bool RosLink::begin(const std::string& id, const char* state) {
+    if (busy_) {
+        status(id, "busy", "다른 요청을 처리하는 중");
+        return false;
+    }
+    busy_ = true;
+    stop_requested_ = false;
+    set_state(state);
+    return true;
+}
+
+void RosLink::on_stop(const std::string& text) {
+    // 늦게 도착했거나 id 가 다른 정지 요청이라도 멈추는 쪽이 안전하다
+    if (busy_) stop_requested_ = true;
+    if (!robot_) return;
+    // 쉬는 중이어도 로봇에 정지를 보낸다. 기억해 두지 않으므로 다음 요청에는 영향이 없다
+    Json::Value v, reply;
+    reply["id"] = parse(text, v) && v["id"].isString() ? clean(v["id"].asString(), 100) : "";
+    reply["ok"] = robot_->stop();
+    String m;
+    m.data = to_text(reply);
+    stopped_->publish(m);
+    std::printf("STOPPED %s\n", m.data.c_str());
+}
+
+void RosLink::on_move(const std::string& text) {
+    Json::Value v;
+    if (!parse(text, v) || !v["id"].isString() || v["id"].asString().empty() || v["id"].asString().size() > 100) {
+        std::printf("ERROR 형식이 잘못된 관절 이동 요청을 무시함\n");
+        return;
+    }
+    const std::string id = clean(v["id"].asString());
+    if (!seen_.insert(id).second) return;
+    MoveJointRequest req{id, {}, 0};
+    const Json::Value& j = v["joints"];
+    bool ok = j.isArray() && j.size() == 6 && v["speed"].isNumeric() && std::isfinite(v["speed"].asDouble());
+    for (int i = 0; ok && i < 6; ++i) {
+        ok = j[i].isNumeric() && std::isfinite(j[i].asDouble());
+        if (ok) req.joints[i] = j[i].asDouble();
+    }
+    if (!ok) return status(id, "failed", "joints 는 숫자 6개, speed 는 숫자여야 함");
+    req.speed = v["speed"].asDouble();
+    if (begin(id, "move")) waiting_move_ = req;
+}
+
+void RosLink::on_jog(const std::string& text) {
+    Json::Value v;
+    if (!parse(text, v) || !v["id"].isString() || v["id"].asString().empty() || v["id"].asString().size() > 100 ||
+        !v["speed"].isNumeric())
+        return;
+    const std::string id = clean(v["id"].asString());
+    const double speed = v["speed"].asDouble();
+    if (id == jog_id_) {  // 누르고 있는 동안 되풀이해서 온다
+        if (speed == 0) jog_released_ = true;
+        else jog_seen_ = Clock::now();
+        return;
+    }
+    // 끝난 조그의 신호가 늦게 왔거나, 시작한 적 없는 조그를 뗐다
+    if (speed == 0 || std::find(jog_ended_.begin(), jog_ended_.end(), id) != jog_ended_.end()) return;
+    jog_ended_.push_back(id);  // 아래에서 거부하면 같은 id 에는 다시 답하지 않는다
+    if (jog_ended_.size() > 100) jog_ended_.pop_front();
+    if (!v["axis"].isInt() || v["axis"].asInt() < 0 || v["axis"].asInt() > 11 || !v["reference"].isInt() ||
+        v["reference"].asInt() < 0 || v["reference"].asInt() > 2 || !(std::abs(speed) <= 100))
+        return status(id, "failed", "axis 는 0~11, reference 는 0~2, speed 는 -100~100 이어야 함");
+    if (!begin(id, "jog")) return;
+    jog_ended_.pop_back();
+    jog_id_ = id;
+    jog_released_ = false;
+    jog_seen_ = Clock::now();
+    waiting_jog_ = JogRequest{id, v["axis"].asInt(), v["reference"].asInt(), speed};
+}
+
+std::optional<MoveJointRequest> RosLink::take_move() {
+    auto r = std::move(waiting_move_);
+    waiting_move_.reset();
+    return r;
+}
+
+std::optional<JogRequest> RosLink::take_jog() {
+    auto r = std::move(waiting_jog_);
+    waiting_jog_.reset();
+    return r;
+}
+
+double RosLink::jog_silent() const { return std::chrono::duration<double>(Clock::now() - jog_seen_).count(); }
+
+void RosLink::end_jog() {
+    jog_ended_.push_back(jog_id_);
+    if (jog_ended_.size() > 100) jog_ended_.pop_front();
+    jog_id_.clear();
+}
+
 void RosLink::poll() {
+    polled_ = Clock::now().time_since_epoch().count();
     rclcpp::spin_some(node_);
     if (tracker_ && tracker_->take_changed()) publish_scene();
 }
@@ -286,9 +429,7 @@ void RosLink::on_request(const std::string& text, bool reset) {
         for (const std::string& name : v["expect"].getMemberNames())
             if (!read_slots(v["expect"][name], (*expect)[name])) return status(id, "failed", "expect 의 형식이 잘못됨");
     }
-    if (busy_) return status(id, "busy", "다른 요청을 처리하는 중");
-    busy_ = true;
-    stop_requested_ = false;
+    if (!begin(id, "busy")) return;
     waiting_ = MotionRequest{id, reset ? "" : v["so"].asString(), expect, reset};
 }
 

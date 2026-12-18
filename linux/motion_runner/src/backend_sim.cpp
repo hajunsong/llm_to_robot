@@ -155,15 +155,17 @@ public:
         return false;
     }
 
-    void stop() override {
+    bool stop() override {
         auto req = std::make_shared<srv::MoveStop::Request>();
         req->stop_mode = kQuickStop;
         auto future = stop_->async_send_request(req);
         const bool answered = rclcpp::spin_until_future_complete(node_, future, 3s) == rclcpp::FutureReturnCode::SUCCESS;
-        std::printf("STOP move_stop %s\n", answered ? (future.get()->success ? "성공" : "실패") : "응답 없음");
+        const bool sent = answered && future.get()->success;  // get() 은 한 번만 부를 수 있다
+        std::printf("STOP move_stop %s\n", answered ? (sent ? "성공" : "실패") : "응답 없음");
         // 보내 둔 이동 명령이 끝날 때까지 기다려야 다음 so 와 섞이지 않는다
         for (int i = 0; moving_ && i < 100; ++i) spin(50ms);
         if (moving_) std::printf("STOP 이동 명령이 아직 끝나지 않음\n");
+        return sent;
     }
 
 private:

@@ -25,8 +25,20 @@ public:
         error = "시뮬레이션에서만 됨";
         return false;
     }
-    // 동작 중이면 로봇을 멈춘다
-    virtual void stop() = 0;
+    // 로봇에 정지를 보낸다. 쉬는 중에 불러도 된다. 보냈으면 true
+    virtual bool stop() = 0;
+    // 지금 관절값 [deg]
+    virtual bool joints(double*) { return false; }
+    // 조그를 시작한다. axis, reference 는 두산의 JOG_AXIS, MOVE_REFERENCE. speed [%] 의 부호가 방향.
+    // 시작한 뒤 jog_keep() 을 계속 불러야 움직이고, 멈출 때는 stop() 을 부른다
+    virtual bool jog_start(int, int, double) {
+        error = "이 연결에서는 조그를 할 수 없음";
+        return false;
+    }
+    virtual void jog_keep() {}
+    // 로봇 컨트롤러와 연결되어 있고 제어권이 있는지, 가상 로봇인지. /motion/robot 을 내는 스레드에서도 부른다
+    virtual bool connected() { return true; }
+    virtual bool is_virtual() { return true; }
 
     std::string error;
 };

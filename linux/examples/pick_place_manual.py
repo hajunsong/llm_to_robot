@@ -1,7 +1,7 @@
 """수동 동작 확인: red_cube 를 집어 blue_hole 에 놓는다 (LLM 없이).
 
 사용:
-  (터미널 1) ros2 launch sim/launch/m1013_mujoco.launch.py
+  (터미널 1) ros2 launch sim/launch/m1013_mujoco.launch.py   # 두산 ROS2 제어기가 필요하다 (m1013_drfl 이 아님)
   (터미널 2) source ~/ros2_ws/install/setup.bash && python3 examples/pick_place_manual.py
 """
 import sys
