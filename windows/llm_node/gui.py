@@ -33,7 +33,7 @@ from robot_link import GRIPPER_CLOSED, GRIPPER_TOPIC, RobotLink, tip_height
 
 WRIST_CAMERA = "/camera/camera/color/image_raw"  # 거꾸로 달려 있어 화면에만 180도 돌려 보여 준다
 CAMERAS = {"전체 뷰 (로봇)": "/dsr01/mj/d435/overview/color", "손목 카메라 (D435)": WRIST_CAMERA,
-           "고정 카메라": "/fixed_camera/color/image_raw"}  # 고정 카메라 영상은 틀 장면에서만 나온다
+           "고정 카메라": "/fixed_camera/color/image_raw"}
 ARM_TOPIC = "/dsr01/joint_states"
 SIM_TOPIC = "/dsr01/mj/joint_states"  # 팔과 그리퍼 관절이 함께 들어 있다
 GRIPPER_JOINT = "left_driver_joint"
