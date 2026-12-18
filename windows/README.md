@@ -40,15 +40,15 @@
 
 | 장면 | 지시문 예 |
 |---|---|
-| 큐브와 구멍 | `빨간 큐브를 파란 구멍에 넣어` |
-| 틀 A(blue)·B(red)·C(green) | `A -> B`, `red -> green`, `blue A -> red B`, `A -> B 1개만`, `A의 흰 물체를 B로` |
+| 틀 A(blue)·B(red)·C(green) (기본) | `A -> B`, `red -> green`, `blue A -> red B`, `A -> B 1개만`, `A의 흰 물체를 B로` |
+| 큐브와 구멍 (부가 예제) | `빨간 큐브를 파란 구멍에 넣어` |
 
 틀 장면에서는 개수를 쓰지 않으면 보내는 틀이 빌 때까지 모두 옮기고, 받는 틀의 빈 칸에 놓습니다. 빈 칸이 모자라거나 색과 글자가 맞지 않으면 "수행 불가"로 답합니다. 자세한 규칙은 [../docs/01_틀_옮기기_계획.md](../docs/01_틀_옮기기_계획.md)에 있습니다.
 
 GUI 없이 터미널에서도 됩니다. `pixi_ws` 폴더에서 실행하고, 코드를 보여 준 뒤 y 를 눌러야 보냅니다.
 
 ```powershell
-pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "빨간 큐브를 파란 구멍에 넣어"
+pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "A -> B"
 ```
 
 | 파일 (`llm_node/`) | 내용 |

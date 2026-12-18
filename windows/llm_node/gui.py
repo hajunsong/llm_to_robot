@@ -488,8 +488,8 @@ class Window(QWidget):
         self.observe_note.setText("관찰 자세: " + (", ".join(f"{d:.1f}" for d in pose) if pose else "심PC 에서 받지 못함")
                                   + "\n" + (frames.describe(scene) if scene and frames.is_frames(scene) else
                                             "찾은 물체: " + (", ".join([*scene["objects"], *scene["places"]]) if scene else "-")))
-        self.task.setPlaceholderText("예: A -> B, red -> green 1개만" if scene and frames.is_frames(scene)
-                                     else "예: 빨간 큐브를 집어서 파란 구멍에 넣어줘")
+        self.task.setPlaceholderText("예: 빨간 큐브를 집어서 파란 구멍에 넣어줘" if scene and not frames.is_frames(scene)
+                                     else "예: A -> B, red -> green 1개만")
         self.run.setEnabled(idle and self.link.runner_ready() and self.live_scene and self.result is not None)
         self.reset.setEnabled(self.link.can_reset())
         self.link_note.setText(self.link.describe())

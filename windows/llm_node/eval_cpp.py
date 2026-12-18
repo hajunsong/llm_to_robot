@@ -29,7 +29,7 @@ def main():
     tasks = data["tasks"] if isinstance(data, dict) else data
     if sys.argv[1:]:
         tasks = [t for t in tasks if t["id"] in sys.argv[1:]]
-    scene, rows = load_scene(), []
+    scene, rows = load_scene("scene.yaml"), []
     for t in tasks:
         r = generate(t["task"], DEFAULT_MODEL, scene)
         v = verdict(t, r)

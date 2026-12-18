@@ -107,8 +107,8 @@ Task: "{task}"
 """
 
 
-def load_scene(name: str = "scene.yaml") -> dict:
-    """scene.yaml: 큐브와 구멍, scene_frames.yaml: 틀 A·B·C"""
+def load_scene(name: str = "scene_frames.yaml") -> dict:
+    """scene_frames.yaml: 틀 A·B·C (기본), scene.yaml: 큐브와 구멍"""
     return yaml.safe_load((HERE / name).read_text(encoding="utf-8"))
 
 
@@ -173,9 +173,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("task")
     ap.add_argument("--model", default=DEFAULT_MODEL)
-    ap.add_argument("--frames", action="store_true", help="큐브 대신 틀 A·B·C 장면 (scene_frames.yaml)")
+    ap.add_argument("--cubes", action="store_true", help="틀 A·B·C 대신 큐브와 구멍 장면 (scene.yaml)")
     args = ap.parse_args()
-    r = generate(args.task, args.model, load_scene("scene_frames.yaml" if args.frames else "scene.yaml"))
+    r = generate(args.task, args.model, load_scene("scene.yaml" if args.cubes else "scene_frames.yaml"))
 
     out = HERE / "generated"
     out.mkdir(exist_ok=True)

@@ -5,7 +5,7 @@ import cpp_check
 import dry_run
 from generate import HERE, load_scene
 
-SCENE = load_scene()
+SCENE = load_scene("scene.yaml")
 NAMES = [*SCENE["objects"], *SCENE["places"]]
 GOOD = (HERE.parents[1] / "motion/examples/pick_red_place_blue_hole.cpp").read_text(encoding="utf-8")
 
