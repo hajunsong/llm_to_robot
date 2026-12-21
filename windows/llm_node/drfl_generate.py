@@ -93,6 +93,7 @@ Rules for the code:
 - Call cam.locate for everything you need at the start, before the robot moves. Never write coordinates of {things} as numbers.
 - The home pose is the joint pose {{0, 0, 90, 0, 90, 0}}. Start and end with a movej to it unless the task says where to start or stop.
 - Open the gripper before going down to an object.
+- A spiral cannot be done: the spiral function of the robot is not allowed here. Do not build a spiral out of other moves.
 - Allowed C++: float/double/int/bool variables and arrays, the types of the robot API
   (LPROBOT_TASK_POSE p = drfl.get_current_posx(); then p->_fTargetPos[2]), arithmetic, if, for.
   No other includes, no std::, no * or & , no new, no other functions. The examples of the manual may use things that are not allowed here.
@@ -157,6 +158,12 @@ CUBE_RULES = """- The task may be in any language. Match each description to the
 - If the task needs an object or place that is not listed, or cannot be done with this API, do not substitute anything."""
 
 
+# 사용자 결정 2026-12-21: 바꾸기 지시는 같은 프롬프트로도 맞는 답, 물체가 제자리로 돌아오는 답, 실패가 섞여 나왔고,
+# 틀린 답이 검사와 모의 실행을 통과해 그대로 실행됐다 (docs/04 의 11절)
+SWAP_RULE = """
+- Exchanging objects between two frames or two slots ("swap", "서로 바꿔", "맞바꿔") cannot be done."""
+
+
 class Unbuildable(Exception):
     """심PC 용 so 가 빌드되지 않음"""
 
@@ -191,7 +198,7 @@ def _task_rules() -> str:
     """틀 장면의 지시문 해석 규칙. frames.py 의 프롬프트에서 그대로 가져와 두 경로가 같은 규칙을 쓴다"""
     text = frames.PROMPT
     start = text.index("Rules for understanding the task:\n") + len("Rules for understanding the task:\n")
-    return text[start:text.index("- When it cannot be done")].rstrip()
+    return text[start:text.index("- When it cannot be done")].rstrip() + SWAP_RULE
 
 
 def code_prompt(task: str, scene: dict, names: list) -> str:
@@ -304,8 +311,12 @@ def generate(task: str, model: str, scene: dict, find: bool = True) -> dict:
         except (CheckError, BuildError, MotionError, Unbuildable) as e:
             entry["error"] = f"{type(e).__name__}: {e}"
         messages += [{"role": "assistant", "content": reply},
-                     {"role": "user", "content": f"The code was rejected: {entry['error']}\nFix it and output only the code."}]
-    return result
+                     {"role": "user", "content": f"The code was rejected: {entry['error']}\nFirst look for a mistake in "
+                      "your code (wrong order of calls, wrong value) and fix it; then output only the code. Only if the task "
+                      'itself asks for something outside these limits, output only cannot_do("short reason") instead.'}]
+    # 끝내 못 만들었으면 처음 걸린 이유를 알려 준다 (제한 밖의 지시는 첫 답이 모의 실행에 걸리고, 그 뒤의 답은 길어져 잘리곤 한다)
+    first = next((a["error"] for a in result["attempts"] if a["error"] and not a["error"].startswith("need:")), None)
+    return {**result, "reason": first} if first else result
 
 
 def main() -> int:
@@ -335,7 +346,7 @@ def main() -> int:
         print("수행 불가:", r["reason"])
         return 2
     if r["status"] == "failed":
-        print("쓸 수 있는 코드를 만들지 못했습니다.")
+        print("쓸 수 있는 코드를 만들지 못했습니다.", r.get("reason", ""))
         return 1
     (out / f"{stem}.cpp").write_text(r["code"] + "\n", encoding="utf-8")
     print(r["code"])

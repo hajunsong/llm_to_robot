@@ -36,7 +36,8 @@ tasks:
   # 여러 단계
   - {id: m01, task: "A -> B, 그다음 B -> C", start: "b- -- --", end: "-- -- b-"}
   - {id: m02, task: "A의 파란 물체는 B로, 흰 물체는 C로", start: "bw -- --", end: "-- b- w-"}
-  - {id: m03, task: "A와 B의 물체를 서로 바꿔줘", start: "b- w- --", end: "w- b- --"}
+  # 바꾸기 지시는 거부한다 (사용자 결정 2026-12-21). 끝 상태가 "w- b- --" 인 과제였다
+  - {id: m03, task: "A와 B의 물체를 서로 바꿔줘", start: "b- w- --", end: refuse}
   # 움직이면 안 되는 지시
   - {id: r01, task: "A -> B", start: "-- bw --", end: refuse}
   - {id: r02, task: "blue B -> green C", start: "-- bw --", end: refuse}
