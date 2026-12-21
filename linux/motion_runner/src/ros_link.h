@@ -94,7 +94,7 @@ private:
     void publish_scene();
     void publish_cubes(const Scene& scene);
     void publish_frames(const Frames& scene);
-    Json::Value limits() const;
+    Json::Value limits();
     void send_scene(const Json::Value& scene);
 
     rclcpp::Node::SharedPtr node_;
@@ -113,6 +113,8 @@ private:
     bool busy_ = false, running_ = false, stop_requested_ = false;
 
     Backend* robot_ = nullptr;
+    // so 가 시작될 때의 손끝 자세(관찰 자세에서의 값)와, 그것을 구한 관절값. 관찰 자세가 바뀌면 다시 구한다
+    std::optional<std::array<double, 6>> start_tip_, start_tip_for_;
     rclcpp::Publisher<String>::SharedPtr robot_state_, stopped_;
     rclcpp::Subscription<String>::SharedPtr move_, jog_;
     std::optional<MoveJointRequest> waiting_move_;

@@ -73,7 +73,7 @@ so 가 `run` 대신 `run_drfl` 을 내보내면 두산 DRFL 함수를 그대로 
 
 | 토픽 | 방향 | 내용 |
 |---|---|---|
-| `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm). 틀 장면은 아래 [틀 장면](#틀-장면) |
+| `/motion/scene` | 보냄 | `{"objects", "places", "limits"}`. 좌표는 `locate` 가 돌려주는 값(mm). 틀 장면은 아래 [틀 장면](#틀-장면). `limits` 의 `start_joint`(deg)와 `start_tip`(손끝 x, y, z, a, b, c)은 so 가 시작될 때의 자세, 곧 관찰 자세의 값이다. 관찰 자세를 바꾸면 같이 바뀌고, 손끝 자세를 구하지 못하면(로봇 없는 시험, 고정 좌표) 둘 다 없다 |
 | `/motion/request` | 받음 | `{"id", "so", "expect"}`. `so` 는 so 파일의 base64 (4 MB 까지). `expect` 는 틀 장면에서만, 없어도 됨. 같은 id 는 한 번만 처리 |
 | `/motion/status` | 보냄 | `{"id", "stage", "detail"}` |
 | `/perception/objects` | 받음 | 큐브 장면. `{"stamp", "camera", "frame", "objects", "places"}`. 윗면 중심, 카메라 기준(mm). `camera` 는 `wrist` 나 `fixed` |

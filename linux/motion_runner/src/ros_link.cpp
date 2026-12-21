@@ -133,6 +133,7 @@ void RosLink::attach_robot(Backend* robot) {
     jog_ = node_->create_subscription<String>("/motion/jog", rclcpp::QoS(10).best_effort(),
                                               [this](const String& m) { on_jog(m.data); });
     polled_ = Clock::now().time_since_epoch().count();
+    if (tracker_) publish_scene();  // 로봇이 있어야 limits 의 start_tip 을 구할 수 있다
     reporter_ = std::thread([this] {
         for (int tick = 0; !quit_; ++tick, std::this_thread::sleep_for(std::chrono::milliseconds(50)))
             if (tick % 10 == 0) publish_robot();
@@ -349,6 +350,7 @@ void RosLink::on_set_observe(const std::string& text) {
     if (!file || failed) return publish_observe(id, "파일에 저장하지 못함");
     cfg_.observe = joints;
     publish_observe(id, "");
+    if (tracker_) publish_scene();  // limits 의 start_joint, start_tip 이 새 관찰 자세의 값으로 나가게 한다
 }
 
 void RosLink::publish_observe(const std::string& id, const std::string& error) {
@@ -395,7 +397,7 @@ void RosLink::publish_cubes(const Scene& s) {
     send_scene(scene);
 }
 
-Json::Value RosLink::limits() const {
+Json::Value RosLink::limits() {
     const Limits& l = cfg_.limits;
     Json::Value out;
     out["x"] = range(l.x);
@@ -404,6 +406,19 @@ Json::Value RosLink::limits() const {
     out["travel_z"] = l.travel_z;
     out["linear_speed"] = l.linear_speed;
     out["joint_speed"] = l.joint_speed;
+    // so 가 시작될 때의 자세: 실행기는 so 를 돌리기 전에 언제나 관찰 자세로 간다.
+    // 모델PC 의 모의 실행이 "지금 위치에서" 로 시작하는 동작을 판단하는 데 쓴다. 손끝 자세를 구하지 못하면 둘 다 넣지 않는다
+    if (tracker_ && robot_) {
+        if (start_tip_for_ != cfg_.observe) {
+            std::array<double, 6> p{};
+            start_tip_ = robot_->tip_pose_at(cfg_.observe.data(), p.data()) ? std::optional(p) : std::nullopt;
+            start_tip_for_ = cfg_.observe;
+        }
+        if (start_tip_) {
+            for (double j : cfg_.observe) out["start_joint"].append(j);
+            for (double v : *start_tip_) out["start_tip"].append(std::round(v * 1000) / 1000);
+        }
+    }
     return out;
 }
 

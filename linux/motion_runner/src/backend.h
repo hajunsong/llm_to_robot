@@ -30,6 +30,8 @@ public:
     virtual bool stop() = 0;
     // 지금 관절값 [deg]
     virtual bool joints(double*) { return false; }
+    // 관절값 [deg] 이 주어졌을 때의 손끝 자세 x, y, z [mm], a, b, c [deg]. 로봇은 움직이지 않는다. 구할 수 없으면 false
+    virtual bool tip_pose_at(const double*, double*) { return false; }
     // 조그를 시작한다. axis, reference 는 두산의 JOG_AXIS, MOVE_REFERENCE. speed [%] 의 부호가 방향.
     // 시작한 뒤 jog_keep() 을 계속 불러야 움직이고, 멈출 때는 stop() 을 부른다
     virtual bool jog_start(int, int, double) {

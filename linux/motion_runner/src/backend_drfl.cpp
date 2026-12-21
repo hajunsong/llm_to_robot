@@ -293,6 +293,23 @@ public:
 
     bool joints(double* deg) override { return read_joints(deg); }
 
+    bool tip_pose_at(const double* joints, double* p) override {
+        const std::lock_guard<std::mutex> lock(query_);
+        float q[6];
+        std::copy(joints, joints + 6, q);
+        const LPROBOT_POSE x = g_drfl.fkin(q, COORDINATE_SYSTEM_BASE);
+        if (!x) return false;
+        std::copy(x->_fPosition, x->_fPosition + 6, p);
+        for (int i = 0; i < 6; ++i)
+            if (!std::isfinite(p[i])) return false;
+        // 손끝을 등록하지 않았으면 구한 것은 플랜지다 (tip() 과 같은 계산)
+        const double out = tool_on_ ? 0 : tcp_offset_z_;
+        p[0] += out * std::cos(rad(p[3])) * std::sin(rad(p[4]));
+        p[1] += out * std::sin(rad(p[3])) * std::sin(rad(p[4]));
+        p[2] += out * std::cos(rad(p[4]));
+        return true;
+    }
+
     bool place_objects(const std::map<std::string, std::array<double, 4>>& objects) override {
         auto req = std::make_shared<PlaceObjects::Request>();
         for (const auto& [name, p] : objects) {
