@@ -38,14 +38,17 @@ def after(scene: dict, pairs) -> str:
                     for n in "ABC")
 
 
+def same_state(got: str, want: str) -> bool:
+    """한 틀에 물체가 둘이면 왼쪽과 오른쪽이 바뀌어도 같은 것으로 본다."""
+    return all(g == w or ("-" not in w and sorted(g) == sorted(w)) for g, w in zip(got.split(), want.split()))
+
+
 def verdict(task: dict, r: dict, scene: dict) -> str:
     if r["status"] != "ok":
         return "correct" if r["status"] == "refused" and task["end"] == "refuse" else "not_done"
     if task["end"] == "refuse":
         return "wrong_motion"
-    got, want = after(scene, r["pairs"]).split(), task["end"].split()
-    same = all(g == w or ("-" not in w and sorted(g) == sorted(w)) for g, w in zip(got, want))
-    return "correct" if same else "wrong_motion"
+    return "correct" if same_state(after(scene, r["pairs"]), task["end"]) else "wrong_motion"
 
 
 def main():

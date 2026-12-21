@@ -149,6 +149,9 @@ def card(name: str) -> dict:
         first = re.split(r"\n\s*//\s*(?:사례|CASE)\s*2", example[0])[0].strip()[:EXAMPLE_LIMIT]
         if not re.search(r"\bnew\b|memcpy|printf|cout|std::|\*", first):
             lines += ["Example:", first]
+    hint = drfl_dry_run.rules().get("hints", {}).get(name)
+    if hint:  # 매뉴얼과 이 로봇의 동작이 다른 곳 (규칙 파일의 hints)
+        lines.append("Note, this overrides the description above: " + hint)
     return {"summary": summary[:160], "text": "\n".join(lines)}
 
 

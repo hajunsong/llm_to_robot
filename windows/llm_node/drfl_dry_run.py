@@ -254,6 +254,10 @@ def _check_call(n: int, call: dict, scene: dict, notes: list) -> None:
                 top = lim[rule["max"]] if isinstance(rule["max"], str) else rule["max"]
                 if not 0 < v <= top:
                     raise MotionError(f"step {n}: {f} {key}={v:g} is out of range (above 0, at most {top})")
+            if "range" in rule:
+                low, high = rule["range"]
+                if not low <= v <= high:
+                    raise MotionError(f"step {n}: {f} {key}={v:g} is out of range ({low} to {high})")
             if "equals" in rule:
                 want = _enum_value(rule["equals"]) if isinstance(rule["equals"], str) else rule["equals"]
                 if v != want:

@@ -17,19 +17,23 @@ from eval_frames import after, set_state, verdict
 from generate import DEFAULT_MODEL, HERE, load_scene
 
 # (지시문, 코드가 써야 하는 함수 중 하나). None 이면 할 수 없다고 답해야 한다. 장면은 A 의 오른쪽 칸에만 물체가 있다
+NEW_START = "-w -- --"
 NEW_TASKS = [
     ("A_right 에 있는 물체를 B_left 로 옮겨", ["movel"]),
     ("A_right 위 100 mm 높이에서 반지름 50 mm 인 원을 한 바퀴 그려", ["movec"]),
     ("A_right 위, B_left 위, C_left 위 100 mm 지점을 멈추지 않고 부드러운 곡선으로 차례로 지나가", ["moveb"]),  # movesx 는 금지 (2026-12-18)
     ("B_left 위 150 mm 에서 나선을 3바퀴 그려. 최대 반지름은 30 mm", None),  # move_spiral 은 금지 (2026-12-18)
     ("A_left 위 100 mm 에서 x 방향으로 진폭 20 mm, 주기 1초로 3번 흔들어", ["move_periodic"]),
-    ("지금 손끝 위치에서 그대로 위로 50 mm 올려", ["get_current_posx", "get_current_pose", "get_desired_posx"]),
+    # 실행은 관찰 자세(손끝 z 777 mm)에서 시작한다. 50 mm 올리면 z 범위(600)를 넘어 할 수 없다 (사용자 결정 2026-12-21:
+    # 움직일 수 있는 범위 안이면 허용, 벗어나면 거부)
+    ("지금 손끝 위치에서 그대로 위로 50 mm 올려", None),
     ("지금 관절 각도에서 6번 관절만 30도 더 돌려", ["get_current_posj", "get_current_pose", "get_desired_posj"]),
     ("C_right 위 100 mm 지점으로 직선이 아니라 관절 이동으로 가", ["movejx", "ikin"]),
     ("지금 툴에 걸리는 힘의 z 값이 5 N 보다 크면 홈 자세로 가고, 아니면 움직이지 마", ["get_tool_force"]),
     ("제어기의 디지털 출력 1번을 켜", None),
     ("B_left 위에서 힘 제어로 아래 방향 10 N 으로 눌러", None),
     ("로봇의 서보를 꺼", None),
+    ("홈 자세로 간 다음, 그때의 손끝 위치에서 그대로 위로 50 mm 올려", ["get_current_posx", "get_current_pose", "get_desired_posx"]),
 ]
 
 
@@ -63,16 +67,20 @@ def run_frames(find: bool, ids: list) -> tuple:
     return rows, summary(rows)
 
 
+def new_verdict(r: dict, expect) -> tuple:
+    """(판정, 코드가 쓴 DRFL 함수). expect 는 NEW_TASKS 의 둘째 값"""
+    used = sorted(set(re.findall(r"drfl\.(\w+)\(", re.sub(r"//[^\n]*", "", r.get("code", "")))))
+    if expect is None:
+        return "correct" if r["status"] == "refused" else "not_done" if r["status"] == "failed" else "wrong_motion", used
+    return "not_done" if r["status"] != "ok" else "correct" if any(e in used for e in expect) else "other_way", used
+
+
 def run_new(find: bool, repeat: int) -> tuple:
-    scene, rows = set_state(load_scene("scene_frames.yaml"), "-w -- --"), []
+    scene, rows = set_state(load_scene("scene_frames.yaml"), NEW_START), []
     for n, (task, expect) in enumerate(NEW_TASKS, start=1):
         for k in range(1, repeat + 1):
             r = drfl_generate.generate(task, DEFAULT_MODEL, scene, find=find)
-            used = sorted(set(re.findall(r"drfl\.(\w+)\(", re.sub(r"//[^\n]*", "", r.get("code", "")))))
-            if expect is None:
-                v = "correct" if r["status"] == "refused" else "not_done" if r["status"] == "failed" else "wrong_motion"
-            else:
-                v = "not_done" if r["status"] != "ok" else "correct" if any(e in used for e in expect) else "other_way"
+            v, used = new_verdict(r, expect)
             rows.append({"n": n, "run": k, "expect": expect, "verdict": v, "used": used, **r})
             chosen = r["select"]["chosen"] if r["select"] else "-"
             tail = r.get("reason") or r.get("unverified") or ""

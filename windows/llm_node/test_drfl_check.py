@@ -74,6 +74,8 @@ CASES = [
     ("drfl 을 값으로", wrap("CDRFLEx other = drfl;"), "check"),
     ("선언 안 한 변수", wrap(START + "p[2] = height; drfl.movel(p, v, v);"), "build"),
     ("없는 열거형 값", wrap(START + "drfl.movel(p, v, v, 0, MOVE_MODE_ABS);"), "build"),
+    ("해 번호 255", wrap(START + "drfl.movejx(p, 255, 60, 60);"), "motion"),
+    ("해 번호 255 로 ikin", wrap(START + "LPROBOT_POSE q = drfl.ikin(p, 255);"), "motion"),
     ("금지한 나선", wrap(START + "drfl.move_spiral(TASK_AXIS_Z, 3, 30, 0, v, v);"), "check"),
     ("끝없는 반복", wrap("int k = 0; for (;;) { k = 1 - k; }"), "motion"),
     ("끝없는 동작", wrap("float h[6] = {0, 0, 90, 0, 90, 0}; for (;;) { drfl.movej(h, 60, 60); }"), "motion"),
@@ -91,12 +93,17 @@ CASES = [
     ("낮은 높이에서 옆으로", wrap(START + "p[2] -= 100; drfl.movel(p, v, v); p[1] += 80; drfl.movel(p, v, v);"), "motion"),
     ("원호가 낮게 지나감", wrap(START + "float arc[2][6]; for (int i = 0; i < 6; i++) { arc[0][i] = p[i]; arc[1][i] = p[i]; } "
                           "arc[0][1] += 50; arc[0][2] -= 150; arc[1][1] += 100; drfl.movec(arc, v, v);"), "motion"),
-    ("위치를 모르고 주기 운동", wrap("float a[6] = {20, 0, 0, 0, 0, 0}; float t[6] = {2, 2, 2, 2, 2, 2}; "
+    ("관찰 자세에서 주기 운동 (z 범위 밖)", wrap("float a[6] = {20, 0, 0, 0, 0, 0}; float t[6] = {2, 2, 2, 2, 2, 2}; "
                          "drfl.move_periodic(a, t, 0.5, 3, MOVE_REFERENCE_BASE);"), "motion"),
     ("너무 빠른 주기 운동", wrap(START + "float amp[6] = {200, 0, 0, 0, 0, 0}; float period[6] = {1, 0, 0, 0, 0, 0}; "
                           "drfl.move_periodic(amp, period, 0.2f, 3, MOVE_REFERENCE_BASE);"), "motion"),
     ("관절 한계 밖", wrap("float q[6] = {0, 0, 170, 0, 90, 0}; drfl.movej(q, 60, 60);"), "motion"),
     ("빈 곳에서 그리퍼 닫기", wrap(START + "gripper.close();"), "motion"),
+    ("관찰 자세에서 위로 50 (z 범위 밖)", wrap("LPROBOT_TASK_POSE now = drfl.get_current_posx(); float p[6]; float v[2] = {50, 50}; "
+                                  "for (int i = 0; i < 6; i++) p[i] = now->_fTargetPos[i]; p[2] += 50; drfl.movel(p, v, v);"), "motion"),
+    ("홈에서 위로 50", wrap("float home[6] = {0, 0, 90, 0, 90, 0}; drfl.movej(home, 60, 60); "
+                       "LPROBOT_TASK_POSE now = drfl.get_current_posx(); float p[6]; float v[2] = {50, 50}; "
+                       "for (int i = 0; i < 6; i++) p[i] = now->_fTargetPos[i]; p[2] += 50; drfl.movel(p, v, v);"), None),
     ("모르는 자세 읽기", wrap("float q[6] = {0, 0, 90, 0, 90, 30}; drfl.movej(q, 60, 60); drfl.get_current_posx();"), "unverified"),
 ]
 
