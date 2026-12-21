@@ -6,6 +6,9 @@
 
 사용 (pixi_ws 에서): pixi run .\\ros2env.bat python ..\\windows\\llm_node\\eval_drfl_sim.py frames [--no-find] [과제 id ...]
                      pixi run .\\ros2env.bat python ..\\windows\\llm_node\\eval_drfl_sim.py new [--no-find] [과제 번호 ...]
+                     pixi run .\\ros2env.bat python ..\\windows\\llm_node\\eval_drfl_sim.py cubes [--no-find] [과제 id ...]
+큐브 장면(cubes)은 심PC 가 큐브 장면으로 떠 있어야 한다. 과제마다 /motion/reset 으로 물체를 무작위 자리에 놓고,
+끝난 뒤 옮기라고 한 큐브가 그 홀의 자리에 있는지(수평 20 mm 안)로 채점한다.
 결과: generated/eval_drfl_sim_<종류>_<시각>.json
 판정: correct       끝난 뒤의 칸이 과제의 end 와 같음 (거부 과제는 거부함)
       wrong_result  실행은 done 인데 칸이 다름
@@ -27,6 +30,7 @@ from std_msgs.msg import String
 
 import cross_build
 import drfl_generate
+import eval_cpp
 import frames
 from eval_drfl import NEW_START, NEW_TASKS, new_verdict, seconds
 from eval_frames import LETTERS, after, same_state
@@ -49,6 +53,7 @@ class SimLink(Link):
         self.node.create_subscription(String, STATE_TOPIC + "_done", lambda m: self.state_done.append(json.loads(m.data)), qos)
         self.state = self.node.create_publisher(String, STATE_TOPIC, qos)
         self.move = self.node.create_publisher(String, "/motion/move_joint", qos)
+        self.reset = self.node.create_publisher(String, "/motion/reset", qos)
 
     def _on_robot(self, msg):
         self.robot = json.loads(msg.data)
@@ -137,8 +142,14 @@ def make_state(link: SimLink, text: str) -> str:
     return "" if state_text(link.scene) == text else f"만든 뒤의 상태가 {state_text(link.scene)}"
 
 
-def execute(link: SimLink, r: dict) -> dict:
-    """생성 결과의 so 를 실행하고, 끝난 뒤 새로 받은 장면의 칸 상태를 더해 돌려준다."""
+def positions(scene: dict) -> dict:
+    """큐브 장면: 이름 → [x, y, z]"""
+    return {**scene["objects"], **scene["places"]}
+
+
+def execute(link: SimLink, r: dict, read=None) -> dict:
+    """생성 결과의 so 를 실행하고, 끝난 뒤의 장면을 read 로 읽어 end 에 넣어 돌려준다 (기본은 틀 장면의 칸 상태)."""
+    read = read or state_text
     if not link.virtual():
         return {"stage": "not_sent", "detail": f"가상 로봇이 아니거나 연결되지 않음: {link.robot}", "seconds": 0, "end": None}
     count = link.scene_count
@@ -149,7 +160,7 @@ def execute(link: SimLink, r: dict) -> dict:
     link.spin(SETTLE)
     # 실행기는 done 전에 관찰 자세로 돌아가 다시 재고, 장면이 바뀌었을 때만 /motion/scene 을 새로 낸다.
     # 그래서 done 뒤의 장면은 새로 오지 않았어도 지금 상태다. 실패하거나 멈춘 뒤의 장면은 예전 값이라 쓰지 않는다
-    return {**sim, "end": state_text(link.scene) if sim["stage"] == "done" else None,
+    return {**sim, "end": read(link.scene) if sim["stage"] == "done" else None,
             "scene_changed": link.scene_count > count}
 
 
@@ -180,6 +191,45 @@ def run_frames(link: SimLink, find: bool, ids: list) -> list:
         print(f"{t['id']} {row['verdict']} LLM {row['llm_seconds']}초 시도 {len(r['attempts'])} {t['task']!r} {t['start']} → "
               f"{r['status']} {r.get('reason', '')} {sim.get('stage', '')} {sim.get('seconds', '')}초 끝 {sim.get('end')} "
               f"(모의 실행 {row.get('dry_run_end')}) {sim.get('detail', '')}", flush=True)
+    return rows
+
+
+def run_cubes(link: SimLink, find: bool, ids: list) -> list:
+    tasks = yaml.safe_load((HERE.parents[1] / "eval" / "tasks.yaml").read_text(encoding="utf-8"))["tasks"]
+    rows = []
+    for t in [t for t in tasks if not ids or t["id"] in ids]:
+        row = {"id": t["id"], "task": t["task"], "expect": t["expect"], "verdict": "no_start"}
+        rows.append(row)
+        reset = link.call(link.reset) if link.wait_idle() else {"stage": "busy", "detail": str(link.robot)}
+        link.spin(1)
+        if reset["stage"] != "done":
+            row["why"] = f"리셋 {reset['stage']}: {reset['detail']}"
+            print(f"{t['id']} no_start {row['why']}", flush=True)
+            continue
+        scene = link.scene
+        before = positions(scene)
+        r = drfl_generate.generate(t["task"], DEFAULT_MODEL, scene, find=find)
+        row.update(r, llm_seconds=seconds(r), verdict=eval_cpp.verdict(t, r), generated=eval_cpp.verdict(t, r), before=before)
+        if r["status"] == "ok" and row["verdict"] == "correct":  # 다른 물체를 옮기는 코드는 실행하지 않는다
+            sim = row["sim"] = execute(link, r, positions)
+            now = sim["end"] or {}
+            def in_hole(c, h):
+                return c in now and h in now and max(abs(now[c][k] - now[h][k]) for k in (0, 1)) < 20
+
+            # 한 홀에 큐브를 둘 넣으면 아래 큐브는 가려져 장면에서 사라진다. 같은 홀에 다른 큐브가 보이면 "hidden" 으로 적고
+            # 틀렸다고 하지 않는다 (들어갔는지는 알 수 없다)
+            inside = {f"{c}>{h}": True if in_hole(c, h) else "hidden" if c not in now and any(
+                          in_hole(c2, h) for c2, h2 in t["expect"] if h2 == h and c2 != c) else False
+                      for c, h in t["expect"]}
+            moved = [c for c in scene["objects"] if c not in [p[0] for p in t["expect"]]
+                     and (c not in now or max(abs(now[c][k] - before[c][k]) for k in (0, 1)) > 5)]
+            row.update(inside=inside, others_moved=moved)
+            row["verdict"] = ("run_failed" if sim["stage"] != "done"
+                              else "correct" if all(inside.values()) and not moved else "wrong_result")
+        sim = row.get("sim", {})
+        print(f"{t['id']} {row['verdict']} (생성 {row['generated']}) LLM {row['llm_seconds']}초 시도 {len(r['attempts'])} "
+              f"{t['task']!r} → {r['status']} {r.get('pairs', r.get('reason', ''))} {sim.get('stage', '')} "
+              f"{sim.get('seconds', '')}초 {row.get('inside', '')} {row.get('others_moved') or ''} {sim.get('detail', '')}", flush=True)
     return rows
 
 
@@ -228,11 +278,13 @@ def main() -> int:
         if not link.virtual():
             print(f"가상 로봇이 아니거나 연결되지 않았습니다: {link.robot}. 시작하지 않습니다.")
             return 1
-        if not frames.is_frames(link.scene):
-            print("심PC 가 틀 장면이 아닙니다.")
+        if frames.is_frames(link.scene) == (kind == "cubes"):
+            print("심PC 의 장면이 이 평가와 맞지 않습니다 (cubes 는 큐브 장면, 나머지는 틀 장면).")
             return 1
-        print(f"가상 로봇 {link.robot}, 지금 상태 {state_text(link.scene)}", flush=True)
-        rows = run_frames(link, find, picked) if kind == "frames" else run_new(link, find, [int(a) for a in picked])
+        print(f"가상 로봇 {link.robot}, 지금 상태 "
+              f"{positions(link.scene) if kind == 'cubes' else state_text(link.scene)}", flush=True)
+        rows = (run_frames(link, find, picked) if kind == "frames" else run_cubes(link, find, picked) if kind == "cubes"
+                else run_new(link, find, [int(a) for a in picked]))
     except KeyboardInterrupt:
         link.stop.publish(String(data=json.dumps({"id": "eval_drfl_sim_stop"})))
         link.spin(1)

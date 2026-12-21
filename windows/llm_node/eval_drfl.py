@@ -2,6 +2,7 @@
 
 사용: python eval_drfl.py frames [--no-find] [과제 id ...]   eval/tasks_frames.yaml 의 틀 과제. 채점은 eval_frames.py 와 같다
       python eval_drfl.py new [--no-find] [--repeat 3]       movej, movel 밖의 함수가 필요한 과제와 금지한 과제
+      python eval_drfl.py cubes [--no-find] [과제 id ...]    eval/tasks.yaml 의 큐브 과제. 채점은 eval_cpp.py 와 같다
 결과: generated/eval_drfl_<종류>_<시각>.json
 """
 import json
@@ -13,6 +14,7 @@ from datetime import datetime
 import yaml
 
 import drfl_generate
+import eval_cpp
 from eval_frames import after, set_state, verdict
 from generate import DEFAULT_MODEL, HERE, load_scene
 
@@ -67,6 +69,20 @@ def run_frames(find: bool, ids: list) -> tuple:
     return rows, summary(rows)
 
 
+def run_cubes(find: bool, ids: list) -> tuple:
+    tasks = yaml.safe_load((HERE.parents[1] / "eval" / "tasks.yaml").read_text(encoding="utf-8"))["tasks"]
+    scene, rows = load_scene("scene.yaml"), []
+    for t in [t for t in tasks if not ids or t["id"] in ids]:
+        r = drfl_generate.generate(t["task"], DEFAULT_MODEL, scene, find=find)
+        v = eval_cpp.verdict(t, r)
+        rows.append({"id": t["id"], "expect": t["expect"], "verdict": v, **r})
+        note = "" if v == "correct" and len(r["attempts"]) == 1 else f" {[a['error'] for a in r['attempts']]}"
+        chosen = r["select"]["chosen"] if r["select"] else "-"
+        print(f"{t['id']} {v} {seconds(r)}초 고름 {chosen} {t['task']!r} → {r['status']} "
+              f"{r.get('pairs', r.get('reason', ''))}{note}", flush=True)
+    return rows, summary(rows)
+
+
 def new_verdict(r: dict, expect) -> tuple:
     """(판정, 코드가 쓴 DRFL 함수). expect 는 NEW_TASKS 의 둘째 값"""
     used = sorted(set(re.findall(r"drfl\.(\w+)\(", re.sub(r"//[^\n]*", "", r.get("code", "")))))
@@ -98,7 +114,8 @@ def main():
     kind, find = args[0], "--no-find" not in args
     repeat = int(args[args.index("--repeat") + 1]) if "--repeat" in args else 1
     ids = [a for a in args[1:] if not a.startswith("--") and not a.isdigit()]
-    rows, line = run_frames(find, ids) if kind == "frames" else run_new(find, repeat)
+    rows, line = (run_frames(find, ids) if kind == "frames" else run_cubes(find, ids) if kind == "cubes"
+                  else run_new(find, repeat))
     path = HERE / "generated" / f"eval_drfl_{kind}{'' if find else '_nofind'}_{datetime.now():%Y%m%d_%H%M%S}.json"
     path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
     print(line, path)
