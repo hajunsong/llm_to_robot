@@ -2,7 +2,7 @@
 
 - 헤더(CDRFLEx)의 함수가 allow 나 deny 에 꼭 한 번 들어 있는지
 - 규칙 파일에만 있고 헤더에 없는 이름이 있는지
-- args 의 함수가 allow 에 있는지, 인자 이름이 헤더의 그 함수에 있는지, limits·named 의 이름이 맞는지
+- args 와 hints 의 함수가 allow 에 있는지, 인자 이름이 헤더의 그 함수에 있는지, limits·named 의 이름이 맞는지
 
 사용: python check_drfl_rules.py [두산 헤더가 있는 폴더]
       폴더를 주지 않으면 reference/API-DRFL-GL013306-v1.33.6-/include (모델PC)
@@ -53,10 +53,14 @@ def check(rules: dict, header: dict, every: set) -> list[str]:
             if arg not in header.get(name, ()):
                 problems.append(f"args.{name}: 헤더의 {name} 에 없는 인자 {arg}")
             for kind, value in rule.items():
-                if kind not in ("max", "equals"):
+                if kind not in ("max", "equals", "range"):
                     problems.append(f"args.{name}.{key}: 모르는 조건 {kind}")
+                elif kind == "range" and not (isinstance(value, list) and len(value) == 2 and value[0] <= value[1]):
+                    problems.append(f"args.{name}.{key}: range 는 [작은 값, 큰 값] 이어야 함")
                 elif kind == "max" and isinstance(value, str) and value not in limits:
                     problems.append(f"args.{name}.{key}: limits 에 없는 이름 {value}")
+    problems += [f"hints.{name}: 허용된 함수가 아님" for name in rules.get("hints", {})
+                 if not where.get(name, "").startswith("allow")]
     return problems
 
 

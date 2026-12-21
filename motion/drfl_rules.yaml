@@ -142,7 +142,8 @@ deny:
 
 # 인자 규칙. 여기 없는 함수는 컨트롤러 자체의 제한만 받는다.
 # - 인자 이름은 헤더의 이름이다. 배열은 모든 값에, [n] 을 붙이면 그 값에만 건다.
-# - max 와 equals 에 limits 의 이름을 쓸 수 있다. 속도와 가속도는 0 보다 커야 한다.
+# - max 와 equals 에 limits 의 이름을 쓸 수 있다. max 는 0 보다 크고 그 값 이하여야 한다 (속도와 가속도).
+# - range: [a, b] 는 a 이상 b 이하여야 한다.
 # - checks 와 before 는 코드로 만들어 두는 이름 붙은 검사와 준비 동작이다 (아래 목록).
 args:
   movej:
@@ -165,6 +166,7 @@ args:
   movejx:
     before: [lift_if_low]
     checks: [workspace, gripper_down, joint_path]
+    iSolutionSpace: {range: [0, 7]}    # 255(자동 선택)는 에뮬레이터의 ikin 이 NaN 을 준다 (심PC 확인 2026-12-21)
     fTargetVel: {max: joint_speed}
     fTargetAcc: {max: joint_speed}
     fTargetTime: {equals: 0}
@@ -195,6 +197,16 @@ args:
     eMoveReference: {equals: MOVE_REFERENCE_BASE}
   move_periodic:
     checks: [envelope_in_workspace, periodic_speed]
+  ikin:
+    iSolutionSpace: {range: [0, 7]}
+  ikin_norm:
+    iSolutionSpace: {range: [0, 7]}
+
+# LLM 에 주는 함수 설명 끝에 붙이는 말. 매뉴얼의 설명과 이 로봇의 동작이 다를 때 적는다. 모델PC 의 생성기만 읽는다
+hints:
+  movejx: "On this robot iSolutionSpace 255 (automatic) does not work. Use 0 to 7. For a pose with the gripper pointing down use 2."
+  ikin: "On this robot iSolutionSpace 255 (automatic) does not work. Use 0 to 7. For a pose with the gripper pointing down use 2."
+  ikin_norm: "On this robot iSolutionSpace 255 (automatic) does not work. Use 0 to 7. For a pose with the gripper pointing down use 2."
 
 # 이름 붙은 검사와 준비 동작. 지금 실행기에 있는 것을 옮긴 것이다
 named:
