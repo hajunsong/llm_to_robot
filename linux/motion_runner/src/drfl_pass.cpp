@@ -76,8 +76,9 @@ struct Rep : DrflBuf {
 struct ArgRule {
     std::string arg;
     int index;    // -1 이면 배열의 모든 값
-    bool is_max;  // true: 0 보다 크고 value 이하. false: value 와 같아야 함
+    enum Kind { Max, Equals, InRange } kind;  // Max: 0 보다 크고 value 이하. Equals: value 와 같음. InRange: low 이상 value 이하
     double value;
+    double low;
     std::string value_name;
 };
 struct FunctionRule {
@@ -127,15 +128,24 @@ std::shared_ptr<const DrflRules> load_drfl_rules(const std::string& path, const 
                 for (const auto& n : item.second) (key == "before" ? rule.before : rule.checks).push_back(n.as<std::string>());
                 continue;
             }
-            ArgRule r{key, -1, false, 0, ""};
+            ArgRule r{key, -1, ArgRule::Max, 0, 0, ""};
             if (const size_t open = key.find('['); open != std::string::npos) {
                 r.arg = key.substr(0, open);
                 r.index = std::stoi(key.substr(open + 1));
             }
             for (const auto& cond : item.second) {
                 const std::string kind = cond.first.as<std::string>();
+                if (kind == "range") {  // [a, b]: a 이상 b 이하. 0 도 되는 값(해 번호 등)에 쓴다
+                    if (!cond.second.IsSequence() || cond.second.size() != 2)
+                        throw std::runtime_error(path + ": " + key + " 의 range 는 [a, b] 여야 함");
+                    r.kind = ArgRule::InRange;
+                    r.low = cond.second[0].as<double>();
+                    r.value = cond.second[1].as<double>();
+                    rule.args.push_back(r);
+                    continue;
+                }
                 if (kind != "max" && kind != "equals") throw std::runtime_error(path + ": 모르는 조건 " + kind);
-                r.is_max = kind == "max";
+                r.kind = kind == "max" ? ArgRule::Max : ArgRule::Equals;
                 value_of(cond.second, r);
                 rule.args.push_back(r);
             }
@@ -390,9 +400,13 @@ struct DrflPass::Impl {
             if (r.index >= int(values->size())) return deny(out, "규칙의 인자 " + r.arg + " 의 번호가 범위 밖");
             for (int i = r.index < 0 ? 0 : r.index; i < (r.index < 0 ? int(values->size()) : r.index + 1); ++i) {
                 const double v = (*values)[i];
-                if (r.is_max ? !(v > 0 && v <= r.value) : v != r.value)
-                    return deny(out, r.is_max ? format("제한: %s=%g 이 범위 0~%g 밖", r.arg.c_str(), v, r.value)
-                                              : format("제한: %s=%g 은 %s 이어야 함", r.arg.c_str(), v, r.value_name.c_str()));
+                if (r.kind == ArgRule::InRange) {
+                    if (!(v >= r.low && v <= r.value))
+                        return deny(out, format("제한: %s=%g 이 범위 %g~%g 밖", r.arg.c_str(), v, r.low, r.value));
+                } else if (r.kind == ArgRule::Max ? !(v > 0 && v <= r.value) : v != r.value) {
+                    return deny(out, r.kind == ArgRule::Max ? format("제한: %s=%g 이 범위 0~%g 밖", r.arg.c_str(), v, r.value)
+                                                            : format("제한: %s=%g 은 %s 이어야 함", r.arg.c_str(), v, r.value_name.c_str()));
+                }
             }
         }
         robot.error.clear();

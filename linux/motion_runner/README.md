@@ -55,7 +55,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 so 가 `run` 대신 `run_drfl` 을 내보내면 두산 DRFL 함수를 그대로 쓴 코드로 보고 실행합니다(약속: [../../motion/include/motion_drfl.h](../../motion/include/motion_drfl.h)). 받는 토픽과 결과는 같습니다. 가상 로봇에서만 됩니다.
 
 - 코드는 지금처럼 격리된 자식 프로세스에서 돕니다. `CDRFLEx` 가 부르는 두산의 C 함수는 자식이 같은 이름으로 채워, 호출을 실행기에 넘깁니다. 이 전달 코드는 빌드할 때 `tools/gen_drfl.py` 가 두산 헤더에서 만듭니다(315개. 콜백을 받는 함수 등 51개는 만들지 않음).
-- 실행기는 호출마다 규칙 파일 [../../motion/drfl_rules.yaml](../../motion/drfl_rules.yaml) 과 대조합니다. `allow` 에 없으면 거부하고, `args` 의 `max`·`equals` 와 이름 붙은 검사(작업 범위, 그리퍼 방향, 관절 경로 등)를 봅니다. 허용 목록과 `max`·`equals` 는 파일만 고치면 바뀝니다. 다른 파일은 `--drfl-rules <경로>` 로 줍니다. 파일이 없으면 DRFL 코드는 실행하지 않습니다.
+- 실행기는 호출마다 규칙 파일 [../../motion/drfl_rules.yaml](../../motion/drfl_rules.yaml) 과 대조합니다. `allow` 에 없으면 거부하고, `args` 의 `max`·`equals`·`range` 와 이름 붙은 검사(작업 범위, 그리퍼 방향, 관절 경로 등)를 봅니다. `max` 는 0 보다 크고 그 값 이하, `range: [a, b]` 는 a 이상 b 이하입니다. `args` 의 규칙은 이동이 아닌 함수(`ikin` 등)에도 적용됩니다. 허용 목록과 `max`·`equals`·`range` 는 파일만 고치면 바뀝니다. 다른 파일은 `--drfl-rules <경로>` 로 줍니다. 파일이 없으면 DRFL 코드는 실행하지 않습니다.
 - 끝난 뒤 돌아오는 이동(`movej`, `movel` 등)은 실행기가 규칙을 확인한 뒤 언제나 비동기 짝(`amovej`, `amovel` 등)으로 바꿔 보냅니다. 자식은 `check_motion` 을 0.01초마다 물으며 기다립니다. 실행기는 컨트롤러가 끝나고, MuJoCo 팔이 따라오고, 목표에 도착한 것을 확인한 뒤에 0 을 줍니다.
 - 거부했거나 실패한 호출은 so 로 돌아가지 않고 자식이 거기서 끝납니다. 이유는 `movel: 제한: ...` 처럼 함수 이름을 붙여 `/motion/status` 의 `detail` 로 나갑니다.
 - 좌표는 손끝 기준입니다. so 의 첫 DRFL 호출 때 손끝을 컨트롤러의 TCP 로 등록하고 실행이 끝나면 지웁니다(각 약 1초). 평소에는 등록하지 않아 조그와 `motion.h` 경로는 로봇(플랜지) 기준 그대로입니다.
