@@ -4,8 +4,8 @@
 2. 코드 생성: 고른 함수의 매뉴얼 설명(drfl_manual)을 넣어 코드를 받는다. 설명이 더 필요하면 LLM 이 need("이름") 으로 청한다.
 3. drfl_check(허용한 문법과 함수만) → drfl_dry_run(빌드, 모의 실행, 규칙) → 심PC 용 so 빌드. 걸리면 오류를 돌려주며 다시 만든다.
 
-우리 함수(robot.movel)를 쓰는 지금 경로는 generate.py 이고, GUI 는 아직 그쪽을 쓴다.
-여기서 만든 so 는 run_drfl 을 내보내므로 DRFL 전달을 넣은 실행기(3단계)에서만 돈다. 로봇은 움직이지 않는다.
+GUI(gui.py)와 터미널용 llm_node.py 가 이 생성기를 쓴다. 우리 함수(robot.movel)를 쓰는 예전 경로는 generate.py 이고, 예전 평가가 쓴다.
+여기서 만든 so 는 run_drfl 을 내보내므로 DRFL 전달을 넣은 실행기에서만 돈다. 생성만으로는 로봇이 움직이지 않는다.
 
 사용: python drfl_generate.py "A -> B"
       python drfl_generate.py --cubes "빨간 큐브를 파란 구멍에"
@@ -94,6 +94,8 @@ Rules for the code:
 - The home pose is the joint pose {{0, 0, 90, 0, 90, 0}}. Start and end with a movej to it unless the task says where to start or stop.
 - Open the gripper before going down to an object.
 - A spiral cannot be done: the spiral function of the robot is not allowed here. Do not build a spiral out of other moves.
+- A task that only asks to measure or tell a value (weight, force, position) cannot be done: the code cannot give a value back.
+  Reading a value to decide what to do next is fine.
 - Allowed C++: float/double/int/bool variables and arrays, the types of the robot API
   (LPROBOT_TASK_POSE p = drfl.get_current_posx(); then p->_fTargetPos[2]), arithmetic, if, for.
   No other includes, no std::, no * or & , no new, no other functions. The examples of the manual may use things that are not allowed here.

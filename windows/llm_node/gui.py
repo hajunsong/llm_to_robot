@@ -1,5 +1,7 @@
 """명령 입력, 생성된 코드, 로봇·그리퍼 상태, 카메라 영상을 한 창에 보여 준다.
 
+코드는 DRFL 생성기(drfl_generate.py)가 만든다: 두산 DRFL 함수를 그대로 쓴 C++ 이고, 심PC 실행기가 규칙을 확인하며 실행한다.
+
 코드 만들기는 로봇을 움직이지 않는다. 로봇은 "로봇 실행", 조그, "관찰 자세로 이동" 을 누를 때만 움직인다 (robot_link.py).
 
 사용: gui.bat 을 더블클릭하거나, pixi_ws 에서 pixi run .\\ros2env.bat python ..\\windows\\llm_node\\gui.py
@@ -27,8 +29,8 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import Float64MultiArray
 
+import drfl_generate
 import frames
-import generate
 from robot_link import GRIPPER_CLOSED, GRIPPER_TOPIC, RobotLink, tip_height
 
 WRIST_CAMERA = "/camera/camera/color/image_raw"  # 거꾸로 달려 있어 화면에만 180도 돌려 보여 준다
@@ -230,6 +232,18 @@ class JogPanel(QGroupBox):
             self.stop()
 
 
+def step_text(step):
+    """모의 실행의 호출 하나를 한 줄로. 기본값(0)으로 둔 시간·반경·열거형 인자는 빼고, 숫자는 짧게 적는다."""
+    if len(step) != 2 or not step[1].startswith("{"):
+        return " ".join(step)
+
+    def short(v):
+        return "[" + ", ".join(short(x) for x in v) + "]" if isinstance(v, list) else f"{v + 0.0:g}" if isinstance(v, float) else str(v)
+    args = [f"{k}={short(v)}" for k, v in json.loads(step[1]).items()
+            if not (v == 0 and (k in ("fTargetTime", "fBlendingRadius") or k.startswith("e")))]
+    return f"{step[0]}({', '.join(args)})"
+
+
 class Window(QWidget):
     generated = pyqtSignal(dict)
 
@@ -324,7 +338,7 @@ class Window(QWidget):
             box.setReadOnly(True)
             box.setFont(QFont("Consolas", 10))
         result = QHBoxLayout()
-        result.addWidget(self._group("생성된 C++ 코드", self.code), 3)
+        result.addWidget(self._group("생성된 C++ 코드 (DRFL)", self.code), 3)
         result.addWidget(self._group("모의 실행", self.steps), 2)
         bottom = QHBoxLayout()
         bottom.addLayout(result, 1)
@@ -398,7 +412,7 @@ class Window(QWidget):
         self.result = None
         self.run.setEnabled(False)
         self.live_scene = self.link.scene is not None
-        scene = self.link.scene or generate.load_scene()
+        scene = self.link.scene or drfl_generate.load_scene()
         self.started = time.monotonic()
         self.make.setEnabled(False)
         self.task.setEnabled(False)
@@ -408,16 +422,16 @@ class Window(QWidget):
 
     def _generate(self, task, scene):
         try:
-            r = generate.generate(task, generate.DEFAULT_MODEL, scene)
-            out = generate.HERE / "generated"
+            r = drfl_generate.generate(task, drfl_generate.DEFAULT_MODEL, scene)
+            out = drfl_generate.HERE / "generated"
             out.mkdir(exist_ok=True)
-            stem = datetime.now().strftime("%Y%m%d_%H%M%S")
+            stem = datetime.now().strftime("drfl_%Y%m%d_%H%M%S")
             (out / f"{stem}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
             if r["status"] == "ok":
                 (out / f"{stem}.cpp").write_text(r["code"] + "\n", encoding="utf-8")
             r["file"] = stem
         except Exception as e:  # 어떤 오류든 화면에 보여 준다
-            r = {"status": "error", "reason": f"{type(e).__name__}: {e}", "attempts": []}
+            r = {"status": "error", "reason": f"{type(e).__name__}: {e}", "attempts": [], "select": None}
         self.generated.emit(r)
 
     def finish(self, r):
@@ -426,24 +440,34 @@ class Window(QWidget):
         self.make.setEnabled(True)
         self.task.setEnabled(True)
         self.task.setFocus()
-        tries = "\n".join(f"[시도 {i}] {a['error'] or '통과'}" for i, a in enumerate(r["attempts"], start=1))
+        lines = []
+        if r.get("select"):
+            lines.append("[함수 찾기] " + (", ".join(r["select"]["chosen"]) or "더 고른 함수 없음"))
+        lines += [f"[시도 {i}] {a['error'] or '통과'}" for i, a in enumerate(r["attempts"], start=1)]
         if r["status"] == "ok":
-            pairs = ", ".join(f"{a} → {b}" for a, b in r["pairs"]) or "없음"
-            self.state.setText(f"코드 생성됨, 모의 실행과 so 빌드 통과 ({seconds:.0f}초). 집어서 놓은 것: {pairs}. "
-                               f"저장: generated/{r['file']}.cpp")
+            if r.get("unverified"):
+                # 읽은 값에 따라 달라지는 코드. 모의 실행은 그 앞까지만 봤고 나머지는 실행기가 실행하면서 검사한다
+                checked = f"모의 실행으로 끝까지 확인하지 못했습니다 ({r['unverified']})"
+            else:
+                checked = "모의 실행 통과. 집어서 놓은 것: " + (", ".join(f"{a} → {b}" for a, b in r["pairs"]) or "없음")
+            self.state.setText(f"코드 생성됨, so 빌드 통과 ({seconds:.0f}초). {checked}. 저장: generated/{r['file']}.cpp")
             self.result = r
             if not self.live_scene:
                 self.state.setText(self.state.text() + " 심PC 의 물체 목록 없이 만들어 실행할 수 없습니다.")
             self.code.setPlainText(r["code"])
-            self.steps.setPlainText("\n".join(" ".join(s) for s in r["steps"]))
+            lines += ["", *(step_text(s) for s in r["steps"])]
+            if r["notes"]:
+                lines += ["", "실행기에서만 검사하는 것:", *(f"  {n}" for n in r["notes"])]
         elif r["status"] == "refused":
             self.state.setText(f"수행 불가: {r['reason']}")
         elif r["status"] == "error":
             self.state.setText(f"오류: {r['reason']}")
         else:
-            self.state.setText("쓸 수 있는 코드를 만들지 못했습니다. 아래에 이유가 있습니다.")
-            self.code.setPlainText(r["attempts"][-1]["reply"])
-            self.steps.setPlainText(tries)
+            why = r.get("reason") or (r["attempts"][-1]["error"] if r["attempts"] else None)
+            self.state.setText("쓸 수 있는 코드를 만들지 못했습니다" + (f": {why}" if why else ". 아래에 이유가 있습니다."))
+            if r["attempts"]:
+                self.code.setPlainText(r["attempts"][-1]["reply"])
+        self.steps.setPlainText("\n".join(lines))
 
     # ---- 코드 → 로봇 ----
 

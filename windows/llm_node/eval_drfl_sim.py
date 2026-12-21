@@ -44,19 +44,15 @@ STATE_TOPIC = "/test/set_slots"  # 보냄 {"id", "state": "bw -- --"}, 회신은
 
 class SimLink(Link):
     def __init__(self):
-        self.robot, self.scene_count, self.observe, self.state_done = None, 0, None, []
+        self.scene_count, self.observe, self.state_done = 0, None, []  # robot 과 virtual() 은 Link 에 있다
         super().__init__()
         qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.node.create_subscription(String, "/motion/robot", self._on_robot, qos)
         self.node.create_subscription(String, "/motion/observe", self._on_observe, latched)
         self.node.create_subscription(String, STATE_TOPIC + "_done", lambda m: self.state_done.append(json.loads(m.data)), qos)
         self.state = self.node.create_publisher(String, STATE_TOPIC, qos)
         self.move = self.node.create_publisher(String, "/motion/move_joint", qos)
         self.reset = self.node.create_publisher(String, "/motion/reset", qos)
-
-    def _on_robot(self, msg):
-        self.robot = json.loads(msg.data)
 
     def _on_observe(self, msg):
         self.observe = json.loads(msg.data).get("joints")
@@ -107,9 +103,6 @@ class SimLink(Link):
                 self.stop.publish(String(data=json.dumps({"id": rid})))
                 self.spin(1)
                 return {"stage": "no_reply", "detail": f"{RUN_TIMEOUT}초 안에 끝나지 않아 정지를 보냄", "seconds": waited}
-
-    def virtual(self) -> bool:
-        return bool(self.robot and self.robot.get("virtual") and self.robot.get("connected"))
 
 
 def state_text(scene: dict) -> str:
