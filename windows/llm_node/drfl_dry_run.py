@@ -48,6 +48,7 @@ HOOKS = {
     "_get_current_posj": ("", "joint_pose()"),
     "_get_desired_posj": ("", "joint_pose()"),
     "_get_current_pose": ("", "space_pose(int({arg0}))"),
+    "_ikin": ("", "ikin_result()"),  # 부를 때마다 같은 버퍼, 값은 호출 번호 (drfl_dry_host.cpp)
 }
 
 
@@ -271,6 +272,12 @@ def _check_call(n: int, call: dict, scene: dict, notes: list) -> None:
                 for i, (q, top) in enumerate(zip(row, JOINT_LIMIT), start=1):
                     if q is None or abs(q) > top:
                         raise MotionError(f"step {n}: {f} joint {i} = {q} deg is outside the limit of +-{top}")
+            # 이어진 두 점이 같으면 ikin 결과를 나중에 한꺼번에 읽은 코드다 (가상 로봇에서 마지막 점으로만 갔다, 2026-12-21)
+            for i, (a, b) in enumerate(zip(rows, rows[1:]), start=1):
+                if a == b:
+                    raise MotionError(f"step {n}: {f} points {i} and {i + 1} are the same joint pose. ikin returns a pointer "
+                                      "to one buffer that the next ikin call overwrites: copy _fPosition into your own "
+                                      "array right after each ikin call, before calling ikin again")
             if f != "movej" or any(abs(q - h) > 0.01 for q, h in zip(call["fTargetPos"], lim["home"])):
                 notes.append(f"step {n}: {f} 의 경로 높이는 실행기에서만 검사한다")
         elif check == "workspace":

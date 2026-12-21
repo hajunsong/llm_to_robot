@@ -104,6 +104,14 @@ CASES = [
     ("홈에서 위로 50", wrap("float home[6] = {0, 0, 90, 0, 90, 0}; drfl.movej(home, 60, 60); "
                        "LPROBOT_TASK_POSE now = drfl.get_current_posx(); float p[6]; float v[2] = {50, 50}; "
                        "for (int i = 0; i < 6; i++) p[i] = now->_fTargetPos[i]; p[2] += 50; drfl.movel(p, v, v);"), None),
+    ("ikin 결과를 나중에 한꺼번에 읽음 (같은 버퍼)", wrap(START + "float p2[6]; for (int i = 0; i < 6; i++) p2[i] = p[i]; p2[1] += 100; "
+                                       "LPROBOT_POSE a = drfl.ikin(p, 2); LPROBOT_POSE b = drfl.ikin(p2, 2); float q[2][6]; "
+                                       "for (int i = 0; i < 6; i++) { q[0][i] = a->_fPosition[i]; q[1][i] = b->_fPosition[i]; } "
+                                       "drfl.movesj(q, 2, 60, 60);"), "motion"),
+    ("ikin 결과를 부를 때마다 복사", wrap(START + "float p2[6]; for (int i = 0; i < 6; i++) p2[i] = p[i]; p2[1] += 100; float q[2][6]; "
+                            "LPROBOT_POSE a = drfl.ikin(p, 2); for (int i = 0; i < 6; i++) q[0][i] = a->_fPosition[i]; "
+                            "a = drfl.ikin(p2, 2); for (int i = 0; i < 6; i++) q[1][i] = a->_fPosition[i]; "
+                            "drfl.movesj(q, 2, 60, 60);"), None),
     ("모르는 자세 읽기", wrap("float q[6] = {0, 0, 90, 0, 90, 30}; drfl.movej(q, 60, 60); drfl.get_current_posx();"), "unverified"),
 ]
 

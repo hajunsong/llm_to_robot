@@ -194,6 +194,16 @@ LPROBOT_POSE space_pose(int space) {
     return &out;
 }
 
+// ikin: 실제 DRFL 처럼 부를 때마다 같은 버퍼를 돌려준다. 풀이는 여기서 구하지 못하므로 몇 번째 호출인지를 값으로 넣는다
+// (0.001, 0.002, ...). 결과를 그때그때 복사하지 않고 나중에 한꺼번에 읽은 코드는 모두 마지막 값이 되어 구별된다
+LPROBOT_POSE ikin_result() {
+    static ROBOT_POSE out;
+    static int count = 0;
+    ++count;
+    for (int i = 0; i < 6; ++i) out._fPosition[i] = 0.001f * count;
+    return &out;
+}
+
 // ---- 그리퍼, 카메라 ----
 int gripper(void*, int close) {
     begin("gripper");
