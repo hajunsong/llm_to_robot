@@ -43,6 +43,7 @@ reset:
   table_y: [-450, 450]
   table_z: 50
   table_margin: 20         # 물체 옆면에서 테이블 끝까지
+  limit_margin: 5          # 물체 중심에서 이동 범위(limits 의 x, y) 끝까지. 잰 좌표는 놓은 자리와 1~2 다르다
   cube_gap: 110            # 벌린 그리퍼가 내려가도 옆 큐브를 치지 않는 거리
   hole_gap: 150            # 둘 가운데 하나라도 홀일 때
 

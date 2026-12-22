@@ -51,7 +51,7 @@ Config load_config(const std::string& objects, const std::string& runner) {
     const YAML::Node reset = r["reset"];
     const auto mm = [&](const char* key) { return reset[key].as<double>(); };
     c.reset = {{}, range(reset["table_x"]), range(reset["table_y"]), mm("item_height"), mm("table_z"),
-               mm("table_margin"), mm("cube_gap"), mm("hole_gap")};
+               mm("table_margin"), mm("cube_gap"), mm("hole_gap"), mm("limit_margin")};
     for (const auto& item : reset["items"])
         c.reset.items.push_back({item.first.as<std::string>(), item.second["size"].as<double>(),
                                  item.second["origin_z"].as<double>()});

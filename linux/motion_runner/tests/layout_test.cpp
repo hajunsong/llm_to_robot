@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
                 y = {std::min(y.min, p[1]), std::max(y.max, p[1])};
                 const auto hole = [](const std::string& n) { return n.find("_hole") != std::string::npos; };
                 const double half = hole(name) ? 60 : 20;
-                bool ok = p[0] - half >= 370 && p[0] + half <= 930 && p[0] <= 900 && std::abs(p[1]) + half <= 430 &&
+                bool ok = p[0] - half >= 370 && p[0] + half <= 930 && p[0] <= 895 && std::abs(p[1]) + half <= 430 &&
                           in_view(cfg, camera, p[0], p[1], 2 * half);
                 for (const auto& [other, q] : *layout) {
                     const double gap = hole(name) || hole(other) ? 150 : 110;

@@ -29,8 +29,9 @@ bool in_view(const Config& cfg, const CameraModel& camera, double x, double y, d
 
 std::optional<Layout> random_layout(const Config& cfg, const CameraModel& camera, std::mt19937& rng) {
     const ResetConfig& r = cfg.reset;
-    const auto overlap = [](const Range& a, const Range& b, double edge) {
-        return Range{std::max(a.min, b.min + edge), std::min(a.max, b.max - edge)};
+    // 중심은 이동 범위에서 limit_margin 만큼 안쪽 (잰 좌표가 범위를 넘지 않게), 옆면은 테이블 안쪽
+    const auto overlap = [&r](const Range& a, const Range& b, double edge) {
+        return Range{std::max(a.min + r.limit_margin, b.min + edge), std::min(a.max - r.limit_margin, b.max - edge)};
     };
     for (int attempt = 0; attempt < 100; ++attempt) {
         Layout out;

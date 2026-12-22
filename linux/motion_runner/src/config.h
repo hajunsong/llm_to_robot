@@ -26,7 +26,7 @@ struct ResetItem {
 struct ResetConfig {
     std::vector<ResetItem> items;  // 설정 파일의 순서대로 자리를 고른다 (큰 것부터)
     Range table_x, table_y;
-    double item_height, table_z, table_margin, cube_gap, hole_gap;
+    double item_height, table_z, table_margin, cube_gap, hole_gap, limit_margin;
 };
 
 // 틀 장면. 치수와 이름은 linux/config/frames.yaml, 나머지는 runner.yaml 의 frames
