@@ -40,6 +40,26 @@ python3 tests/send_motion.py ../../motion/examples/pick_red_place_blue_hole.cpp
 python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-120 처럼 옮길 수도 있음)
 ```
 
+## 에뮬레이터와 MuJoCo 를 다른 PC 에 둘 때
+
+에뮬레이터는 ROS 를 쓰지 않는 Docker 컨테이너이고 TCP 12345 번으로 DRFL 연결만 받습니다. 실행기만 에뮬레이터에 연결하므로 에뮬레이터는 어느 PC 에 있어도 됩니다.
+
+```bash
+# 에뮬레이터를 둘 PC (Docker 만 있으면 된다)
+docker run -dit --rm --name dsr01_emulator --env ROBOT_MODEL=M1013 -p 12345:12345 doosanrobot/dsr_emulator:3.0.1
+
+# MuJoCo 를 둘 PC. 떠 있는 에뮬레이터 컨테이너를 건드리지 않고 MuJoCo 쪽만 띄운다
+ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false
+
+# 실행기를 둘 PC
+./build/motion_runner --drfl-host <에뮬레이터 PC 의 주소> --drfl-port 12345
+```
+
+- `emulator:=false` 를 주지 않으면 launch 가 같은 이름의 컨테이너를 지우고 새로 띄우며, 끌 때도 지웁니다.
+- 실행기는 MuJoCo 의 팔이 따라왔는지 `/dsr01/mj/joint_states` 로 확인하므로 MuJoCo 가 없으면 값 읽기만 되고 이동은 실패합니다.
+- PC 사이를 ROS2 로 오가는 것: 실행기가 내는 `/dsr01/joint_states` 와 그리퍼 명령, MuJoCo 가 내는 `/dsr01/mj/joint_states`, 물체를 옮기는 서비스(`set_free_joint_state`. 리셋, `set_slots.py`, `place_objects.py`), 카메라 영상. PC 들의 `ROS_DOMAIN_ID` 가 같아야 합니다.
+- 확인한 것(2026-12-22): 에뮬레이터만 다른 PC 에 두고 MuJoCo, 인식 Node, 실행기는 한 PC 에 둔 구성에서 이동과 틀 사이 옮기기가 됩니다. MuJoCo 까지 다른 PC 에 둔 구성은 아직 확인하지 않았습니다.
+
 ## 물체 위치
 
 1. 인식 Node([../perception/](../perception/))가 카메라 기준 좌표를 계속 냅니다.

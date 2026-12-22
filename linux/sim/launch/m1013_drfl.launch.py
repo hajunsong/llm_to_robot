@@ -12,6 +12,11 @@
   source ~/ros2_ws/install/setup.bash
   ros2 launch sim/launch/m1013_drfl.launch.py                # 틀 장면 (기본값)
   ros2 launch sim/launch/m1013_drfl.launch.py scene:=cubes   # 큐브 장면
+  ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false   # 에뮬레이터는 건드리지 않고 MuJoCo 만
+
+emulator:=false 는 에뮬레이터를 따로 띄워 두었을 때 쓴다 (같은 PC 든 다른 PC 든). 이때는 떠 있는
+에뮬레이터 컨테이너를 지우거나 다시 띄우지 않는다. 실행기가 다른 PC 에 있으면 --drfl-host 로 에뮬레이터의
+주소를 주고, /dsr01/joint_states 는 ROS2 로 건너온다. mujoco_bridge 는 MuJoCo 와 같은 PC 에서 돈다.
 """
 import shutil
 import sys
@@ -44,6 +49,8 @@ ARGUMENTS = [
     DeclareLaunchArgument('scene_path', default_value='',
                           description='Scene template XML to use instead of scene (robot is included automatically)'),
     DeclareLaunchArgument('headless', default_value='false', description='Run MuJoCo without viewer'),
+    DeclareLaunchArgument('emulator', default_value='true', choices=['true', 'false'],
+                          description='Start the emulator container. false: leave any running emulator untouched'),
 ]
 
 
@@ -101,6 +108,7 @@ def generate_launch_description():
                     {"mode": "virtual"}, {"model": LaunchConfiguration('model')},
                     {"gripper": "none"}, {"mobile": "none"}, {"rt_host": ""}],
         output='screen',
+        condition=IfCondition(LaunchConfiguration('emulator')),
     )
     mujoco_bridge = Node(
         package='dsr_bringup2', executable='mujoco_bridge', namespace=name,
