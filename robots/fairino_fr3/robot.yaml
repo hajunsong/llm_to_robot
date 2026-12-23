@@ -1,0 +1,40 @@
+# FAIRINO FR3 V6.0 묶음의 값 (docs/05 의 4.1). 실행기, 생성기, 시뮬레이션이 같이 읽는다.
+# 2026-12-23 에 SimMachine v4.0.2 에서 읽은 값만 적었다. 비어 있는 칸은 재기 전이다.
+
+name: fairino_fr3
+model: FR3-V1-001(V6.0)        # GetSoftwareVersion 이 돌려준 이름
+
+sdk:
+  source: https://github.com/FAIR-INNOVATION/fairino-cpp-sdk
+  tag: v2.4.2-robot4.0.2       # 뒤쪽이 제어기 소프트웨어 버전
+  include: libfairino/src/include/Robot-EN   # robot.h, robot_types.h, robot_error.h
+  class: FRRobot
+
+ns: fr                         # 토픽 이름공간: /fr/joint_states, /fr/mj/...
+joints: [j1, j2, j3, j4, j5, j6]   # frcobot_ros2 의 fairino3_v6.urdf 의 관절 이름
+
+joint_limits:                  # deg. GetJointSoftLimitDeg
+  lower: [-175, -265, -150, -265, -175, -360]
+  upper: [175, 85, 150, 85, 175, 360]
+
+chain:                         # mm. URDF 와 GetForwardKin 의 값이 맞음
+  d1: 140                      # 바닥에서 어깨 축
+  a2: 280                      # 위팔
+  a3: 240                      # 아래팔
+  d4: 102
+  d5: 102
+  d6: 100                      # 손목에서 플랜지. GetForwardKin 값에서 뽑음 (GetDHAllParam 은 가상에서 0 을 줌)
+
+connect:
+  ports: {xmlrpc: 20003, state: 20005, command: 8080, udp: 20007}   # SDK 소스에 박힌 번호
+  # 가상인지 알려 주는 값이 없다. 실행기는 allow 에 있는 주소에만 붙는다. 주소는 저장소에 올리지 않고
+  # 실행기를 띄울 때 준다. 실기의 기본 주소는 언제나 거부한다
+  deny: [192.168.58.2, 192.168.57.2]
+
+tool: 0                        # 생성 코드가 쓸 공구·사용자 좌표 번호. 손끝 거리를 맞추는 것은 재기 전
+user: 0
+
+sim:
+  follow: false                # 이동이 끝났는지 볼 때 MuJoCo 팔이 따라왔는지도 볼지. 2단계에서 켠다
+  controller: FAIRINO SimMachine Docker v4.0.2   # FAIRINO 의 공유 링크에서 받음, 저장소에 올리지 않음
+  model: https://github.com/FAIR-INNOVATION/frcobot_ros2   # fairino_description/urdf/fairino3_v6.urdf, 라이선스 없음

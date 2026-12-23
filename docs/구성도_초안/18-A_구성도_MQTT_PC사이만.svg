@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3560" height="1350" viewBox="0 0 3560 1350" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+<defs>
+    <marker id="mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0B7A53"/>
+    </marker>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <style>
+      .box{fill:#4472C4;stroke:#2F528F;stroke-width:1.5}
+      .t{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle}
+      .s{fill:#fff;font-size:15px;text-anchor:middle}
+      .ln{stroke:#222;stroke-width:2;fill:none}
+      .lb{fill:#fff;stroke:#222;stroke-width:1.2}
+      .lt{fill:#111;font-size:15px;text-anchor:middle;dominant-baseline:central}
+      .rg{fill:#F3F5F9;stroke:#8A94A6;stroke-width:1.5;stroke-dasharray:8 6}
+      .rt{fill:#4A5568;font-size:18px;font-weight:700}
+      .ct{fill:#fff;stroke:#2F528F;stroke-width:2.5}
+      .cl{fill:#2F528F;font-size:21px;font-weight:700}
+      .pl{fill:#E3ECFB;stroke:#2F528F;stroke-width:1.5}
+      .pt{fill:#2F528F;font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+      .nb{fill:#FFF8E6;stroke:#C8A24A;stroke-width:1.2;stroke-dasharray:6 5}
+      .nh{fill:#6B5210;font-size:18px;font-weight:700}
+      .nt{fill:#333;font-size:15px}
+      .mq{stroke:#0B7A53;stroke-width:3;fill:none}
+      .mp{fill:#DDF3E8;stroke:#0B7A53;stroke-width:1.5}
+      .mt{fill:#0B7A53;font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+      .new{fill:#0B7A53;stroke:#075C3E;stroke-width:1.5}
+      .tag{fill:#C2410C}
+      .tt{fill:#fff;font-size:14px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+    </style>
+  </defs>
+<rect width="3560" height="1350" fill="#fff"/>
+<rect class="rg" x="30" y="30" width="1190" height="1010" rx="14"/><text class="rt" x="48" y="60">모델PC (Windows) · ROS2 설치 필요 없음</text>
+<rect class="rg" x="1480" y="30" width="2050" height="1010" rx="14"/><text class="rt" x="1498" y="60">심PC (Linux) · ROS2 Jazzy · doosan-robot2 · MQTT 브로커</text>
+<rect class="ct" x="560" y="70" width="630" height="955" rx="18"/><text class="cl" x="580" y="102">LLM Node</text>
+<g transform="translate(760,0)">
+<rect class="ct" x="1515" y="135" width="390" height="795" rx="18"/><text class="cl" x="1735" y="172">실행기 Node</text>
+</g>
+<path class="mq" d="M1520,120 H1190" marker-end="url(#mh)"/>
+<path class="mq" d="M1520,160 H840 V485 H880" marker-end="url(#mh)"/>
+<path class="mq" d="M1520,200 H1190" marker-end="url(#mh)"/>
+<path class="mq" d="M705,860 V895 H1520" marker-end="url(#mh)"/>
+<path class="mq" d="M1190,950 H1520" marker-end="url(#mh)"/>
+<path class="mq" d="M1520,1000 H1190" marker-end="url(#mh)"/>
+<path class="mq" d="M1880,120 H1700" marker-end="url(#mh)"/>
+<path class="mq" d="M1880,160 H1700" marker-end="url(#mh)"/>
+<path class="mq" d="M1880,200 H1700" marker-end="url(#mh)"/>
+<path class="mq" d="M1700,895 H1880" marker-end="url(#mh)"/>
+<path class="mq" d="M1700,950 H1880" marker-end="url(#mh)"/>
+<path class="mq" d="M1880,1000 H1700" marker-end="url(#mh)"/>
+<path class="ln" d="M3365,240 V120 H2090" marker-end="url(#ah)"/>
+<path class="ln" d="M2400,240 V160 H2090" marker-end="url(#ah)"/>
+<path class="ln" d="M2310,540 H2295 V200 H2090" marker-end="url(#ah)"/>
+<path class="ln" d="M2090,895 H2470 V860" marker-end="url(#ah)"/>
+<path class="ln" d="M2090,950 H3320 V870" marker-end="url(#ah)"/>
+<path class="ln" d="M3410,870 V1000 H2090" marker-end="url(#ah)"/>
+<path class="ln" d="M3490,505 H3510 V1000 H3410"/>
+<path class="ln" d="M260,525 H880" marker-end="url(#ah)"/>
+<path class="ln" d="M880,565 H260" marker-end="url(#ah)"/>
+<path class="ln" d="M190,590 V760 H620" marker-end="url(#ah)"/>
+<path class="ln" d="M620,820 H130 V590" marker-end="url(#ah)"/>
+<path class="ln" d="M560,330 H130 V460" marker-end="url(#ah)"/>
+<path class="ln" d="M1020,340 V460" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path class="ln" d="M950,590 V720" marker-end="url(#ah)"/>
+<path class="ln" d="M1090,720 V590" marker-end="url(#ah)"/>
+<path class="ln" d="M880,790 H790" marker-end="url(#ah)"/>
+<path class="ln" d="M190,460 V400 H560" marker-end="url(#ah)"/>
+<path class="ln" d="M765,720 V615 H905 V590" marker-end="url(#ah)"/>
+<rect class="box" x="60" y="460" width="200" height="130" rx="22"/>
+<text class="t" x="160.0" y="534.0">User</text>
+<rect class="box" x="880" y="460" width="280" height="130" rx="22"/>
+<text class="t" x="1020.0" y="511.0">생성기</text>
+<text class="s" x="1020.0" y="539.0">API 설명 + 이름 목록 + 지시문</text>
+<text class="s" x="1020.0" y="562.0">generate.py</text>
+<rect class="box" x="880" y="240" width="280" height="100" rx="22"/>
+<text class="t" x="1020.0" y="287.5">LLM</text>
+<text class="s" x="1020.0" y="315.5">Ollama · qwen4:35b-a3b</text>
+<rect class="box" x="880" y="720" width="280" height="140" rx="22"/>
+<text class="t" x="1020.0" y="764.5">검사기</text>
+<text class="s" x="1020.0" y="792.5">허용한 문법만 썼는지 확인</text>
+<text class="s" x="1020.0" y="815.5">모의 실행 (좌표·높이·속도·홈)</text>
+<text class="s" x="1020.0" y="838.5">cpp_check.py · dry_run.py</text>
+<rect class="box" x="620" y="720" width="170" height="140" rx="22"/>
+<text class="t" x="705" y="764.5">빌드</text>
+<text class="s" x="705" y="792.5">Zig · motion.h</text>
+<text class="s" x="705" y="815.5">Linux 용 so 로</text>
+<text class="s" x="705" y="838.5">cross_build.py</text>
+<rect class="lb" x="360.0" y="510" width="100" height="30"/>
+<text class="lt" x="410" y="525">① 지시문</text>
+<rect class="lb" x="270.0" y="315" width="210" height="30"/>
+<text class="lt" x="375" y="330">영상·관절 상태·실행 결과</text>
+<rect class="lb" x="335.0" y="745" width="150" height="30"/>
+<text class="lt" x="410" y="760">⑥ 코드 보고 실행</text>
+<rect class="lb" x="310.0" y="385" width="130" height="30"/>
+<text class="lt" x="375" y="400">조그·이동·정지</text>
+<rect class="lb" x="365.0" y="550" width="90" height="30"/>
+<text class="lt" x="410" y="565">수행 불가</text>
+<rect class="lb" x="910.0" y="385.0" width="220" height="30"/>
+<text class="lt" x="1020" y="400.0">② 프롬프트 ↔ C++ 코드</text>
+<rect class="lb" x="895.0" y="640.0" width="110" height="30"/>
+<text class="lt" x="950" y="655.0">③ C++ 코드</text>
+<rect class="lb" x="1025.0" y="640.0" width="130" height="30"/>
+<text class="lt" x="1090" y="655.0">오류 → 재생성</text>
+<rect class="lb" x="809" y="745" width="62" height="30"/>
+<text class="lt" x="840" y="760">④ 코드</text>
+<rect class="lb" x="335.0" y="805" width="150" height="30"/>
+<text class="lt" x="410" y="820">⑤ 빌드된 코드</text>
+<rect class="lb" x="730" y="665" width="130" height="30"/>
+<text class="lt" x="795" y="680">오류 → 재생성</text>
+<g transform="translate(760,0)">
+<path class="ln" d="M1550,795 H1535 V540"/>
+<path class="ln" d="M1710,730 V620" marker-end="url(#ah)"/>
+<path class="ln" d="M1710,370 V460" marker-end="url(#ah)"/>
+<path class="ln" d="M2090,305 H1870" marker-end="url(#ah)"/>
+<path class="ln" d="M2480,305 H2310" marker-end="url(#ah)"/>
+<path class="ln" d="M1870,505 H2480" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path class="ln" d="M1870,570 H2015 V795 H2480" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<rect class="box" x="1550" y="240" width="320" height="130" rx="22"/>
+<text class="t" x="1710.0" y="291.0">물체 좌표</text>
+<text class="s" x="1710.0" y="319.0">카메라 → 베이스 좌표 변환</text>
+<text class="s" x="1710.0" y="342.0">관찰 자세에서 잰 값</text>
+<rect class="box" x="1550" y="460" width="320" height="160" rx="22"/>
+<text class="t" x="1710.0" y="514.5">so 실행</text>
+<text class="s" x="1710.0" y="542.5">관찰 자세로 가서 잰 뒤 시작</text>
+<text class="s" x="1710.0" y="565.5">영역·높이·방향·속도·가속도 제한</text>
+<text class="s" x="1710.0" y="588.5">movej 는 홈 자세만</text>
+<rect class="box" x="1550" y="730" width="320" height="130" rx="22"/>
+<text class="t" x="1710.0" y="781.0">so 받기</text>
+<text class="s" x="1710.0" y="809.0">크기와 파일 형식 확인</text>
+<text class="s" x="1710.0" y="832.0">파일로 저장</text>
+<rect class="box" x="2090" y="240" width="220" height="130" rx="22"/>
+<text class="t" x="2200.0" y="291.0">인식 Node</text>
+<text class="s" x="2200.0" y="319.0">색과 뎁스로 찾음</text>
+<text class="s" x="2200.0" y="342.0">이름 + 카메라 좌표</text>
+<rect class="box" x="2480" y="720" width="250" height="150" rx="22"/>
+<text class="t" x="2605.0" y="781.0">Robot Node</text>
+<text class="s" x="2605.0" y="809.0">두산 컨트롤러 + M1013</text>
+<text class="s" x="2605.0" y="832.0">지금은 가상 로봇</text>
+<rect class="box" x="2480" y="240" width="250" height="130" rx="22"/>
+<text class="t" x="2605.0" y="291.0">Camera Node</text>
+<text class="s" x="2605.0" y="319.0">D435 (손목)</text>
+<text class="s" x="2605.0" y="342.0">+ 전체 뷰</text>
+<rect class="box" x="2480" y="450" width="250" height="110" rx="22"/>
+<text class="t" x="2605.0" y="502.5">Gripper Node</text>
+<text class="s" x="2605.0" y="530.5">2F-85</text>
+<rect class="lb" x="1620.0" y="400.0" width="180" height="30"/>
+<text class="lt" x="1710" y="415.0">⑧ 이름 → 좌표</text>
+<rect class="lb" x="1660.0" y="660.0" width="100" height="30"/>
+<text class="lt" x="1710" y="675.0">확인한 so</text>
+<rect class="lb" x="1923.0" y="290.0" width="150" height="30"/>
+<text class="lt" x="1998" y="305.0">상시 · 이름 + 좌표</text>
+<rect class="lb" x="2330.0" y="290.0" width="130" height="30"/>
+<text class="lt" x="2395" y="305.0">상시 · 컬러·뎁스</text>
+<rect class="lb" x="2105.0" y="490.0" width="190" height="30"/>
+<text class="lt" x="2200" y="505.0">⑨ 열기·닫기, 관절 상태</text>
+<rect class="lb" x="2150.0" y="780.0" width="180" height="30"/>
+<text class="lt" x="2240" y="795.0">⑨ movej·movel, 자세</text>
+</g>
+<rect class="mp" x="1228" y="106" width="58" height="28" rx="14"/><text class="mt" x="1257" y="120">MQTT</text>
+<rect class="lb" x="1293.0" y="105" width="180" height="30"/><text class="lt" x="1383" y="120">상시 · 카메라 영상</text>
+<rect class="mp" x="1228" y="146" width="58" height="28" rx="14"/><text class="mt" x="1257" y="160">MQTT</text>
+<rect class="lb" x="1293.0" y="145" width="180" height="30"/><text class="lt" x="1383" y="160">상시 · 이름 목록, 제한</text>
+<rect class="mp" x="1228" y="186" width="58" height="28" rx="14"/><text class="mt" x="1257" y="200">MQTT</text>
+<rect class="lb" x="1293.0" y="185" width="180" height="30"/><text class="lt" x="1383" y="200">⑩ 실행 결과</text>
+<rect class="mp" x="1228" y="881" width="58" height="28" rx="14"/><text class="mt" x="1257" y="895">MQTT</text>
+<rect class="lb" x="1293.0" y="880" width="180" height="30"/><text class="lt" x="1383" y="895">⑦ so 파일</text>
+<rect class="mp" x="1228" y="936" width="58" height="28" rx="14"/><text class="mt" x="1257" y="950">MQTT</text>
+<rect class="lb" x="1293.0" y="935" width="180" height="30"/><text class="lt" x="1383" y="950">조그·이동·정지</text>
+<rect class="mp" x="1228" y="986" width="58" height="28" rx="14"/><text class="mt" x="1257" y="1000">MQTT</text>
+<rect class="lb" x="1293.0" y="985" width="180" height="30"/><text class="lt" x="1383" y="1000">상시 · 관절 상태</text>
+<rect class="mp" x="1761" y="106" width="58" height="28" rx="14"/><text class="mt" x="1790" y="120">MQTT</text>
+<rect class="pl" x="2152" y="106" width="58" height="28" rx="14"/><text class="pt" x="2181" y="120">ROS2</text>
+<rect class="mp" x="1761" y="146" width="58" height="28" rx="14"/><text class="mt" x="1790" y="160">MQTT</text>
+<rect class="pl" x="2152" y="146" width="58" height="28" rx="14"/><text class="pt" x="2181" y="160">ROS2</text>
+<rect class="mp" x="1761" y="186" width="58" height="28" rx="14"/><text class="mt" x="1790" y="200">MQTT</text>
+<rect class="pl" x="2152" y="186" width="58" height="28" rx="14"/><text class="pt" x="2181" y="200">ROS2</text>
+<rect class="mp" x="1761" y="881" width="58" height="28" rx="14"/><text class="mt" x="1790" y="895">MQTT</text>
+<rect class="pl" x="2152" y="881" width="58" height="28" rx="14"/><text class="pt" x="2181" y="895">ROS2</text>
+<rect class="mp" x="1761" y="936" width="58" height="28" rx="14"/><text class="mt" x="1790" y="950">MQTT</text>
+<rect class="pl" x="2152" y="936" width="58" height="28" rx="14"/><text class="pt" x="2181" y="950">ROS2</text>
+<rect class="mp" x="1761" y="986" width="58" height="28" rx="14"/><text class="mt" x="1790" y="1000">MQTT</text>
+<rect class="pl" x="2152" y="986" width="58" height="28" rx="14"/><text class="pt" x="2181" y="1000">ROS2</text>
+<rect class="pl" x="2729" y="258" width="58" height="28" rx="14"/><text class="pt" x="2758" y="272">ROS2</text>
+<rect class="pl" x="3126" y="258" width="58" height="28" rx="14"/><text class="pt" x="3155" y="272">ROS2</text>
+<rect class="pl" x="2931" y="458" width="58" height="28" rx="14"/><text class="pt" x="2960" y="472">ROS2</text>
+<rect class="pl" x="2971" y="748" width="58" height="28" rx="14"/><text class="pt" x="3000" y="762">ROS2</text>
+<rect class="new" x="1520" y="85" width="180" height="940" rx="22"/><text class="t" x="1610.0" y="507.0">브로커</text><text class="s" x="1610.0" y="537.0">MQTT 메시지를</text><text class="s" x="1610.0" y="561.0">받아서 나눠 줌</text><text class="s" x="1610.0" y="585.0">마지막 값 보관</text><text class="s" x="1610.0" y="609.0">접속 계정·권한</text>
+<rect class="new" x="1880" y="85" width="210" height="940" rx="22"/><text class="t" x="1985.0" y="471.0">중계 Node</text><text class="s" x="1985.0" y="501.0">ROS2 ↔ MQTT</text><text class="s" x="1985.0" y="525.0">토픽은 그대로 옮김</text><text class="s" x="1985.0" y="549.0">조그·이동·정지는</text><text class="s" x="1985.0" y="573.0">두산 서비스·액션 호출</text><text class="s" x="1985.0" y="597.0">영상은 JPEG 로 압축</text><text class="s" x="1985.0" y="621.0">연결이 끊기면</text><text class="s" x="1985.0" y="645.0">로봇을 멈춤</text>
+<rect class="tag" x="1060" y="82" width="110" height="26" rx="5"/><text class="tt" x="1115.0" y="95">통신부 수정</text>
+<rect class="nb" x="30" y="1070" width="3500" height="250" rx="10"/><text class="nh" x="52" y="1106">A안 (검토용, 만들지 않음): 두 PC 사이만 MQTT, 심PC 안은 ROS2 그대로</text>
+<text class="nt" x="52" y="1138">· 초록 선은 MQTT, 검은 선은 ROS2 또는 프로그램 내부. 초록 상자는 새로 추가, 주황 표시는 고치는 부분. 번호는 현재 구성도와 같은 처리 순서</text>
+<text class="nt" x="52" y="1168">· 심PC 안의 실행기·인식·로봇·그리퍼·카메라 Node 는 고치지 않음. 중계 Node 하나가 ROS2 쪽 상대가 됨</text>
+<text class="nt" x="52" y="1198">· 모델PC 에서 고치는 것: robot_link.py, gui.py, llm_node.py, camera_view.py, send_so.py 의 통신 부분. LLM·생성기·검사기·빌드는 그대로</text>
+<text class="nt" x="52" y="1228">· 조그 생존 신호는 중계 Node 가 받은 것만 전달하고 스스로 만들지 않음. 그래야 신호가 끊기면 지금처럼 로봇이 200 ms 안에 멈춤</text>
+<text class="nt" x="52" y="1258">· so 파일(실행 요청)은 브로커에 보관하지 않음. 보관하면 실행기가 다시 켜질 때 옛 동작이 실행될 수 있음</text>
+<text class="nt" x="52" y="1288">· 그림에 줄인 것: GUI 가 실행기에 보내는 정지, 물체 다시 배치(리셋), 관찰 자세 변경도 같은 길(브로커 → 중계 Node)로 감</text>
+</svg>
