@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 제어PC 와 심PC 의 ROS2 가 유선으로만 주고받게 하는 설정의 본보기.
+     쓰는 법: 이 파일을 저장소 밖(예: ~/ros2_ws/fastdds_wired.xml)에 복사하고 THIS_PC_IP, OTHER_PC_IP_1, OTHER_PC_IP_2 를
+       유선 주소로 고친 뒤, ROS2 프로그램을 띄우는 셸마다 export FASTRTPS_DEFAULT_PROFILES_FILE=(그 파일의 절대 경로) 를 준다.
+       launch, 실행기, 인식 Node, 시험 스크립트, ros2 명령(ros2 명령은 no-daemon 옵션으로) 모두 같은 변수로 띄운다.
+     변수 이름은 FASTRTPS_ 로 시작해야 한다. Jazzy 의 Fast DDS 2.14 는 FASTDDS_DEFAULT_PROFILES_FILE 을 읽지 않고 오류도 내지 않는다.
+     묶였는지 보는 법: ss -ulnp | grep ':74' 에 유선 주소, 127.0.0.1, 239.255.0.1 만 나오면 묶인 것이고 0.0.0.0 이 나오면 안 묶인 것이다.
+
+     THIS_PC_IP: 이 PC 의 유선 주소. OTHER_PC_IP_1, OTHER_PC_IP_2: 나머지 두 PC 의 유선 주소 (모델PC 포함).
+     interfaceWhiteList: 이 PC 의 유선 주소와 127.0.0.1 만 쓴다. 무선이나 다른 망의 주소를 알리는 PC 가 하나라도 있으면
+       심PC 가 영상을 그 주소로도 보내 전체가 느려진다 (2026-12-23: 카메라 1.7 Hz, 관절 상태 62 Hz. 묶은 뒤 무선 송신 0, 98 Hz).
+     initialPeersList: 다른 두 PC 를 주소로 직접 찾는다. 이것이 없으면 모델PC 가 붙어 있는 동안
+       제어PC 에서 새로 띄운 프로그램이 심PC 의 Node 를 찾지 못했다 (2026-12-23, 원인은 모름).
+     SHM: 같은 PC 안의 Node 끼리는 공유 메모리로 주고받는다. 2026-12-23 에 심PC 는 SHM 을 넣은 채로,
+       제어PC 는 SHM 두 곳(아래 표시)을 뺀 채로 시험했다. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>udp_wired</transport_id>
+      <type>UDPv4</type>
+      <interfaceWhiteList>
+        <address>THIS_PC_IP</address>
+        <address>127.0.0.1</address>
+      </interfaceWhiteList>
+      <maxInitialPeersRange>30</maxInitialPeersRange>
+    </transport_descriptor>
+    <!-- SHM (1/2) -->
+    <transport_descriptor>
+      <transport_id>shm_local</transport_id>
+      <type>SHM</type>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="wired_only" is_default_profile="true">
+    <rtps>
+      <builtin>
+        <initialPeersList>
+          <locator><udpv4><address>239.255.0.1</address></udpv4></locator>
+          <locator><udpv4><address>OTHER_PC_IP_1</address></udpv4></locator>
+          <locator><udpv4><address>OTHER_PC_IP_2</address></udpv4></locator>
+          <locator><udpv4><address>127.0.0.1</address></udpv4></locator>
+        </initialPeersList>
+      </builtin>
+      <userTransports>
+        <transport_id>udp_wired</transport_id>
+        <!-- SHM (2/2) -->
+        <transport_id>shm_local</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>
