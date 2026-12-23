@@ -67,10 +67,7 @@ pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "A -> B"
 | `gui.py`, `camera_view.py`, `robot_link.py` | 화면, 카메라 영상, 제어PC 로 보내는 명령 |
 | `wired.py` | ROS2 를 유선 주소에 묶음. ROS2 를 쓰는 스크립트가 먼저 불러옴 |
 | `llm_node.py` | 터미널용 LLM Node. GUI 와 같은 DRFL 생성기를 씀 |
-| `generate_doosan.py` | GUI 와 `llm_node.py` 가 쓰는 생성기: 함수 찾기 → 프롬프트, LLM 호출 → 검사 → 모의 실행 → so 빌드, 걸리면 다시 생성(최대 3회) |
-| `manual_doosan.py` | 두산 매뉴얼 오프라인 사본에서 함수 설명을 뽑음 |
-| `check_doosan.py` | DRFL 코드가 허용한 문법과 함수만 썼는지 확인 |
-| `dry_run_doosan.py`, `dry_host_doosan.cpp` | DRFL 코드를 로봇 없이 돌려 보고 규칙 파일과 대조. Visual Studio 필요 |
+| `gen_common.py` | 로봇별 생성기가 같이 쓰는 부분: LLM 호출, 지시문 해석 규칙 |
 | `generate.py` | 예전 생성기(우리 함수 `robot.movel` 을 쓰는 코드). 예전 평가가 쓰고, 모델 이름과 장면 읽기는 DRFL 생성기도 여기서 가져옴 |
 | `cpp_check.py` | 예전 코드가 허용한 문법과 이름만 썼는지 확인 |
 | `dry_run.py`, `dry_run_host.cpp`, `scene.yaml` | 예전 코드를 로봇 없이 돌려 보고 범위·높이·속도 확인. 집어서 놓은 쌍 분석은 DRFL 쪽도 씀. Visual Studio 필요 |
@@ -80,7 +77,18 @@ pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "A -> B"
 | `test_check.py` | 검사기 시험(43개) |
 | `test_robot_link.py` | GUI 의 로봇 명령 시험(19개). 가짜 실행기를 쓰고 제어PC 로는 보내지 않음 |
 | `eval_cpp.py`, `eval_frames.py` | 예전 생성기의 평가: 큐브 과제 69개, 틀 과제 40개 |
-| `eval_doosan.py`, `eval_sim_doosan.py`, `test_check_doosan.py` | DRFL 생성기의 평가(모의 실행까지, 가상 로봇에서 실행)와 검사기 시험 |
+
+로봇별 생성기는 `llm_node/` 가 아니라 로봇 폴더에 있습니다(2026-12-23 옮김). 폴더 구성과 이름 규칙은 [../robots/README.md](../robots/README.md)에 있습니다. 만든 파일은 전과 같이 `llm_node/generated/` 에 남습니다.
+
+| 파일 (`../robots/doosan_m1013/`) | 내용 |
+|---|---|
+| `generate_doosan.py` | GUI 와 `llm_node.py` 가 쓰는 생성기: 함수 찾기 → 프롬프트, LLM 호출 → 검사 → 모의 실행 → so 빌드, 걸리면 다시 생성(최대 3회) |
+| `manual_doosan.py` | 두산 매뉴얼 오프라인 사본에서 함수 설명을 뽑음 |
+| `check_doosan.py` | DRFL 코드가 허용한 문법과 함수만 썼는지 확인 |
+| `dry_run_doosan.py`, `dry_host_doosan.cpp` | DRFL 코드를 로봇 없이 돌려 보고 규칙 파일과 대조. Visual Studio 필요 |
+| `eval_doosan.py`, `eval_sim_doosan.py`, `tests/test_check_doosan.py` | DRFL 생성기의 평가(모의 실행까지, 가상 로봇에서 실행)와 검사기 시험(53개) |
+
+FAIRINO 의 생성기는 `../robots/fairino_fr3/generate_fairino.py` 이고, GUI 를 `--pack fairino_fr3` 으로 띄우면 이것을 씁니다.
 
 2026-12-16 에 `eval_cpp.py` 로 과제 69개를 돌린 마지막 결과는 69개 정답이고 모두 첫 시도에 나왔습니다. 과제당 LLM 시간은 중앙값 7.4초, 최대 37.8초입니다. 모의 실행에서 집어서 놓은 쌍으로 채점했고, 로봇은 쓰지 않았습니다. so 빌드를 넣기 전에 잰 값입니다. 같은 날 앞선 실행 한 번은 68개였습니다("red block" 과제를 하지 못한다고 답해 프롬프트를 고침).
 

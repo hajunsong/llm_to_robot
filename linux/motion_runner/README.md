@@ -194,7 +194,7 @@ python3 tests/reset_test.py 10 3 # 큐브 장면의 시뮬레이션. 리셋 10�
 | 경로 | 내용 |
 |---|---|
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
-| `src/` | 실행기와 자식 프로세스. `backend_doosan.cpp` 가 DRFL 연결(기본값), `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`), `pass_doosan.cpp` 가 DRFL 코드의 호출을 규칙과 대조해 넘기는 부분 |
+| `src/` | 실행기와 자식 프로세스의 로봇과 무관한 부분. `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`), `wire.h` 와 `robot_pass.h` 가 자식과 주고받는 틀. 로봇별 연결과 호출 대조는 아래 두 폴더에 있음 |
 | [../../robots/doosan_m1013/runner/](../../robots/doosan_m1013/runner/) | 두산 묶음의 실행기 쪽: `backend_doosan.cpp`(DRFL 연결), `pass_doosan.cpp`(DRFL 코드의 호출을 규칙과 대조해 넘김), `child_doosan.inc`(자식 쪽 전달 함수), `gen_doosan.py`(두산 헤더에서 전달 코드를 만든다. 빌드할 때 돈다) |
 | [../../robots/fairino_fr3/runner/](../../robots/fairino_fr3/runner/) | FAIRINO 묶음의 실행기 쪽: `backend_fairino.cpp`, `pass_fairino.cpp`, `child_fairino.inc`, `gen_fairino.py`, `set_tool_fairino.cpp`(공구 좌표를 맞추는 준비 프로그램). `-DFAIRINO_SDK=` 를 줬을 때만 빌드에 들어간다 |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |

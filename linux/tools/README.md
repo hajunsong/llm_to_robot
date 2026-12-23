@@ -43,7 +43,7 @@ python3 rates3.py 10      # 10초 동안 재서 한 줄. 두 번째 인자는 �
 ```bash
 # 먼저 ab2.cpp 를 같은 폴더의 ab2.so 로 빌드한다
 g++ -std=c++17 -O1 -Wall -Wno-deprecated-declarations -shared -fPIC \
-    -I../../../motion/include -isystem ~/ros2_ws/install/dsr_common2/include ab2.cpp -o ab2.so
+    -I../../../motion/include -I../../../robots/doosan_m1013/include -isystem ~/ros2_ws/install/dsr_common2/include ab2.cpp -o ab2.so
 
 RUNS=1 bash case.sh <실행기 기록 파일>      # RUNS 를 주지 않으면 3번
 ```
