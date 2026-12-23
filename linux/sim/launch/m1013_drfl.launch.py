@@ -13,10 +13,14 @@
   ros2 launch sim/launch/m1013_drfl.launch.py                # 틀 장면 (기본값)
   ros2 launch sim/launch/m1013_drfl.launch.py scene:=cubes   # 큐브 장면
   ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false   # 에뮬레이터는 건드리지 않고 MuJoCo 만
+  ros2 launch sim/launch/m1013_drfl.launch.py window:=1280x720+0+0   # 뷰어 창의 크기와 자리 (너비x높이+X+Y)
 
 emulator:=false 는 에뮬레이터를 따로 띄워 두었을 때 쓴다 (같은 PC 든 다른 PC 든). 이때는 떠 있는
 에뮬레이터 컨테이너를 지우거나 다시 띄우지 않는다. 실행기가 다른 PC 에 있으면 --drfl-host 로 에뮬레이터의
 주소를 주고, /dsr01/joint_states 는 ROS2 로 건너온다. mujoco_bridge 는 MuJoCo 와 같은 PC 에서 돈다.
+
+window 를 주지 않으면 뷰어 창은 지난 실행에서 마지막으로 놓았던 자리와 크기로 뜬다 (sim/window_placer.py 가
+~/.config/llm_to_robot/mujoco_window.json 에 적어 둔다). X11 세션에서만 동작한다.
 """
 import shutil
 import sys
@@ -26,9 +30,9 @@ from pathlib import Path
 import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, LogInfo, OpaqueFunction, RegisterEventHandler,
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction, RegisterEventHandler,
                             SetLaunchConfiguration, TimerAction)
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.event_handlers import OnProcessStart, OnShutdown
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
@@ -51,6 +55,8 @@ ARGUMENTS = [
     DeclareLaunchArgument('headless', default_value='false', description='Run MuJoCo without viewer'),
     DeclareLaunchArgument('emulator', default_value='true', choices=['true', 'false'],
                           description='Start the emulator container. false: leave any running emulator untouched'),
+    DeclareLaunchArgument('window', default_value='',
+                          description='Viewer window as WIDTHxHEIGHT+X+Y. empty: restore the last run'),
 ]
 
 
@@ -129,6 +135,11 @@ def generate_launch_description():
                     str(SIM_DIR / 'config' / 'mujoco_camera.yaml'),
                     {"use_sim_time": True}],
     )
+    # 뷰어에는 창의 자리와 크기를 정하는 옵션이 없어, 창이 뜨면 밖에서 옮긴다
+    window_placer = ExecuteProcess(
+        cmd=[sys.executable, str(SIM_DIR / 'window_placer.py'), ['--window=', LaunchConfiguration('window')]],
+        output='screen', condition=UnlessCondition(LaunchConfiguration('headless')),
+    )
     mj_jsb_spawner = Node(
         package='controller_manager', executable='spawner', namespace=mj_ns,
         arguments=['joint_state_broadcaster', '-c', 'controller_manager'], output='screen',
@@ -151,6 +162,7 @@ def generate_launch_description():
         OpaqueFunction(function=prepare_mjcf),
         run_emulator,
         mj_state_pub,
+        window_placer,
         mujoco_node,
         spawn_mj_controllers,
         mujoco_bridge,
