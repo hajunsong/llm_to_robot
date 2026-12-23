@@ -146,6 +146,7 @@ void RosLink::publish_robot() {
     const auto idle = Clock::now().time_since_epoch() - Clock::duration(polled_.load());
     Json::Value v;
     v["virtual"] = robot_->is_virtual();
+    v["robot"] = cfg_.robot_name;
     v["connected"] = robot_->connected() && idle < std::chrono::seconds(2);
     v["state"] = state_;
     String m;

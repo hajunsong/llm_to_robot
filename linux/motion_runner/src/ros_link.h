@@ -5,7 +5,8 @@
 //   /motion/status  (보냄) {"id", "stage", "detail"}
 //   /motion/stop    (받음) {"id"}
 // 로봇을 붙였을 때(attach_robot. DRFL 연결과 가짜 로봇)만:
-//   /motion/robot      (보냄) {"virtual", "connected", "state"} 0.5초마다, state 가 바뀌면 바로. state: idle, busy, move, jog
+//   /motion/robot      (보냄) {"virtual", "connected", "state", "robot"} 0.5초마다. robot 은 실행기를 띄울 때의 --robot 값.
+//                      0.5초마다, state 가 바뀌면 바로. state: idle, busy, move, jog
 //   /motion/move_joint (받음) {"id", "joints", "speed"} 관절 이동 [deg, deg/s]. 회신은 /motion/status
 //   /motion/jog        (받음) {"id", "axis", "reference", "speed"} 누르는 동안 되풀이해서 온다. best_effort.
 //                             speed 0 이거나 200 ms 끊기면 멈춘다. 끝나면 /motion/status 로 한 번 알린다

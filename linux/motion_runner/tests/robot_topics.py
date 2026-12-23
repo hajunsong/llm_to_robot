@@ -101,7 +101,9 @@ def jog(seconds, release=True, **body):
 
 spin(3)
 wait_state("idle", 60)
-check("로봇 상태가 온다", bool(robot) and robot[-1][1] == {"virtual": True, "connected": True, "state": "idle"},
+# robot 은 실행기를 띄울 때의 --robot 값
+check("로봇 상태가 온다", bool(robot) and robot[-1][1] == {"virtual": True, "connected": True, "state": "idle",
+                                                     "robot": "drfl" if LIVE else "fake"},
       json.dumps(robot[-1][1]) if robot else "없음")
 n = len([1 for t, _ in robot if t > time.time() - 2])
 check("로봇 상태는 1초에 2번", 3 <= n <= 5, f"2초에 {n}번")

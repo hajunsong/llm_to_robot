@@ -54,6 +54,7 @@ struct FramesConfig {
 };
 
 struct Config {
+    std::string robot_name;  // 실행기를 띄울 때의 --robot 값. /motion/robot 에 그대로 낸다 (GUI 가 로봇을 안다)
     std::map<std::string, std::array<double, 3>> objects, places;  // locate 가 돌려주는 값 [mm]
     std::array<double, 6> home;                                    // [deg]
     double tcp_offset_z;                                           // 플랜지 → 손끝 [mm]

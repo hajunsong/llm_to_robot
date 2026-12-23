@@ -541,6 +541,7 @@ int main(int argc, char** argv) try {
     rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
     // drfl: 두산 컨트롤러에 DRFL 로 직접 (기본값). fake: 로봇 없이. 그 밖: 저장소의 robots/<이름> 묶음 (docs/05)
     const std::string robot_mode = option(argc, argv, "--robot", "drfl");
+    cfg.robot_name = robot_mode;
     const std::filesystem::path bundle = g_exe_dir.parent_path().parent_path().parent_path() / "robots" / robot_mode;
     std::string ns = "dsr01";
 #ifdef WITH_FAIRINO
