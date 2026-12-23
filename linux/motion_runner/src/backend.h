@@ -51,7 +51,7 @@ public:
     };
     virtual SdkLink sdk() { return {}; }
 
-    // ---- DRFL 코드 실행(drfl_pass.cpp)이 쓰는 것. DRFL 연결에서만 된다 ----
+    // ---- DRFL 코드 실행(pass_doosan.cpp)이 쓰는 것. DRFL 연결에서만 된다 ----
     // 컨트롤러 핸들과, DRFL 을 한 번에 하나씩 부르게 하는 잠금. 없으면 둘 다 nullptr
     struct DrflLink {
         void* handle = nullptr;

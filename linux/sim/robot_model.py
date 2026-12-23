@@ -8,8 +8,8 @@
   robots/<이름>/sim/inertia.yaml  URDF 의 질량·무게중심·관성 가운데 고쳐 쓰는 값
   robots/<이름>/sim/pids.yaml     관절 위치 PID
 
-런치(sim/launch/robot_sim.launch.py)와 단독 확인 스크립트(sim/check_robot_model.py)가 함께 쓴다.
-두산 M1013 은 아직 model_builder.py 와 m1013_drfl.launch.py 를 쓴다 (docs/05 의 5단계에서 옮긴다).
+런치(robots/fairino_fr3/sim/sim_fairino.launch.py)와 단독 확인 스크립트(sim/check_robot_model.py)가 함께 쓴다.
+두산 M1013 은 model_builder.py 와 robots/doosan_m1013/sim/sim_doosan.launch.py 를 쓴다.
 """
 import copy
 import math

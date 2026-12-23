@@ -27,7 +27,7 @@ python3 tests/run_ros_frames.py  # 틀 장면의 약속 (expect, 두 카메라 �
 python3 tests/robot_topics.py    # 조그, 관절 이동, 정지, 로봇 상태 토픽
 
 # 시뮬레이션. 터미널을 나눠 차례로 띄운다
-ros2 launch ../sim/launch/m1013_drfl.launch.py   # 에뮬레이터와 MuJoCo. 두산 ROS2 제어기는 띄우지 않는다
+ros2 launch ../../robots/doosan_m1013/sim/sim_doosan.launch.py   # 에뮬레이터와 MuJoCo. 두산 ROS2 제어기는 띄우지 않는다
 python3 ../perception/perception_node.py
 ./build/motion_runner            # 고르지 않으면 틀 장면
                                  # --scene cubes: 큐브 장면 (launch 에 scene:=cubes, 인식 Node 에 --scene cubes)
@@ -49,7 +49,7 @@ python3 tests/place_objects.py     # 큐브를 처음 자리로 (red_cube=600,-1
 docker run -dit --rm --name dsr01_emulator --env ROBOT_MODEL=M1013 -p 12345:12345 doosanrobot/dsr_emulator:3.0.1
 
 # MuJoCo 를 둘 PC. 떠 있는 에뮬레이터 컨테이너를 건드리지 않고 MuJoCo 쪽만 띄운다
-ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false
+ros2 launch ../robots/doosan_m1013/sim/sim_doosan.launch.py emulator:=false
 
 # 실행기를 둘 PC
 ./build/motion_runner --drfl-host <에뮬레이터 PC 의 주소> --drfl-port 12345
@@ -72,10 +72,10 @@ ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false
 
 ## DRFL 함수를 그대로 쓰는 코드
 
-so 가 `run` 대신 `run_drfl` 을 내보내면 두산 DRFL 함수를 그대로 쓴 코드로 보고 실행합니다(약속: [../../motion/include/motion_drfl.h](../../motion/include/motion_drfl.h)). 받는 토픽과 결과는 같습니다. 가상 로봇에서만 됩니다.
+so 가 `run` 대신 `run_drfl` 을 내보내면 두산 DRFL 함수를 그대로 쓴 코드로 보고 실행합니다(약속: [../../robots/doosan_m1013/include/motion_drfl.h](../../robots/doosan_m1013/include/motion_drfl.h)). 받는 토픽과 결과는 같습니다. 가상 로봇에서만 됩니다.
 
-- 코드는 지금처럼 격리된 자식 프로세스에서 돕니다. `CDRFLEx` 가 부르는 두산의 C 함수는 자식이 같은 이름으로 채워, 호출을 실행기에 넘깁니다. 이 전달 코드는 빌드할 때 `tools/gen_drfl.py` 가 두산 헤더에서 만듭니다(315개. 콜백을 받는 함수 등 51개는 만들지 않음).
-- 실행기는 호출마다 규칙 파일 [../../motion/drfl_rules.yaml](../../motion/drfl_rules.yaml) 과 대조합니다. `allow` 에 없으면 거부하고, `args` 의 `max`·`equals`·`range` 와 이름 붙은 검사(작업 범위, 그리퍼 방향, 관절 경로 등)를 봅니다. `max` 는 0 보다 크고 그 값 이하, `range: [a, b]` 는 a 이상 b 이하입니다. `args` 의 규칙은 이동이 아닌 함수(`ikin` 등)에도 적용됩니다. 허용 목록과 `max`·`equals`·`range` 는 파일만 고치면 바뀝니다. 다른 파일은 `--drfl-rules <경로>` 로 줍니다. 파일이 없으면 DRFL 코드는 실행하지 않습니다.
+- 코드는 지금처럼 격리된 자식 프로세스에서 돕니다. `CDRFLEx` 가 부르는 두산의 C 함수는 자식이 같은 이름으로 채워, 호출을 실행기에 넘깁니다. 이 전달 코드는 빌드할 때 `robots/doosan_m1013/runner/gen_doosan.py` 가 두산 헤더에서 만듭니다(315개. 콜백을 받는 함수 등 51개는 만들지 않음).
+- 실행기는 호출마다 규칙 파일 [../../robots/doosan_m1013/rules.yaml](../../robots/doosan_m1013/rules.yaml) 과 대조합니다. `allow` 에 없으면 거부하고, `args` 의 `max`·`equals`·`range` 와 이름 붙은 검사(작업 범위, 그리퍼 방향, 관절 경로 등)를 봅니다. `max` 는 0 보다 크고 그 값 이하, `range: [a, b]` 는 a 이상 b 이하입니다. `args` 의 규칙은 이동이 아닌 함수(`ikin` 등)에도 적용됩니다. 허용 목록과 `max`·`equals`·`range` 는 파일만 고치면 바뀝니다. 다른 파일은 `--drfl-rules <경로>` 로 줍니다. 파일이 없으면 DRFL 코드는 실행하지 않습니다.
 - 끝난 뒤 돌아오는 이동(`movej`, `movel` 등)은 실행기가 규칙을 확인한 뒤 언제나 비동기 짝(`amovej`, `amovel` 등)으로 바꿔 보냅니다. 자식은 `check_motion` 을 0.01초마다 물으며 기다립니다. 실행기는 컨트롤러가 끝나고, MuJoCo 팔이 따라오고, 목표에 도착한 것을 확인한 뒤에 0 을 줍니다.
 - 거부했거나 실패한 호출은 so 로 돌아가지 않고 자식이 거기서 끝납니다. 이유는 `movel: 제한: ...` 처럼 함수 이름을 붙여 `/motion/status` 의 `detail` 로 나갑니다.
 - 좌표는 손끝 기준입니다. so 의 첫 DRFL 호출 때 손끝을 컨트롤러의 TCP 로 등록하고 실행이 끝나면 지웁니다(각 약 1초). 평소에는 등록하지 않아 조그와 `motion.h` 경로는 로봇(플랜지) 기준 그대로입니다.
@@ -194,7 +194,8 @@ python3 tests/reset_test.py 10 3 # 큐브 장면의 시뮬레이션. 리셋 10�
 | 경로 | 내용 |
 |---|---|
 | [../../motion/](../../motion/) | 공용 헤더와 예제. 생성 코드가 쓰는 `motion.h` 와 so 의 약속 `motion_abi.h` |
-| `src/` | 실행기와 자식 프로세스. `backend_drfl.cpp` 가 DRFL 연결(기본값), `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`), `drfl_pass.cpp` 가 DRFL 코드의 호출을 규칙과 대조해 넘기는 부분 |
-| `tools/gen_drfl.py` | 두산 헤더에서 DRFL 호출의 전달 코드를 만든다. 빌드할 때 돈다 |
+| `src/` | 실행기와 자식 프로세스. `backend_doosan.cpp` 가 DRFL 연결(기본값), `backend_fake.cpp` 가 호출만 찍는 가짜(`--robot fake`), `pass_doosan.cpp` 가 DRFL 코드의 호출을 규칙과 대조해 넘기는 부분 |
+| [../../robots/doosan_m1013/runner/](../../robots/doosan_m1013/runner/) | 두산 묶음의 실행기 쪽: `backend_doosan.cpp`(DRFL 연결), `pass_doosan.cpp`(DRFL 코드의 호출을 규칙과 대조해 넘김), `child_doosan.inc`(자식 쪽 전달 함수), `gen_doosan.py`(두산 헤더에서 전달 코드를 만든다. 빌드할 때 돈다) |
+| [../../robots/fairino_fr3/runner/](../../robots/fairino_fr3/runner/) | FAIRINO 묶음의 실행기 쪽: `backend_fairino.cpp`, `pass_fairino.cpp`, `child_fairino.inc`, `gen_fairino.py`, `set_tool_fairino.cpp`(공구 좌표를 맞추는 준비 프로그램). `-DFAIRINO_SDK=` 를 줬을 때만 빌드에 들어간다 |
 | `config/runner.yaml` | 이동 제한, 관찰 자세, 카메라 위치. 고정 좌표는 `linux/config/objects.yaml` 을 씀 |
 | `tests/` | `run_fake.py`, `run_ros_fake.py`, `run_ros_frames.py`(로봇 없이), `frames_test.py`(틀 장면 리셋과 옮기기, 시뮬레이션 필요), `kill_while_moving.py`(이동 중 중단, 시뮬레이션 필요), `robot_topics.py`(조그·관절 이동·정지·로봇 상태. `running` 을 주면 떠 있는 실행기로), `send_motion.py`(so 보내기. `.cpp` 를 주면 이 PC 에서 빌드해 보냄), `reset_test.py`(리셋 반복, 시뮬레이션 필요), `layout_test.cpp`(리셋 자리 정하기), `place_objects.py`(큐브와 홀 옮기기), `set_observe.py`(관찰 자세 바꾸기), `scene_accuracy.py`(인식 좌표 오차), `fixed_camera_accuracy.py`(큐브 장면에서 고정 카메라로 잰 위치를 실제 값, 손목 카메라 값과 비교), `cube_pos.py`(전경 카메라로 빨간 큐브 위치 재기) |

@@ -37,20 +37,23 @@ if(rclcpp_FOUND AND dsr_common2_FOUND)
   get_target_property(DRFL_LIBS dsr_common2::drfl INTERFACE_LINK_LIBRARIES)
   # DRFL 함수를 그대로 쓰는 코드의 전달 코드를 두산 헤더에서 만든다 (자식 쪽과 실행기 쪽)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  # 두산 묶음 (robots/doosan_m1013): 연결부, 규칙 대조, 전달 코드를 만드는 스크립트
+  set(DOOSAN_BUNDLE ${CMAKE_SOURCE_DIR}/../../robots/doosan_m1013/runner)
   set(DRFL_GEN ${CMAKE_BINARY_DIR}/drfl_gen)
   list(GET DRFL_INCLUDE 0 DRFL_HEADER_DIR)
   add_custom_command(
-    OUTPUT ${DRFL_GEN}/drfl_stubs.inc ${DRFL_GEN}/drfl_dispatch.inc ${DRFL_GEN}/drfl_names.inc ${DRFL_GEN}/drfl_enums.inc
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/gen_drfl.py ${DRFL_HEADER_DIR} ${DRFL_GEN}
-    DEPENDS tools/gen_drfl.py ${DRFL_HEADER_DIR}/DRFLEx.h)
-  add_custom_target(drfl_gen DEPENDS ${DRFL_GEN}/drfl_stubs.inc)
+    OUTPUT ${DRFL_GEN}/stubs_doosan.inc ${DRFL_GEN}/dispatch_doosan.inc ${DRFL_GEN}/names_doosan.inc ${DRFL_GEN}/enums_doosan.inc
+    COMMAND ${Python3_EXECUTABLE} ${DOOSAN_BUNDLE}/gen_doosan.py ${DRFL_HEADER_DIR} ${DRFL_GEN}
+    DEPENDS ${DOOSAN_BUNDLE}/gen_doosan.py ${DRFL_HEADER_DIR}/DRFLEx.h)
+  add_custom_target(drfl_gen DEPENDS ${DRFL_GEN}/stubs_doosan.inc)
   add_dependencies(motion_child drfl_gen)
   target_compile_definitions(motion_child PRIVATE WITH_DRFL)
   target_include_directories(motion_child SYSTEM PRIVATE ${DRFL_INCLUDE})
-  target_include_directories(motion_child PRIVATE ${DRFL_GEN})
-  add_executable(motion_runner ${RUNNER_SOURCES} src/backend_drfl.cpp src/drfl_pass.cpp src/ros_link.cpp src/frames.cpp)
+  target_include_directories(motion_child PRIVATE ${DOOSAN_BUNDLE} ${DRFL_GEN})
+  add_executable(motion_runner ${RUNNER_SOURCES} ${DOOSAN_BUNDLE}/backend_doosan.cpp ${DOOSAN_BUNDLE}/pass_doosan.cpp
+                 src/ros_link.cpp src/frames.cpp)
   add_dependencies(motion_runner drfl_gen)
-  target_include_directories(motion_runner PRIVATE ${DRFL_GEN})
+  target_include_directories(motion_runner PRIVATE ${DOOSAN_BUNDLE} ${DRFL_GEN})
   target_compile_definitions(motion_runner PRIVATE WITH_ROS)
   target_include_directories(motion_runner SYSTEM PRIVATE ${DRFL_INCLUDE})  # SYSTEM: 두산 헤더의 경고는 보지 않는다
   ament_target_dependencies(motion_runner rclcpp std_msgs sensor_msgs mujoco_ros2_control_msgs)
@@ -68,10 +71,10 @@ if(rclcpp_FOUND AND dsr_common2_FOUND)
     endif()
     set(FR_GEN ${CMAKE_BINARY_DIR}/fr_gen)
     add_custom_command(
-      OUTPUT ${FR_GEN}/fr_stubs.inc ${FR_GEN}/fr_dispatch.inc ${FR_GEN}/fr_names.inc
+      OUTPUT ${FR_GEN}/stubs_fairino.inc ${FR_GEN}/dispatch_fairino.inc ${FR_GEN}/names_fairino.inc
       COMMAND ${Python3_EXECUTABLE} ${FR_BUNDLE}/gen_fairino.py ${FR_INCLUDE} ${FR_LIB} ${FR_GEN}
       DEPENDS ${FR_BUNDLE}/gen_fairino.py ${FR_INCLUDE}/robot.h ${FR_LIB})
-    add_custom_target(fr_gen DEPENDS ${FR_GEN}/fr_stubs.inc)
+    add_custom_target(fr_gen DEPENDS ${FR_GEN}/stubs_fairino.inc)
     add_dependencies(motion_child fr_gen)
     add_dependencies(motion_runner fr_gen)
     target_compile_definitions(motion_child PRIVATE WITH_FAIRINO)
@@ -80,11 +83,11 @@ if(rclcpp_FOUND AND dsr_common2_FOUND)
     target_include_directories(motion_runner SYSTEM PRIVATE ${FR_INCLUDE})
     target_include_directories(motion_child PRIVATE ${FR_BUNDLE} ${FR_GEN})
     target_include_directories(motion_runner PRIVATE ${FR_BUNDLE} ${FR_GEN})
-    target_sources(motion_runner PRIVATE ${FR_BUNDLE}/backend_fairino.cpp ${FR_BUNDLE}/fr_pass.cpp)
+    target_sources(motion_runner PRIVATE ${FR_BUNDLE}/backend_fairino.cpp ${FR_BUNDLE}/pass_fairino.cpp)
     target_link_libraries(motion_runner ${FR_LIB})  # 자식에는 걸지 않는다
     set_target_properties(motion_runner PROPERTIES BUILD_RPATH ${FAIRINO_SDK}/libfairino/LinuxBuild/bin)
     # 가상 제어기의 공구 좌표를 robot.yaml 값으로 맞추는 준비 프로그램
-    add_executable(fr_set_tool ${FR_BUNDLE}/set_tool.cpp ${FR_BUNDLE}/backend_fairino.cpp)
+    add_executable(fr_set_tool ${FR_BUNDLE}/set_tool_fairino.cpp ${FR_BUNDLE}/backend_fairino.cpp)
     target_include_directories(fr_set_tool SYSTEM PRIVATE ${FR_INCLUDE})
     target_include_directories(fr_set_tool PRIVATE ${FR_BUNDLE} src)
     ament_target_dependencies(fr_set_tool rclcpp std_msgs sensor_msgs mujoco_ros2_control_msgs)

@@ -1,4 +1,4 @@
-"""코드 생성기 둘(drfl_generate.py, robot_generate.py)이 같이 쓰는, 로봇과 무관한 부분.
+"""코드 생성기 둘(generate_doosan.py, generate_fairino.py)이 같이 쓰는, 로봇과 무관한 부분.
 
 LLM 부르기, 지시문 해석 규칙, 장면의 상태 글, 예시에 넣는 장면별 말. 로봇의 이름·함수·숫자는 여기 적지 않는다.
 """
@@ -23,7 +23,7 @@ CUBE_RULES = """- The task may be in any language. Match each description to the
 SWAP_RULE = """
 - Exchanging objects between two frames or two slots ("swap", "서로 바꿔", "맞바꿔") cannot be done."""
 
-# 예시 코드에 넣는 말. 코드 자체는 로봇마다 다르고(두산은 drfl_generate.py, 묶음은 prompt.md) 이 말만 같다
+# 예시 코드에 넣는 말. 코드 자체는 로봇마다 다르고(두산은 generate_doosan.py, 묶음은 prompt.md) 이 말만 같다
 EXAMPLE_FRAMES = dict(
     intro='Example state:\nA (blue): left = empty, right = white object\nB (red): left = empty, right = blue object\n'
           'Example task: "A -> B"', what="the slots", a="A_right", b="B_left", words1="A -> B",

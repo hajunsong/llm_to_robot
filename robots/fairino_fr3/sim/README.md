@@ -34,9 +34,9 @@ colcon build --symlink-install --base-paths src/frcobot_ros2/fairino_description
 ```bash
 source ~/ros2_ws/install/setup.bash
 cd linux
-ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3                 # 틀 장면, 뷰어와 함께
-ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 scene:=empty    # 빈 장면
-ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 headless:=true
+ros2 launch ../robots/fairino_fr3/sim/sim_fairino.launch.py                 # 틀 장면, 뷰어와 함께
+ros2 launch ../robots/fairino_fr3/sim/sim_fairino.launch.py scene:=empty    # 빈 장면
+ros2 launch ../robots/fairino_fr3/sim/sim_fairino.launch.py headless:=true
 ```
 
 - 받는 것: `/fr/joint_states` (rad, 이름 j1..j6) → 팔, `/fr/mj/left_knuckle_position_controller/commands` → 그리퍼

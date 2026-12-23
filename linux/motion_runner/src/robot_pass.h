@@ -1,5 +1,5 @@
 // 생성된 코드가 제조사 SDK 의 함수를 그대로 부를 때, 그 호출을 받아 규칙과 대조하고 로봇에 넘기는 것.
-// 로봇마다 하나씩 있다 (두산: drfl_pass, 그 밖: robots/<이름>/runner).
+// 로봇마다 하나씩 있다 (robots/<이름>/runner 의 pass_<로봇>.cpp).
 #pragma once
 #include <cstddef>
 #include <string>

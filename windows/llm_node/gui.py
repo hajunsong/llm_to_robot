@@ -1,7 +1,7 @@
 """명령 입력, 생성된 코드, 로봇·그리퍼 상태, 카메라 영상을 한 창에 보여 준다.
 
-코드는 DRFL 생성기(drfl_generate.py)가 만든다: 두산 DRFL 함수를 그대로 쓴 C++ 이고, 제어PC 실행기가 규칙을 확인하며 실행한다.
---pack <묶음 이름> 을 주면 그 로봇 묶음(robots/<이름>)의 값과 생성기(robot_generate.py)를 쓴다. 조그는 두산에서만 된다.
+코드는 DRFL 생성기(generate_doosan.py)가 만든다: 두산 DRFL 함수를 그대로 쓴 C++ 이고, 제어PC 실행기가 규칙을 확인하며 실행한다.
+--pack <묶음 이름> 을 주면 그 로봇 묶음(robots/<이름>)의 값과 생성기(generate_fairino.py)를 쓴다. 조그는 두산에서만 된다.
 
 코드 만들기는 로봇을 움직이지 않는다. 로봇은 "로봇 실행", 조그, "관찰 자세로 이동" 을 누를 때만 움직인다 (robot_link.py).
 
@@ -31,17 +31,20 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import Float64MultiArray
 
-import drfl_generate
-import frames
-import robot_link
-from robot_link import GRIPPER_CLOSED, RobotLink, tip_height
+ROBOTS = Path(__file__).resolve().parents[2] / "robots"
+sys.path.insert(0, str(ROBOTS / "doosan_m1013"))  # 두산의 생성기
+import generate_doosan  # noqa: E402
+import frames  # noqa: E402
+import robot_link  # noqa: E402
+from robot_link import GRIPPER_CLOSED, RobotLink, tip_height  # noqa: E402
 
 # 로봇 묶음. 주지 않으면 두산 (지금까지의 값)
 PACK = None
 if "--pack" in sys.argv:
-    import robot_generate
-    import robot_pack
-    PACK = robot_pack.load(sys.argv[sys.argv.index("--pack") + 1])
+    sys.path.insert(0, str(ROBOTS / sys.argv[sys.argv.index("--pack") + 1]))  # 그 로봇의 생성기
+    import generate_fairino
+    import pack_fairino
+    PACK = pack_fairino.load(sys.argv[sys.argv.index("--pack") + 1])
     robot_link.GRIPPER_TOPIC = f"/{PACK.robot['ns']}/mj/{PACK.robot['sim']['gripper']['command']}/commands"
 NS = PACK.robot["ns"] if PACK else "dsr01"
 ARM_JOINTS = PACK.robot["joints"] if PACK else [f"joint_{i}" for i in range(1, 7)]
@@ -435,7 +438,7 @@ class Window(QWidget):
         self.result = None
         self.run.setEnabled(False)
         self.live_scene = self.link.scene is not None
-        scene = self.link.scene or (None if PACK else drfl_generate.load_scene())  # 묶음은 없으면 제 모의 장면을 쓴다
+        scene = self.link.scene or (None if PACK else generate_doosan.load_scene())  # 묶음은 없으면 제 모의 장면을 쓴다
         self.started = time.monotonic()
         self.make.setEnabled(False)
         self.task.setEnabled(False)
@@ -446,10 +449,10 @@ class Window(QWidget):
     def _generate(self, task, scene):
         try:
             if PACK:
-                r = robot_generate.generate(PACK, task, robot_generate.DEFAULT_MODEL, scene)
+                r = generate_fairino.generate(PACK, task, generate_fairino.DEFAULT_MODEL, scene)
             else:
-                r = drfl_generate.generate(task, drfl_generate.DEFAULT_MODEL, scene)
-            out = drfl_generate.HERE / "generated"
+                r = generate_doosan.generate(task, generate_doosan.DEFAULT_MODEL, scene)
+            out = generate_doosan.OUT
             out.mkdir(exist_ok=True)
             stem = datetime.now().strftime(f"{PACK.name if PACK else 'drfl'}_%Y%m%d_%H%M%S")
             (out / f"{stem}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")

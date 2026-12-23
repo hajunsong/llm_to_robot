@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <!--
-  빈 씬: 바닥과 고정 카메라만 있다. 로봇 모델만 확인할 때 쓴다 (sim/launch/robot_sim.launch.py 의 기본값).
+  빈 씬: 바닥과 고정 카메라만 있다. 로봇 모델만 확인할 때 쓴다 (robots/fairino_fr3/sim/sim_fairino.launch.py 의 기본값).
   로봇은 model_builder.build_scene_xml 이 include 한다. 좌표는 로봇 베이스 기준 [m].
   고정 카메라는 config/mujoco_camera.yaml 이 이름(fixed_camera)으로 찾으므로 빈 씬에도 둔다.
 -->

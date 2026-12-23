@@ -32,13 +32,13 @@
 #include "scene.h"
 #include "so_file.h"
 #ifdef WITH_ROS
-#include "backend_drfl.h"
-#include "drfl_pass.h"
+#include "backend_doosan.h"
+#include "pass_doosan.h"
 #include "ros_link.h"
 #endif
 #ifdef WITH_FAIRINO
 #include "backend_fairino.h"
-#include "fr_pass.h"
+#include "pass_fairino.h"
 #endif
 
 namespace {
@@ -376,7 +376,7 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
                 moving = true;
                 pass->handle(message.data() + sizeof(Op), got - sizeof(Op), answer);
             } else {
-                why = "규칙 파일(motion/drfl_rules.yaml)이 없어 DRFL 코드를 실행할 수 없음";
+                why = "규칙 파일(robots/doosan_m1013/rules.yaml)이 없어 DRFL 코드를 실행할 수 없음";
             }
             // 답의 첫 바이트: 0 거부, 1 성공, 2 실패, 3 이동 중 (robot_pass.h)
             if (pass && answer.size() >= 1 && answer[0] != 1 && answer[0] != 3) why = pass->why();
@@ -582,7 +582,7 @@ int main(int argc, char** argv) try {
     g_link = &link;
     link.attach_robot(robot.get());
     {
-        const std::string rules = option(argc, argv, "--drfl-rules", g_exe_dir.parent_path().parent_path().parent_path() / "motion/drfl_rules.yaml");
+        const std::string rules = option(argc, argv, "--drfl-rules", g_exe_dir.parent_path().parent_path().parent_path() / "robots/doosan_m1013/rules.yaml");
         if (robot_mode != "drfl" && robot_mode != "fake") std::printf("DRFL_RULES 쓰지 않음 (--robot %s)\n", robot_mode.c_str());
         else if (std::filesystem::exists(rules)) g_drfl_rules = load_drfl_rules(rules, scene_mode);
         else std::printf("DRFL_RULES 없음 (%s). DRFL 함수를 그대로 쓰는 코드는 실행하지 않는다\n", rules.c_str());

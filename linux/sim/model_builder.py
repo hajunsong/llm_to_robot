@@ -6,7 +6,7 @@ J6 회전에는 영향을 받지 않고 J1~J5 움직임만 따라간다.
 
 로봇 바디에는 중력 보상(gravcomp)도 건다 (_add_gravity_compensation 참고).
 
-ROS 런치(sim/launch/m1013_drfl.launch.py)와 단독 확인 스크립트가 함께 쓴다.
+ROS 런치(robots/doosan_m1013/sim/sim_doosan.launch.py)와 단독 확인 스크립트가 함께 쓴다.
 """
 import math
 import xml.etree.ElementTree as ET

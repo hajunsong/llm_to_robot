@@ -141,7 +141,7 @@ hints:
   MoveCart/8: "This is a joint-space move to a Cartesian pose. vel is a percentage of 180 deg/s. Use ovl 100, blendT -1, config -1."
   GetActualTCPPose/2: "Use flag 0. A pose with the gripper pointing down reads rx 180 or -180 (the same pose), ry 0."
 
-# 이름 붙은 검사와 준비 동작. 뜻은 두산 규칙 파일(motion/drfl_rules.yaml)의 것과 같고, 자세 6값에서 손끝 축을 구하는 방법만 다르다
+# 이름 붙은 검사와 준비 동작. 뜻은 두산 규칙 파일(robots/doosan_m1013/rules.yaml)의 것과 같고, 자세 6값에서 손끝 축을 구하는 방법만 다르다
 named:
   joint_path: 목표 관절값이 관절 한계 안이고, 지금 자세에서 가는 동안 손끝·카메라·손목·팔꿈치가 travel_z 아래로 내려가지 않는다. 팔 치수는 robot.yaml 의 chain
   workspace: 손끝 목표 x, y, z 가 robot.yaml 의 limits 범위 안이다

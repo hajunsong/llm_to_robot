@@ -109,7 +109,7 @@ export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/ros2_ws/fastdds_wired.xml
 docker run -dit --rm --name dsr01_emulator --env ROBOT_MODEL=M1013 -p 12345:12345 doosanrobot/dsr_emulator:3.0.1
 
 # 터미널 1: 시뮬레이션. emulator:=false 를 빼면 launch 가 에뮬레이터를 지우고 다시 띄운다
-ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false
+ros2 launch ../robots/doosan_m1013/sim/sim_doosan.launch.py emulator:=false
 
 # 터미널 2: 물체 인식
 ~/ros2_ws/perception_venv/bin/python perception/perception_node.py
@@ -138,7 +138,7 @@ ros2 topic hz /perception/frames                     # 약 10 Hz
 ### 한 PC 에서 모두 띄울 때
 2026-12-22 이전의 방식입니다. PC 를 나눈 뒤로는 다시 해 보지 않았습니다.
 ```bash
-ros2 launch sim/launch/m1013_drfl.launch.py      # 터미널 1: 시뮬레이션 (에뮬레이터 자동 시작/종료)
+ros2 launch ../robots/doosan_m1013/sim/sim_doosan.launch.py      # 터미널 1: 시뮬레이션 (에뮬레이터 자동 시작/종료)
 python3 perception/perception_node.py            # 터미널 2: 물체 인식
 motion_runner/build/motion_runner                # 터미널 3: 실행기
 ```
@@ -148,7 +148,7 @@ motion_runner/build/motion_runner                # 터미널 3: 실행기
 
 큐브 장면(큐브 3개를 홀 2개에 넣기)은 부가 예제입니다. 세 프로그램에 모두 같은 이름을 줍니다.
 ```bash
-ros2 launch sim/launch/m1013_drfl.launch.py emulator:=false scene:=cubes                         # 심PC
+ros2 launch ../robots/doosan_m1013/sim/sim_doosan.launch.py emulator:=false scene:=cubes                         # 심PC
 ~/ros2_ws/perception_venv/bin/python perception/perception_node.py --scene cubes                # 심PC
 motion_runner/build/motion_runner --robot drfl --drfl-host <SIM_PC_IP> --drfl-port 12345 --scene cubes   # 제어PC
 ```

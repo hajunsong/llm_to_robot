@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 
-// Drfl: DRFL 함수 호출 하나. 이 메시지는 길이가 정해져 있지 않다 (drfl_wire.h)
+// Drfl: DRFL 함수 호출 하나. 이 메시지는 길이가 정해져 있지 않다 (wire.h)
 enum class Op : int32_t { MoveJ, MoveL, Gripper, Locate, Log, Done, Drfl };
 
 struct Request {

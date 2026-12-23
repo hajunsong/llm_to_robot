@@ -33,7 +33,7 @@
 | 관찰 자세로 지정 / 이동 | 물체를 찾을 때의 자세를 지금 자세로 바꿈 / 그 자세로 감. 값은 제어PC 실행기가 저장함 |
 | 조그 모드 | 누르는 동안 로봇이나 그리퍼가 움직임. 높이 제한이 없으니 테이블에 주의 |
 
-- GUI 의 코드는 DRFL 생성기(`drfl_generate.py`)가 만듭니다(2026-12-21 교체, 예전 생성기와 고르는 스위치는 없음). 두산 DRFL 함수를 그대로 쓴 C++ 이고, 허용한 함수와 인자 규칙은 `motion/drfl_rules.yaml` 에 있습니다. 계획과 평가 결과는 [../docs/04_매뉴얼_기반_DRFL_코드_생성_계획.md](../docs/04_매뉴얼_기반_DRFL_코드_생성_계획.md)에 있습니다.
+- GUI 의 코드는 DRFL 생성기(`generate_doosan.py`)가 만듭니다(2026-12-21 교체, 예전 생성기와 고르는 스위치는 없음). 두산 DRFL 함수를 그대로 쓴 C++ 이고, 허용한 함수와 인자 규칙은 `robots/doosan_m1013/rules.yaml` 에 있습니다. 계획과 평가 결과는 [../docs/04_매뉴얼_기반_DRFL_코드_생성_계획.md](../docs/04_매뉴얼_기반_DRFL_코드_생성_계획.md)에 있습니다.
   - 옮기기 말고도 원호(`movec`), 흔들기(`move_periodic`), 지금 자세를 읽어 움직이기 같은 지시를 받습니다. 서로 바꾸기, 나선, 값만 재 달라는 지시, 금지한 함수(디지털 출력, 힘 제어, 서보 끄기 등)가 필요한 지시는 "수행 불가"로 답합니다.
   - 코드 만들기는 평가에서 과제당 중앙값 10~23초였고, 다시 생성이 되풀이되면 몇 분이 걸립니다(가장 길었던 것은 590초).
   - 읽은 값(지금 자세, 힘)에 따라 달라지는 코드는 "모의 실행으로 끝까지 확인하지 못했습니다" 로 나옵니다. 이런 코드는 제어PC 실행기가 실행하면서 호출마다 검사합니다.
@@ -67,10 +67,10 @@ pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "A -> B"
 | `gui.py`, `camera_view.py`, `robot_link.py` | 화면, 카메라 영상, 제어PC 로 보내는 명령 |
 | `wired.py` | ROS2 를 유선 주소에 묶음. ROS2 를 쓰는 스크립트가 먼저 불러옴 |
 | `llm_node.py` | 터미널용 LLM Node. GUI 와 같은 DRFL 생성기를 씀 |
-| `drfl_generate.py` | GUI 와 `llm_node.py` 가 쓰는 생성기: 함수 찾기 → 프롬프트, LLM 호출 → 검사 → 모의 실행 → so 빌드, 걸리면 다시 생성(최대 3회) |
-| `drfl_manual.py` | 두산 매뉴얼 오프라인 사본에서 함수 설명을 뽑음 |
-| `drfl_check.py` | DRFL 코드가 허용한 문법과 함수만 썼는지 확인 |
-| `drfl_dry_run.py`, `drfl_dry_host.cpp` | DRFL 코드를 로봇 없이 돌려 보고 규칙 파일과 대조. Visual Studio 필요 |
+| `generate_doosan.py` | GUI 와 `llm_node.py` 가 쓰는 생성기: 함수 찾기 → 프롬프트, LLM 호출 → 검사 → 모의 실행 → so 빌드, 걸리면 다시 생성(최대 3회) |
+| `manual_doosan.py` | 두산 매뉴얼 오프라인 사본에서 함수 설명을 뽑음 |
+| `check_doosan.py` | DRFL 코드가 허용한 문법과 함수만 썼는지 확인 |
+| `dry_run_doosan.py`, `dry_host_doosan.cpp` | DRFL 코드를 로봇 없이 돌려 보고 규칙 파일과 대조. Visual Studio 필요 |
 | `generate.py` | 예전 생성기(우리 함수 `robot.movel` 을 쓰는 코드). 예전 평가가 쓰고, 모델 이름과 장면 읽기는 DRFL 생성기도 여기서 가져옴 |
 | `cpp_check.py` | 예전 코드가 허용한 문법과 이름만 썼는지 확인 |
 | `dry_run.py`, `dry_run_host.cpp`, `scene.yaml` | 예전 코드를 로봇 없이 돌려 보고 범위·높이·속도 확인. 집어서 놓은 쌍 분석은 DRFL 쪽도 씀. Visual Studio 필요 |
@@ -80,7 +80,7 @@ pixi run .\ros2env.bat python ..\windows\llm_node\llm_node.py "A -> B"
 | `test_check.py` | 검사기 시험(43개) |
 | `test_robot_link.py` | GUI 의 로봇 명령 시험(19개). 가짜 실행기를 쓰고 제어PC 로는 보내지 않음 |
 | `eval_cpp.py`, `eval_frames.py` | 예전 생성기의 평가: 큐브 과제 69개, 틀 과제 40개 |
-| `eval_drfl.py`, `eval_drfl_sim.py`, `test_drfl_check.py` | DRFL 생성기의 평가(모의 실행까지, 가상 로봇에서 실행)와 검사기 시험 |
+| `eval_doosan.py`, `eval_sim_doosan.py`, `test_check_doosan.py` | DRFL 생성기의 평가(모의 실행까지, 가상 로봇에서 실행)와 검사기 시험 |
 
 2026-12-16 에 `eval_cpp.py` 로 과제 69개를 돌린 마지막 결과는 69개 정답이고 모두 첫 시도에 나왔습니다. 과제당 LLM 시간은 중앙값 7.4초, 최대 37.8초입니다. 모의 실행에서 집어서 놓은 쌍으로 채점했고, 로봇은 쓰지 않았습니다. so 빌드를 넣기 전에 잰 값입니다. 같은 날 앞선 실행 한 번은 68개였습니다("red block" 과제를 하지 못한다고 답해 프롬프트를 고침).
 

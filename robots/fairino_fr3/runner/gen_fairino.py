@@ -1,9 +1,9 @@
 """FAIRINO SDK 의 헤더(robot.h)와 라이브러리(libfairino.so)에서 전달 코드와 지원 목록을 만든다.
 
 사용: python3 gen_fairino.py <SDK 의 헤더 폴더> <libfairino.so> <출력 폴더> [--yaml <unsupported.yaml> --tag <SDK 태그>]
-  fr_stubs.inc     자식 쪽. FRRobot 의 함수를 같은 이름으로 정의해, 인자를 묶어 실행기로 보내고 답을 푼다
-  fr_dispatch.inc  실행기 쪽. 받은 것을 풀어 규칙과 대조한 뒤 진짜 FRRobot 함수를 부르고 답을 묶는다
-  fr_names.inc     함수 번호 → "이름/인자 개수"
+  stubs_fairino.inc     자식 쪽. FRRobot 의 함수를 같은 이름으로 정의해, 인자를 묶어 실행기로 보내고 답을 푼다
+  dispatch_fairino.inc  실행기 쪽. 받은 것을 풀어 규칙과 대조한 뒤 진짜 FRRobot 함수를 부르고 답을 묶는다
+  names_fairino.inc     함수 번호 → "이름/인자 개수"
   unsupported.yaml (--yaml 을 줄 때만) 전달 코드를 만든 함수와 만들지 못한 함수를 사유별로. 모델PC 의 생성기도 읽는다
 
 헤더는 인자의 이름과 배열 크기를, 라이브러리의 심볼은 그 함수가 실제로 있는지를 준다.
@@ -223,9 +223,9 @@ def main():
         stubs.append(f"{ret} FRRobot::{name}({', '.join(signature)}) {{\n" + "\n".join(s) + "\n}")
         dispatch.append("\n".join(d))
 
-    (out / "fr_stubs.inc").write_text("\n".join(stubs) + "\n")
-    (out / "fr_dispatch.inc").write_text("\n".join(dispatch) + "\n")
-    (out / "fr_names.inc").write_text("".join(f'"{n}",\n' for n in names))
+    (out / "stubs_fairino.inc").write_text("\n".join(stubs) + "\n")
+    (out / "dispatch_fairino.inc").write_text("\n".join(dispatch) + "\n")
+    (out / "names_fairino.inc").write_text("".join(f'"{n}",\n' for n in names))
     total = sum(len(v) for v in unsupported.values())
     print(f"gen_fairino: 선언 {len(decls)}개, 전달 코드 {len(names)}개, 만들지 않음 {total}개 "
           + " ".join(f"{k}={len(v)}" for k, v in unsupported.items()))

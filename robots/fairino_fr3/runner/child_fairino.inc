@@ -4,7 +4,7 @@
 
 #include <robot.h>  // FAIRINO SDK 의 헤더 (선언만 쓴다)
 
-#include "fr_wire.h"
+#include "wire_fairino.h"
 
 namespace {
 struct FrIn : DrflBuf {};
@@ -42,7 +42,7 @@ struct FrOut : DrflBuf {
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
-#include "fr_stubs.inc"  // gen_fairino.py 가 SDK 의 헤더에서 만든다
+#include "stubs_fairino.inc"  // gen_fairino.py 가 SDK 의 헤더에서 만든다
 #pragma GCC diagnostic pop
 
 namespace {

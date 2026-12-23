@@ -1,6 +1,6 @@
 """LLM Node: 지시문 → C++ 코드와 so → 사람 확인 → so 를 제어PC 로 전송 → 결과 표시.
 
-코드는 GUI 와 같이 DRFL 생성기(drfl_generate.py)가 만든다.
+코드는 GUI 와 같이 DRFL 생성기(generate_doosan.py)가 만든다.
 
 제어PC 와는 ROS2 (std_msgs/String, JSON) 로 주고받는다.
   /motion/scene   받음: 물체·위치 이름과 좌표, 제한 (LLM 에는 이름만 보낸다)
@@ -15,6 +15,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
 import wired  # noqa: F401  ROS2 를 유선 주소에 묶음. rclpy 보다 먼저
 import rclpy
@@ -23,7 +24,11 @@ from std_msgs.msg import String
 
 import cross_build
 import frames
-from drfl_generate import DEFAULT_MODEL, HERE, generate
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "robots" / "doosan_m1013"))  # 두산의 생성기
+from generate_doosan import DEFAULT_MODEL, generate  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
 
 FINAL = {"done", "failed", "busy"}
 ACCEPT_TIMEOUT = 30   # 보낸 뒤 첫 응답까지 [s]

@@ -4,7 +4,7 @@
 
 관절은 이름으로 고른다. 순서는 robot.yaml 의 joints 이고, 메시지에 그 이름이 다 없으면 버린다.
 /<ns>/joint_states 가 끊겨도 마지막 명령을 1초마다 다시 낸다 (제어기가 늦게 떠도 자세를 받게).
-두산의 dsr_bringup2 mujoco_bridge 가 하던 일이다. 런치(sim/launch/robot_sim.launch.py)가 띄운다.
+두산의 dsr_bringup2 mujoco_bridge 가 하던 일이다. 런치(robots/fairino_fr3/sim/sim_fairino.launch.py)가 띄운다.
 
 사용: python3 sim/follow_joints.py --ns fr --joints j1 j2 j3 j4 j5 j6
 """
