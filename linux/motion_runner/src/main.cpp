@@ -546,6 +546,7 @@ int main(int argc, char** argv) try {
 #ifdef WITH_FAIRINO
     if (robot_mode.rfind("fairino", 0) == 0) {
         g_fairino = load_fr_info(option(argc, argv, "--robot-yaml", bundle / "robot.yaml"));
+        check_fr_rules(*g_fairino);
         ns = g_fairino->ns;
     }
 #endif

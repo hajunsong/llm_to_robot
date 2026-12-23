@@ -17,6 +17,10 @@ struct FrInfo {
     bool follow = false;                 // 이동이 끝났는지 볼 때 MuJoCo 팔이 따라왔는지도 볼지
     // SDK 의 속도 인자는 % 다. 전역 속도(SetSpeed)가 global % 일 때, 인자 100 % 가 joint_max [deg/s], linear_max [mm/s] × global/100
     double global = 100, joint_max = 180, linear_max = 1000, ovl = 100;
+    // 장면에 매인 값 (robot.yaml 의 limits). 없으면 그 값을 쓰는 검사(workspace, travel_z)는 건너뛴다
+    bool has_limits = false;
+    double x[2] = {}, y[2] = {}, z[2] = {}, travel_z = 0;
+    std::string rules;                   // 같은 폴더의 rules.yaml
     double joint_full() const { return joint_max * global / 100; }
     double linear_full() const { return linear_max * global / 100; }
 };

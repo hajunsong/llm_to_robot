@@ -9,6 +9,9 @@
 #include "config.h"
 #include "robot_pass.h"
 
+// rules.yaml 을 읽어 본다. 못 읽거나 모르는 낱말이 있으면 예외. 실행기가 시작할 때 부른다
+void check_fr_rules(const FrInfo& info);
+
 class FairinoPass : public RobotPass {
 public:
     FairinoPass(Backend& robot, const Config& cfg, const FrInfo& info, KeepGoing ok);

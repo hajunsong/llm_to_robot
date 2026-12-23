@@ -35,6 +35,13 @@ FrInfo load_fr_info(const std::string& robot_yaml) {
     info.joint_max = y["speed"]["joint_max"].as<double>();
     info.linear_max = y["speed"]["linear_max"].as<double>();
     info.ovl = y["speed"]["ovl"].as<double>();
+    if (const YAML::Node l = y["limits"]; l && l["x"] && l["y"] && l["z"] && l["travel_z"]) {
+        info.has_limits = true;
+        for (int i = 0; i < 2; ++i) info.x[i] = l["x"][i].as<double>(), info.y[i] = l["y"][i].as<double>(), info.z[i] = l["z"][i].as<double>();
+        info.travel_z = l["travel_z"].as<double>();
+    }
+    const size_t slash = robot_yaml.find_last_of('/');
+    info.rules = (slash == std::string::npos ? std::string(".") : robot_yaml.substr(0, slash)) + "/rules.yaml";
     if (!(info.global >= 1 && info.global <= 100)) throw std::runtime_error(robot_yaml + ": speed.global 은 1~100");
     return info;
 }
@@ -43,6 +50,7 @@ namespace {
 
 constexpr double kAngleTolerance = 1;  // 도착 판정 [deg]. 두산 연결과 같은 값
 constexpr double kFollowed = 0.05;     // MuJoCo 팔이 다 왔다고 보는 차이 [deg]. 두산 연결과 같은 값
+constexpr double kLiftSpeed = 100;     // 곧게 올릴 때의 속도 [mm/s]
 constexpr auto kJointPeriod = 10ms;    // 관절값을 내는 주기 (100 Hz)
 // 바로 돌아오는 이동을 보낸 뒤 상태가 "움직이는 중" 으로 바뀌기까지 약 10 ms 가 걸린다. 이만큼 기다려도
 // 바뀌지 않으면 움직일 거리가 없던 명령으로 본다
@@ -111,35 +119,32 @@ public:
         ExaxisPos axis{};
         DescPose offset{};
         const float percent = float(std::clamp(vel / info_.joint_full() * 100, 1.0, 100.0));
-        errno_t r = 0;
-        const bool sent = motion_begin(
-            [&] {
-                const std::lock_guard<std::mutex> lock(call_);
-                r = sdk_->MoveJ(&q, info_.tool, info_.user, percent, 100, float(info_.ovl), &axis, 0, 0, &offset);
-                if (r != 0) sdk_->ResetAllError();  // 거부한 뒤에는 풀기 전까지 다음 명령도 받지 않는다
-                return r == 0;
-            },
-            Arrive::Joint, j);
-        if (!sent) {
-            if (r != 0) error = "MoveJ 를 제어기가 거부 (" + std::to_string(r) + ")";
-            return 1;
-        }
-        for (;;) {
-            const int p = motion_poll();
-            if (p == 0) return 0;
-            if (p < 0) return 1;
-            if (!ok()) {
-                error = "멈춤";
-                return 1;
-            }
-            std::this_thread::sleep_for(5ms);
-        }
+        return run("MoveJ", [&] { return sdk_->MoveJ(&q, info_.tool, info_.user, percent, 100, float(info_.ovl), &axis, 0, 0, &offset); },
+                   Arrive::Joint, j, ok);
     }
 
-    // 손끝 자세의 표현과 손끝 거리가 정해진 뒤에 만든다 (docs/05 의 3단계)
-    int movel(const double*, double, double, const KeepGoing&) override { return later("movel"); }
-    int lift(double, const KeepGoing&) override { return later("lift"); }
-    // 그리퍼는 MuJoCo 쪽에 있다 (2단계)
+    // pose: x, y, z [mm], rx, ry, rz [deg, 고정축 XYZ]. vel 은 mm/s
+    int movel(const double* p, double vel, double, const KeepGoing& ok) override {
+        DescPose d(p[0], p[1], p[2], p[3], p[4], p[5]);
+        ExaxisPos axis{};
+        DescPose offset{};
+        const float percent = float(std::clamp(vel / info_.linear_full() * 100, 1.0, 100.0));
+        return run("MoveL", [&] { return sdk_->MoveL(&d, info_.tool, info_.user, percent, 100, float(info_.ovl), 0, 0, &axis, 0, 0, &offset); },
+                   Arrive::Pose, p, ok);
+    }
+
+    // 지금 자세 그대로 곧게 올린다
+    int lift(double dz, const KeepGoing& ok) override {
+        double p[6];
+        if (!pose(p)) {
+            error = "현재 위치를 읽지 못함";
+            return 1;
+        }
+        p[2] += dz;
+        return movel(p, kLiftSpeed, 0, ok);
+    }
+
+    // 그리퍼는 MuJoCo 쪽에 있다
     int gripper(int, const KeepGoing&) override { return later("gripper"); }
 
     bool tip(double* xyz) override {
@@ -298,6 +303,33 @@ private:
         long seen = 0;         // Follow 를 시작할 때까지 받은 MuJoCo 관절값의 개수
         double best = 1e9;
     };
+
+    // 바로 돌아오는 꼴의 이동을 보내고 끝날 때까지 기다린다
+    int run(const char* name, const std::function<errno_t()>& call, Arrive kind, const double* target, const KeepGoing& ok) {
+        errno_t r = 0;
+        const bool sent = motion_begin(
+            [&] {
+                const std::lock_guard<std::mutex> lock(call_);
+                r = call();
+                if (r != 0) sdk_->ResetAllError();  // 거부한 뒤에는 풀기 전까지 다음 명령도 받지 않는다
+                return r == 0;
+            },
+            kind, target);
+        if (!sent) {
+            if (r != 0) error = std::string(name) + " 를 제어기가 거부 (" + std::to_string(r) + ")";
+            return 1;
+        }
+        for (;;) {
+            const int p = motion_poll();
+            if (p == 0) return 0;
+            if (p < 0) return 1;
+            if (!ok()) {
+                error = "멈춤";
+                return 1;
+            }
+            std::this_thread::sleep_for(5ms);
+        }
+    }
 
     int later(const char* what) {
         error = std::string("FAIRINO 연결에는 아직 ") + what + " 이 없음";
