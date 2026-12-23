@@ -1,10 +1,11 @@
 """명령 입력, 생성된 코드, 로봇·그리퍼 상태, 카메라 영상을 한 창에 보여 준다.
 
 코드는 DRFL 생성기(drfl_generate.py)가 만든다: 두산 DRFL 함수를 그대로 쓴 C++ 이고, 제어PC 실행기가 규칙을 확인하며 실행한다.
+--pack <묶음 이름> 을 주면 그 로봇 묶음(robots/<이름>)의 값과 생성기(robot_generate.py)를 쓴다. 조그는 두산에서만 된다.
 
 코드 만들기는 로봇을 움직이지 않는다. 로봇은 "로봇 실행", 조그, "관찰 자세로 이동" 을 누를 때만 움직인다 (robot_link.py).
 
-사용: gui.bat 을 더블클릭하거나, pixi_ws 에서 pixi run .\\ros2env.bat python ..\\windows\\llm_node\\gui.py
+사용: gui.bat 을 더블클릭하거나, pixi_ws 에서 pixi run .\\ros2env.bat python ..\\windows\\llm_node\\gui.py [--pack <묶음 이름>]
 """
 import json
 import math
@@ -32,14 +33,28 @@ from std_msgs.msg import Float64MultiArray
 
 import drfl_generate
 import frames
-from robot_link import GRIPPER_CLOSED, GRIPPER_TOPIC, RobotLink, tip_height
+import robot_link
+from robot_link import GRIPPER_CLOSED, RobotLink, tip_height
+
+# 로봇 묶음. 주지 않으면 두산 (지금까지의 값)
+PACK = None
+if "--pack" in sys.argv:
+    import robot_generate
+    import robot_pack
+    PACK = robot_pack.load(sys.argv[sys.argv.index("--pack") + 1])
+    robot_link.GRIPPER_TOPIC = f"/{PACK.robot['ns']}/mj/{PACK.robot['sim']['gripper']['command']}/commands"
+NS = PACK.robot["ns"] if PACK else "dsr01"
+ARM_JOINTS = PACK.robot["joints"] if PACK else [f"joint_{i}" for i in range(1, 7)]
+ROBOT_NAME = PACK.robot["model"] if PACK else "M1013"
+CODE_NAME = PACK.cls if PACK else "DRFL"
+GRIPPER_TOPIC = robot_link.GRIPPER_TOPIC
 
 WRIST_CAMERA = "/camera/camera/color/image_raw"  # 거꾸로 달려 있어 화면에만 180도 돌려 보여 준다
-CAMERAS = {"전체 뷰 (로봇)": "/dsr01/mj/d435/overview/color", "손목 카메라 (D435)": WRIST_CAMERA,
+CAMERAS = {"전체 뷰 (로봇)": f"/{NS}/mj/d435/overview/color", "손목 카메라 (D435)": WRIST_CAMERA,
            "고정 카메라": "/fixed_camera/color/image_raw"}
-ARM_TOPIC = "/dsr01/joint_states"
-SIM_TOPIC = "/dsr01/mj/joint_states"  # 팔과 그리퍼 관절이 함께 들어 있다
-GRIPPER_JOINT = "left_driver_joint"
+ARM_TOPIC = f"/{NS}/joint_states"
+SIM_TOPIC = f"/{NS}/mj/joint_states"  # 팔과 그리퍼 관절이 함께 들어 있다
+GRIPPER_JOINT = PACK.robot["sim"]["gripper"]["joint"] if PACK else "left_driver_joint"
 GRIPPER_WIDTH = 85    # mm, 2F-85 최대 폭
 WINDOW_FILE = Path(__file__).resolve().parent / "gui_window.ini"  # 마지막 창 크기와 위치
 OBSERVE_SPEED = 30    # 관찰 자세로 갈 때의 관절 속도 [deg/s]
@@ -234,14 +249,17 @@ class JogPanel(QGroupBox):
 
 
 def step_text(step):
-    """모의 실행의 호출 하나를 한 줄로. 기본값(0)으로 둔 시간·반경·열거형 인자는 빼고, 숫자는 짧게 적는다."""
+    """모의 실행의 호출 하나를 한 줄로. 기본값(0)으로 둔 시간·반경·열거형 인자는 빼고, 숫자는 짧게 적는다.
+    묶음의 코드는 인자가 많아 0 과 0 뿐인 묶음 값을 모두 뺀다."""
     if len(step) != 2 or not step[1].startswith("{"):
         return " ".join(step)
 
     def short(v):
         return "[" + ", ".join(short(x) for x in v) + "]" if isinstance(v, list) else f"{v + 0.0:g}" if isinstance(v, float) else str(v)
+    def zero(v):
+        return all(zero(x) for x in v) if isinstance(v, list) else v == 0
     args = [f"{k}={short(v)}" for k, v in json.loads(step[1]).items()
-            if not (v == 0 and (k in ("fTargetTime", "fBlendingRadius") or k.startswith("e")))]
+            if not (zero(v) if PACK else v == 0 and (k in ("fTargetTime", "fBlendingRadius") or k.startswith("e")))]
     return f"{step[0]}({', '.join(args)})"
 
 
@@ -295,7 +313,7 @@ class Window(QWidget):
         grid.addLayout(buttons, 7, 0, 1, 3)
         grid.addWidget(self.observe_note, 8, 0, 1, 3)
         self.arm_deg = None  # 지금 수신 중인 관절각 [deg]
-        robot = QGroupBox("로봇 관절 (M1013)")
+        robot = QGroupBox(f"로봇 관절 ({ROBOT_NAME})")
         robot.setLayout(grid)
 
         self.gripper_view, self.gripper_note = GripperView(), QLabel()
@@ -333,13 +351,14 @@ class Window(QWidget):
             command.addWidget(w)
         self.state = QLabel("명령을 입력하세요. 코드를 만든 뒤 로봇 실행을 눌러야 로봇이 움직입니다.")
         self.state.setWordWrap(True)
+        self.state.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # 글이 길어도 창을 넓히지 않게
 
         self.code, self.steps = QPlainTextEdit(), QPlainTextEdit()
         for box in (self.code, self.steps):
             box.setReadOnly(True)
             box.setFont(QFont("Consolas", 10))
         result = QHBoxLayout()
-        result.addWidget(self._group("생성된 C++ 코드 (DRFL)", self.code), 3)
+        result.addWidget(self._group(f"생성된 C++ 코드 ({CODE_NAME})", self.code), 3)
         result.addWidget(self._group("모의 실행", self.steps), 2)
         bottom = QHBoxLayout()
         bottom.addLayout(result, 1)
@@ -347,6 +366,9 @@ class Window(QWidget):
         self.jog.setFixedWidth(200)
         self.jog.command.connect(self.send_jog)
         self.jog.gripper.connect(self.link.jog_gripper)
+        if PACK:  # 조그는 두산 실행기에만 있다
+            self.jog.setCheckable(False)
+            self.jog.setTitle("조그 모드 (이 로봇에서는 없음)")
         bottom.addWidget(self.jog)
         side = QWidget()
         side.setLayout(status)
@@ -413,7 +435,7 @@ class Window(QWidget):
         self.result = None
         self.run.setEnabled(False)
         self.live_scene = self.link.scene is not None
-        scene = self.link.scene or drfl_generate.load_scene()
+        scene = self.link.scene or (None if PACK else drfl_generate.load_scene())  # 묶음은 없으면 제 모의 장면을 쓴다
         self.started = time.monotonic()
         self.make.setEnabled(False)
         self.task.setEnabled(False)
@@ -423,10 +445,13 @@ class Window(QWidget):
 
     def _generate(self, task, scene):
         try:
-            r = drfl_generate.generate(task, drfl_generate.DEFAULT_MODEL, scene)
+            if PACK:
+                r = robot_generate.generate(PACK, task, robot_generate.DEFAULT_MODEL, scene)
+            else:
+                r = drfl_generate.generate(task, drfl_generate.DEFAULT_MODEL, scene)
             out = drfl_generate.HERE / "generated"
             out.mkdir(exist_ok=True)
-            stem = datetime.now().strftime("drfl_%Y%m%d_%H%M%S")
+            stem = datetime.now().strftime(f"{PACK.name if PACK else 'drfl'}_%Y%m%d_%H%M%S")
             (out / f"{stem}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
             if r["status"] == "ok":
                 (out / f"{stem}.cpp").write_text(r["code"] + "\n", encoding="utf-8")
@@ -498,15 +523,15 @@ class Window(QWidget):
         live = arm is not None and age <= STALE
         self.robot_note.setText("수신 중" if live else "상태 기다리는 중" if arm is None else f"{age:.0f}초째 수신 없음")
         # 이름 순서가 joint_1..6 이 아니게 올 수 있어 정렬한다
-        joints = sorted(zip(arm.name, arm.position))[:6] if arm else []
+        joints = sorted((n, p) for n, p in zip(arm.name, arm.position) if n in ARM_JOINTS) if arm else []
         self.arm_deg = [math.degrees(rad) for _, rad in joints] if live and len(joints) == 6 else None
         self.link.tick(self.arm_deg)
-        if live and self.arm_deg:
+        if live and self.arm_deg and not PACK:  # 손끝 높이 식은 M1013 의 치수다
             self.robot_note.setText(f"손끝 높이 {tip_height(self.arm_deg):.0f} mm")
         idle = self.link.idle()
         if self.jog.active and not idle:
             self.jog.stop()
-        self.jog.setEnabled(idle)
+        self.jog.setEnabled(idle and not PACK)
         pose, scene = self.link.observe, self.link.scene
         self.observe.setEnabled(idle and pose is not None)
         self.go_observe.setEnabled(idle and pose is not None)
@@ -532,7 +557,7 @@ class Window(QWidget):
         elif age > STALE:
             lines.append(f"{age:.0f}초째 수신 없음")
         else:
-            fingers = {n: p for n, p in zip(sim.name, sim.position) if not n.startswith("joint_")}
+            fingers = {n: p for n, p in zip(sim.name, sim.position) if n not in ARM_JOINTS}
             name = GRIPPER_JOINT
             if name in fingers:
                 ratio = min(max(1 - fingers[name] / GRIPPER_CLOSED, 0), 1)
