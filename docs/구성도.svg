@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2950" height="1440" viewBox="0 0 2950 1440" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="2950" height="1496" viewBox="0 0 2950 1496" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
 <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
@@ -27,10 +27,11 @@
       .nt{fill:#333;font-size:15px}
     </style>
   </defs>
-<rect width="2950" height="1440" fill="#fff"/>
-<rect class="rg" x="30" y="30" width="1190" height="1010" rx="14"/><text class="rt" x="48" y="60">모델PC (Windows) · ROS2 Jazzy</text>
-<rect class="rg" x="1480" y="118" width="460" height="814" rx="14"/><text class="rt" x="1498" y="143">실행기 PC (Linux) · 지금은 심PC 와 같은 PC</text>
-<rect class="rg" x="2200" y="30" width="720" height="1010" rx="14"/><text class="rt" x="2218" y="60">심PC (Linux) · ROS2 Jazzy</text>
+<rect width="2950" height="1496" fill="#fff"/>
+<rect class="rg" x="30" y="30" width="1190" height="1010" rx="14"/><text class="rt" x="48" y="60">모델PC (Windows) · LLM 과 GUI · ROS2 Jazzy</text>
+<rect class="rg" x="1480" y="118" width="460" height="814" rx="14"/><text class="rt" x="1498" y="143">제어PC (Linux) · 실행기 · ROS2 Jazzy</text>
+<rect class="rg" x="2200" y="30" width="720" height="1010" rx="14"/><text class="rt" x="2218" y="60">심PC (Linux) · MuJoCo 와 에뮬레이터 · ROS2 Jazzy</text>
+<rect x="2216" y="168" width="262" height="244" rx="14" fill="#E2E8F3" stroke="#5B6B8C" stroke-width="1.8" stroke-dasharray="8 6"/><text x="2230" y="196" fill="#4A5568" font-size="17" font-weight="700">인식 · 지금은 심PC 에서 돎</text><text x="2347" y="396" fill="#4A5568" font-size="15" font-weight="700" text-anchor="middle">별도 PC 가 될 수 있음</text>
 <rect class="ct" x="560" y="70" width="630" height="955" rx="18"/><text class="cl" x="580" y="102">LLM Node</text>
 <rect class="ct" x="1515" y="154" width="390" height="762" rx="18"/><text class="cl" x="1735" y="190">실행기 Node</text>
 <rect class="ct" stroke-dasharray="10 7" x="2612" y="188" width="280" height="402" rx="18"/><text class="cl" x="2628" y="221">MuJoCo</text>
@@ -166,15 +167,17 @@
 <text class="lt" x="2103" y="795">⑨ 이동 명령 ↔ 관절값</text>
 <rect class="pl" x="1948" y="511" width="58" height="28" rx="14"/><text class="pt" x="1977" y="525">ROS2</text>
 <rect class="lb" x="2013" y="510" width="180" height="30" stroke-dasharray="6 4"/><text class="lt" x="2103" y="525">상시 · 팔 관절값</text>
-<rect class="nb" x="30" y="1070" width="2890" height="340" rx="10"/><text class="nh" x="52" y="1106">현재 구성 (2026-12-18). 시뮬레이션에서 확인. 기본 예제는 틀 장면이고 큐브 장면은 부가 예제</text>
+<rect class="nb" x="30" y="1070" width="2890" height="396" rx="10"/><text class="nh" x="52" y="1106">현재 구성 (2026-12-23). PC 3대. 시뮬레이션의 틀 장면에서 GUI 로 “A -> B” 옮기기를 확인 (2026-12-23). 기본 예제는 틀 장면이고 큐브 장면은 부가 예제</text>
 <text class="nt" x="52" y="1136">· 번호는 지시문 하나가 처리되는 순서. ⑨ 는 코드 안의 로봇·그리퍼 명령마다 반복. “상시”는 지시문과 상관없이 계속 들어오는 것</text>
-<text class="nt" x="52" y="1164">· 주황색은 DRFL(두산 C++ 라이브러리) 연결. 실행기가 이동 명령을 보내고 관절값도 읽음. 두산 ROS2 제어기(doosan-robot2)를 거치지 않음. 나머지 PC 사이의 화살표는 모두 ROS2</text>
-<text class="nt" x="52" y="1192">· 점선은 실제 로봇에 적용하면 빠지는 부분: MuJoCo 와, MuJoCo 의 팔을 움직이려고 보내는 관절값. 에뮬레이터 자리에는 로봇 컨트롤러가 오고, 카메라와 그리퍼는 실제 장비로 바뀜</text>
-<text class="nt" x="52" y="1220">· GUI 의 조그·이동·정지는 실행기를 거침. 실행기는 읽은 관절값과 가상 로봇인지를 GUI 에 알려 줌. 실행기가 꺼지면 GUI 의 관절 표시와 MuJoCo 의 팔도 멈춤</text>
-<text class="nt" x="52" y="1248">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
-<text class="nt" x="52" y="1276">· motion.h 는 두 PC 가 같은 파일을 씀: 모델PC 는 모의 실행과 so 를 빌드할 때, 심PC 는 so 와의 약속(motion_abi.h)을 맞출 때. 약속을 바꾸면 버전을 올리고 두 PC 를 같이 바꿈</text>
-<text class="nt" x="52" y="1304">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌. 틀이 비스듬히 놓일 수 있어 그리퍼의 회전각도 함께 줌</text>
-<text class="nt" x="52" y="1332">· 장면은 큐브(큐브 3개, 홀 2개)와 틀(틀 A·B·C, 칸 6개, 원기둥) 두 가지. 심PC 가 띄운 장면에 맞춰 LLM Node 의 프롬프트와 검사가 바뀜. “칸 상태”는 틀 장면에만 있고, ⑦ 의 칸 상태는 코드를 만들 때 본 것</text>
-<text class="nt" x="52" y="1360">· 인식 Node 는 두 장면 모두 손목과 고정 카메라를 함께 씀. 집을 좌표는 손목 카메라로 재고, 움직이기 전에 두 카메라의 값을 비교해 크게 다르면(틀 3 mm, 큐브 5 mm) 움직이지 않음. 전체 뷰는 사람이 보는 화면일 뿐 인식에 쓰지 않음</text>
-<text class="nt" x="52" y="1388">· 그림에 줄인 것: GUI 는 실행기에 물체 다시 배치(리셋), 관찰 자세 변경도 보냄. 사용자가 보는 화면은 LLM Node 안에 있음. 실행기 PC 는 역할로 나눠 그린 것이고 지금 실행기 Node 는 심PC 에서 돎</text>
+<text class="nt" x="52" y="1164">· PC 는 3대 (2026-12-22 부터): 모델PC 는 LLM 과 GUI, 제어PC 는 실행기, 심PC 는 MuJoCo·에뮬레이터·인식 Node. 2026-12-22 이전 문서의 “심PC”는 지금의 제어PC. 세 PC 는 같은 ROS2 도메인을 쓰고, ROS2 를 유선 주소에만 묶고 서로의 주소를 직접 적음 (묶지 않은 PC 가 하나라도 있으면 영상이 무선으로도 나가 전체가 느려짐)</text>
+<text class="nt" x="52" y="1192">· 주황색은 DRFL(두산 C++ 라이브러리) 연결. 실행기가 이동 명령을 보내고 관절값도 읽음. 두산 ROS2 제어기(doosan-robot2)를 거치지 않음. 실행기를 --drfl-host 에 심PC 주소를 줘서 시작하고, 실제 로봇에서는 같은 자리에 로봇 컨트롤러 주소가 옴. 나머지 PC 사이의 화살표는 모두 ROS2</text>
+<text class="nt" x="52" y="1220">· 점선은 실제 로봇에 적용하면 빠지는 부분: MuJoCo 와, MuJoCo 의 팔을 움직이려고 보내는 관절값. 에뮬레이터 자리에는 로봇 컨트롤러가 오고, 카메라와 그리퍼는 실제 장비로 바뀜</text>
+<text class="nt" x="52" y="1248">· GUI 의 조그·이동·정지는 실행기를 거침. 실행기는 읽은 관절값과 가상 로봇인지를 GUI 에 알려 줌. 실행기가 꺼지면 GUI 의 관절 표시와 MuJoCo 의 팔도 멈춤</text>
+<text class="nt" x="52" y="1276">· 생성된 코드는 motion(Robot&amp;, Gripper&amp;, Cam&amp;) 함수 하나. 로봇 함수는 두산 매뉴얼 형식의 movej(posj, vel, acc), movel(posx, vel, acc), 그리퍼는 별도 클래스</text>
+<text class="nt" x="52" y="1304">· motion.h 는 모델PC 와 제어PC 가 같은 파일을 씀: 모델PC 는 모의 실행과 so 를 빌드할 때, 제어PC 는 so 와의 약속(motion_abi.h)을 맞출 때. 약속을 바꾸면 버전을 올리고 두 PC 를 같이 바꿈</text>
+<text class="nt" x="52" y="1332">· LLM 에는 이름만 보내고 좌표는 보내지 않음. 좌표는 로봇이 관찰 자세에 있을 때 잰 값을 실행기가 cam.locate 로 돌려줌. 틀이 비스듬히 놓일 수 있어 그리퍼의 회전각도 함께 줌</text>
+<text class="nt" x="52" y="1360">· 장면은 큐브(큐브 3개, 홀 2개)와 틀(틀 A·B·C, 칸 6개, 원기둥) 두 가지. 심PC 가 띄운 장면에 맞춰 LLM Node 의 프롬프트와 검사가 바뀜. “칸 상태”는 틀 장면에만 있고, ⑦ 의 칸 상태는 코드를 만들 때 본 것</text>
+<text class="nt" x="52" y="1388">· 인식 Node 는 두 장면 모두 손목과 고정 카메라를 함께 씀. 집을 좌표는 손목 카메라로 재고, 움직이기 전에 두 카메라의 값을 비교해 크게 다르면(틀 3 mm, 큐브 5 mm) 움직이지 않음. 전체 뷰는 사람이 보는 화면일 뿐 인식에 쓰지 않음</text>
+<text class="nt" x="52" y="1416">· 인식 Node 는 지금 심PC 에서 돎 (2026-12-23 결정). 상자를 따로 그린 것은 별도 PC 가 될 수 있다는 뜻: ROS2 토픽만 주고받아 어느 PC 에서도 돌고, 제어PC 에 두고 시험했을 때도 옮기기 시간이 같았음. 심PC 에 두면 컬러·뎁스 영상이 PC 안에서만 돌고 결과(위치, 칸 상태)만 제어PC 로 감. 모델PC 로 가는 카메라 영상은 GUI 에 보여 주는 것</text>
+<text class="nt" x="52" y="1444">· 그림에 줄인 것: GUI 는 실행기에 물체 다시 배치(리셋), 관찰 자세 변경도 보냄. 사용자가 보는 화면은 LLM Node 안에 있음</text>
 </svg>

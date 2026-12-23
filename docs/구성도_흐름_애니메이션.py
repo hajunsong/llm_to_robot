@@ -4,7 +4,7 @@
     python docs/구성도_흐름_애니메이션.py            # docs/구성도_흐름.mp4
     python docs/구성도_흐름_애니메이션.py --check 폴더  # 단계마다 한 장씩 PNG 로 저장 (확인용)
 
-좌표는 docs/구성도.svg 의 값(2950x1440)을 그대로 쓴다. 구성도를 바꾸면 STEPS 의 좌표도 맞춰야 한다.
+좌표는 docs/구성도.svg 의 값(2950x1496)을 그대로 쓴다. 구성도를 바꾸면 STEPS 의 좌표도 맞춰야 한다.
 mp4 는 pixi_ws 안의 ffmpeg.exe 로 만든다. 없으면 만들지 않는다.
 """
 import math
@@ -24,7 +24,7 @@ FFMPEG = HERE.parent / "pixi_ws/.pixi/envs/default/Library/bin/ffmpeg.exe"
 FPS = 15
 CROP_H = 1055          # 아래 주석 상자는 잘라 냄
 BAR_H = 125            # 자막 줄
-OUT_W, OUT_H = 1920, 768
+OUT_W, OUT_H = 2950, 1180   # 구성도.png 와 같은 크기 (줄이면 작은 글자가 뭉개짐)
 FONT_BOLD = "C:/Windows/Fonts/malgunbd.ttf"
 
 RED = (229, 57, 53)
@@ -74,18 +74,18 @@ STEPS = [
     ("④ 검사를 통과한 코드를 빌드로", [(880, 790), (790, 790)], L4, "빌드", RED),
     ("⑤ 빌드된 코드를 사용자에게 보여 줌", [(620, 820), (130, 820), (130, 590)], L5, "User", RED),
     ("⑥ 사용자가 코드를 보고 실행", [(190, 590), (190, 760), (620, 760)], L6, "빌드", RED),
-    ("⑦ so 파일을 실행기로 보냄 (ROS2)", [(705, 860), (705, 895), (1710, 895), (1710, 860)], L7, "so 받기", RED),
+    ("⑦ so 파일을 제어PC 의 실행기로 보냄 (ROS2)", [(705, 860), (705, 895), (1710, 895), (1710, 860)], L7, "so 받기", RED),
     ("확인한 so 를 실행으로 넘김", [(1710, 730), (1710, 620)], L_SO, "so 실행", RED),
     ("⑧ 물체 이름으로 좌표와 회전각을 받음", [(1710, 370), (1710, 460)], L8, "so 실행", RED),
-    ("⑨ 로봇 이동 명령 (DRFL)", DRFL_GO, L9_DRFL, "에뮬레이터", ORANGE),
+    ("⑨ 로봇 이동 명령을 심PC 의 에뮬레이터로 (DRFL)", DRFL_GO, L9_DRFL, "에뮬레이터", ORANGE),
     ("⑨ 관절값을 읽음 (DRFL)", DRFL_GO[::-1], L9_DRFL, "so 실행", ORANGE),
-    ("⑨ 그리퍼 열기·닫기 (ROS2)", GRIP_GO, L9_GRIP, "Gripper", RED),
+    ("⑨ 그리퍼 열기·닫기를 심PC 의 MuJoCo 로 (ROS2)", GRIP_GO, L9_GRIP, "Gripper", RED),
     ("⑨ 그리퍼 관절 상태 (ROS2)", GRIP_GO[::-1], L9_GRIP, "so 실행", RED),
     ("⑨ 코드 안의 명령마다 반복 · 로봇 이동 (DRFL)", DRFL_GO, L9_DRFL, "에뮬레이터", ORANGE),
     ("⑨ 코드 안의 명령마다 반복 · 관절값 (DRFL)", DRFL_GO[::-1], L9_DRFL, "so 실행", ORANGE),
     ("⑨ 코드 안의 명령마다 반복 · 그리퍼 (ROS2)", GRIP_GO, L9_GRIP, "Gripper", RED),
     ("⑨ 코드 안의 명령마다 반복 · 그리퍼 상태 (ROS2)", GRIP_GO[::-1], L9_GRIP, "so 실행", RED),
-    ("⑩ 실행 결과를 LLM Node 로 (ROS2)", [(1550, 540), (1535, 540), (1535, 212), (1190, 212)], L10, "LLM Node", RED),
+    ("⑩ 실행 결과를 모델PC 의 LLM Node 로 (ROS2)", [(1550, 540), (1535, 540), (1535, 212), (1190, 212)], L10, "LLM Node", RED),
     ("⑩ 실행 결과를 사용자에게 보여 줌", [(560, 330), (130, 330), (130, 460)], L10_USER, "User", RED),
 ]
 REPEAT_FROM = 14       # ⑨ 반복 구간은 조금 빠르게
@@ -170,7 +170,7 @@ def timeline():
     """(끝난 선들, 지금 단계, 진행 비율, 강조할 상자, 자막) 을 프레임마다 돌려준다."""
     frames = []
     for _ in range(round(INTRO_S * FPS)):
-        frames.append(([], None, 0.0, "User", "User 의 지시문에서 시작"))
+        frames.append(([], None, 0.0, "User", "모델PC · User 의 지시문에서 시작"))
     done = []
     for i, step in enumerate(STEPS):
         caption, pts, _, dst, color = step
