@@ -1,6 +1,6 @@
 # 로봇 묶음과 FAIRINO 적용: 작업 계획
 
-작성 2026-12-23. 상태: **0단계(가능성 확인)는 끝났고, 1단계(제어PC 의 실행기)와 2단계(심PC 의 MuJoCo 모델)를 시작하는 중이다.** 작업 브랜치는 `fr10` 이다(이름만 그렇고 내용은 FAIRINO 전환). `main` 에는 푸시하지 않는다.
+작성 2026-12-23. 상태: **5단계까지 했다. 두 로봇 모두 `robots/` 아래 묶음에 있고, 생성한 "A -> B" 가 두산과 FAIRINO 의 시뮬레이션에서 끝까지 돈다([6절](#6-진행-기록)).** 작업 브랜치는 `fr10` 이다(이름만 그렇고 내용은 FAIRINO 전환). `main` 에는 푸시하지 않는다.
 
 앞선 문서: 로봇별 코드 생성 검토는 [02](02_로봇별_코드_생성_검토.md), DRFL 전환은 [03](03_DRFL_전환_계획.md), DRFL 코드 생성은 [04](04_매뉴얼_기반_DRFL_코드_생성_계획.md).
 
@@ -175,12 +175,54 @@ robots/
 
 확인하지 못한 것과 남은 것
 
-- 두산 시뮬레이션을 띄운 회귀는 아직 하지 않았다(모의 시험 `run_fake.py`, `run_ros_frames.py`, `layout_test`, `test_drfl_check.py`, `test_check.py` 는 통과). 5단계에서 한다.
+- ~~두산 시뮬레이션을 띄운 회귀는 아직 하지 않았다.~~ 5단계에서 했다(아래).
 - `fit_table` 의 2도가 잡음이 있는 실기 뎁스에서도 맞는지는 모른다.
 - 모의 실행은 홈·관찰 자세의 손끝 자세 값을 몰라, 손끝 자세를 읽는 코드는 그 지점부터 실행기에서만 검사한다. 경로의 높이도 실행기만 본다.
 - GUI 와 `llm_node.py` 는 아직 두산 생성기만 부른다.
 - 공통에 남은 두산 값: `runner.yaml` 의 `tip_above_top`, `agree`, `perception.info_topic`, 속도 한계. `tests/frames_test.py` 와 평가 파일은 틀 3개를 가정한다. 인식 Node 는 `frames.yaml` 의 틀 셋을 그대로 읽어 C 를 "마커가 보이지 않음" 으로 낸다(사용자 결정: 인식 쪽은 고치지 않음).
 - 생성 경로가 둘이다(`drfl_generate.generate` 와 `robot_generate.generate`). 두산을 묶음으로 옮기려면 포인터를 돌려주는 읽기 함수(`->`), 열거형 이름의 `equals`, 원호·주기 이동의 검사를 묶음 경로에 더해야 한다.
+
+### 5단계: 두산을 묶음으로 옮김 (2026-12-23 밤)
+
+사용자 지시: 두산도 `robots/doosan_m1013/` 으로 옮기고, 파일 이름이 로봇별로 구분되게 규칙을 맞추고, 옮긴 뒤 동작을 확인한다.
+
+정한 것 (사용자 결정)
+
+- **이름 규칙.** 로봇에 매인 코드 파일은 `<역할>_<로봇>` (`generate_doosan.py`, `pass_fairino.cpp`). 값 파일(`rules.yaml`, `robot.yaml`, `prompt.md`)은 폴더로 구분한다. 실행기 옵션(`--robot drfl`)과 생성 코드가 포함하는 헤더 이름(`motion_drfl.h`, `motion_robot.h`)은 그대로 둔다. FAIRINO 묶음의 파일도 같은 규칙으로 바꿨다.
+- **생성기는 로봇마다 따로 둔다.** 공용 생성기는 두지 않는다. 묶음을 읽던 `robot_generate.py` 등은 FAIRINO 전용으로 그 묶음에 넣었다. `windows/llm_node/` 에는 로봇과 무관한 도구만 남는다.
+- 실행기의 구조(호출마다 검사, 로봇의 코드를 빌드해 넣음)와 GUI 는 그대로 둔다. 자리와 이름만 옮겼고 동작은 바꾸지 않았다.
+
+옮긴 것은 파일 38개다(커밋 `6afe530`). 구성과 옮긴 뒤의 이름은 [../robots/README.md](../robots/README.md)에 있다. 내용을 고친 곳은 경로와 불러오는 이름뿐이고, 두 곳만 새로 만들었다: `child.cpp` 의 두산 부분을 `robots/doosan_m1013/runner/child_doosan.inc` 로 꺼냈고, `tests/kill_while_moving.py` 가 실행기 인자(에뮬레이터 주소)를 받게 했다. `drfl_wire.h` 는 두 로봇이 같이 써서 `src/wire.h` 로 실행기에 남겼다.
+
+확인한 것. "전" 은 옮기기 직전(`ac66c38`)에 같은 날 잰 값이다.
+
+| 확인 | 전 | 옮긴 뒤 |
+|---|---|---|
+| 모델PC: 프롬프트 출력 3개(두산 틀·큐브, FAIRINO 틀), 검사기 시험 `test_check` 43, `test_check_doosan` 53, `test_check_fairino` 59, 규칙 파일 검사 2개 | 통과 | 출력이 한 줄도 다르지 않음 |
+| 모델PC: so 빌드 (두산, FAIRINO) | | 둘 다 됨 |
+| 모델PC: GUI 띄우기 (두산, `--pack fairino_fr3`) | | 둘 다 오류 없이 뜸 (25초 띄워 봄. 버튼은 누르지 않음) |
+| 제어PC: 새로 빌드 | | 오류·경고 0 |
+| 제어PC: `layout_test`, `run_fake`, `run_ros_fake`, `run_ros_frames` | 4/4, 25/25, 39/39, 17/17 | 같음 |
+| 심PC: 두산 런치 `robots/doosan_m1013/sim/sim_doosan.launch.py` | | 오류 없이 뜸. PID 설정을 묶음의 `sim/pids.yaml` 에서 읽음 |
+| 두산: `kill_while_moving.py` (자식 강제 종료, 정지 명령, 다시 실행) | 돌리지 못함 (주소를 받지 않았음) | 종료 코드 0. 멈출 때까지 0.13초와 0.07초 |
+| 두산: `robot_topics.py running` | 6번 중 3번 26/26, 3번 25/26 | 3번 중 2번 26/26, 1번 25/26 |
+| 두산: `frames_test.py 1 2` | 3/3, 최대 2.3 mm | 3/3, 최대 2.0 mm |
+| 두산: 생성한 "A -> B" (`llm_node.py`) | done, 호출 27줄 | done, 호출 27줄(같은 구성), 거부·오류 0. "C -> A" 도 done, 23줄 |
+| 심PC: FAIRINO 런치 `robots/fairino_fr3/sim/sim_fairino.launch.py` | | 오류 없이 뜸 |
+| FAIRINO: 생성한 "A -> B" (`generate_fairino.py` → `send_so.py --pack`) | 38.94초 done, 호출 23줄 (4단계) | 39.64초 done, 호출 23줄(같은 구성), 거부·오류 0 |
+
+- `robot_topics.py` 에서 가끔 떨어지는 항목은 옮기기 전과 같은 "로봇 상태는 1초에 2번" 이다(2초에 1번 온 때가 있음). 원인은 보지 않았다. 가짜 로봇에서는 21/21 이다.
+- 로봇을 바꿀 때마다 세 PC 에서 띄운 것을 모두 내리고 다시 띄웠다. 그 차례로 두산 → FAIRINO → 두산을 오가는 동안 걸린 곳은 없었다.
+- 심PC 에만 있던 커밋 `9550177`(FAIRINO 전체 뷰 카메라를 `robot.yaml` 의 `scene.overview` 로)을 같이 합쳤다(`666d070`).
+
+확인하지 못한 것과 남은 것
+
+- GUI 의 버튼(코드 만들기, 실행, 조그)은 옮긴 뒤 눌러 보지 않았다. GUI 가 부르는 생성 함수는 `llm_node.py` 와 같은 것이다.
+- FAIRINO 에서는 `frames_test.py`, `robot_topics.py`, `kill_while_moving.py` 를 돌리지 않았다("A -> B" 만 봄).
+- 큐브 장면은 띄우지 않았다(프롬프트 출력만 견줌). 평가 도구 `eval_doosan.py`, `eval_sim_doosan.py`, `trace_sim_doosan.py` 는 불러오기만 확인했다.
+- `linux/tools/three_pc/ab2.cpp` 는 빌드 명령의 include 경로만 문서에서 고쳤고 다시 빌드해 보지 않았다.
+- 묶음 밖에 남은 두산의 것은 [../robots/README.md](../robots/README.md#폴더-밖에-남은-로봇의-것)에 적었다. 실행기의 기본값, 실행기 빌드에 로봇 코드가 들어가는 구조, 모의 장면, `model_builder.py`, GUI 의 조그와 손끝 높이.
+- 이 문서의 2절과 6절 앞부분, [03](03_DRFL_전환_계획.md), [04](04_매뉴얼_기반_DRFL_코드_생성_계획.md)에 나오는 파일 이름은 그때의 이름이다.
 
 ## 7. 정하지 않은 것
 
