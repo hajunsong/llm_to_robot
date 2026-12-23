@@ -25,10 +25,19 @@ HEIGHT_TOLERANCE = 6    # [mm]
 EDGE_STEP = 1.5         # 이웃 픽셀과 높이가 이보다 다르면 면의 경계로 본다 [mm]
 
 
+PARALLEL_DEG = 2.0       # 테이블 후보의 법선이 가장 넓은 평면의 법선과 이보다 어긋나면 뺀다 [deg]
+
+
 def fit_table(points: np.ndarray, rng: np.random.Generator):
-    """가장 가까운 큰 평면을 (법선, 거리)로 돌려준다. 법선은 카메라 쪽을 향한다. 없으면 None."""
+    """가장 가까운 큰 평면을 (법선, 거리)로 돌려준다. 법선은 카메라 쪽을 향한다. 없으면 None.
+
+    큰 평면을 몇 개 찾아, 가장 넓은 것(테이블이나 바닥)과 나란한 것 가운데 가장 가까운 것을 고른다.
+    나란하지 않은 것을 빼는 까닭: 카메라가 테이블에 가까우면 틀의 마커 판과 윗면처럼 높이가 조금씩 다른 면들을
+    비스듬히 지나는 평면이 점을 15 % 넘게 얻고, 테이블보다 가까워서 테이블로 뽑혔다 (FR3 의 관찰 자세, 516 mm 에서
+    4.3도 기운 평면). 테이블과 바닥은 나란하고 맞춘 법선은 0.1도 안쪽으로 같았으므로 2도면 둘을 가른다.
+    """
     total = len(points)
-    best = None
+    planes = []
     rest = points
     for _ in range(3):  # 테이블보다 바닥이 더 넓게 보일 수 있어 큰 평면을 몇 개 찾는다
         if len(rest) < 0.15 * total or len(rest) < 100:
@@ -49,11 +58,14 @@ def fit_table(points: np.ndarray, rng: np.random.Generator):
         center = rest[near].mean(axis=0)
         n = np.linalg.svd(rest[near] - center, full_matrices=False)[2][2]
         n = -n if n @ center > 0 else n
-        distance = -(n @ center)  # 카메라에서 평면까지
-        if best is None or distance < best[1]:
-            best = (n, distance)
+        planes.append((np.count_nonzero(near), n, -(n @ center)))  # 점 수, 법선, 카메라에서 평면까지
         rest = rest[~near]
-    return best
+    if not planes:
+        return None
+    widest = max(planes, key=lambda plane: plane[0])[1]
+    level = [plane for plane in planes if plane[1] @ widest >= np.cos(np.radians(PARALLEL_DEG))]
+    _, n, distance = min(level, key=lambda plane: plane[2])
+    return n, distance
 
 
 def detect(rgb: np.ndarray, depth_mm: np.ndarray, k: np.ndarray) -> dict[str, list[list[float]]]:
