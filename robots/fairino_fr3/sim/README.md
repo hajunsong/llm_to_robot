@@ -34,7 +34,8 @@ colcon build --symlink-install --base-paths src/frcobot_ros2/fairino_description
 ```bash
 source ~/ros2_ws/install/setup.bash
 cd linux
-ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3                 # 뷰어와 함께
+ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3                 # 틀 장면, 뷰어와 함께
+ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 scene:=empty    # 빈 장면
 ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 headless:=true
 ```
 
@@ -67,3 +68,19 @@ FAIRINO 가 공유 링크로 나눠 주는 `FAIRINO SimMachine Docker v4.0.2` �
 
 아직 안 한 것: 가상 제어기의 관절값으로 따라가기 (실행기가 `/fr/joint_states` 를 내야 한다), 물체 집기,
 `inertia.yaml` 의 근거 (URDF 의 무게중심이 메시 밖에 있어 부호를 바꾸거나 옮긴 값이다. 제조사 값으로 확인하지 못했다).
+
+## 틀 장면 (3단계, 2026-12-23)
+
+틀·마커·원기둥·테이블의 모양은 두산 장면(`linux/sim/scenes/table_frames.xml`)을 본으로 쓰고, 이 로봇에 맞춘 것
+(놓는 틀 A·B, 처음 자리, 테이블의 크기, 고정 카메라의 자리)은 `../robot.yaml` 의 `scene` 에서 온다.
+`robot_model.build_frames_scene` 이 띄울 때 만든다. 본 파일과 `linux/config/frames.yaml` 은 고치지 않았다.
+
+확인한 것 (손으로 낸 `/fr/joint_states` 로 홈·관찰 자세에 보냄):
+
+- 홈·관찰 자세 모두 끝 오차 0.00 deg, 파고든 접촉 0 (정지 자세 계산).
+- 관찰 자세의 손목 카메라 영상에 틀 2개가 다 들어온다. 마커 모서리에서 영상 끝까지 왼쪽 113, 오른쪽 85, 위 119, 아래 194 px (처음 배치).
+- 고정 카메라: 인식 Node 가 A, B 와 칸의 상태(A 왼쪽 파랑, 오른쪽 흰색, B 비어 있음)를 찾는다. C 는 "마커가 보이지 않음".
+- **손목 카메라로는 인식 Node 가 틀을 찾지 못한다** ("마커 3개의 배치가 도면과 다름"). 마커 6개는 모두 읽힌다.
+  까닭: `perception/detect.py` 의 `fit_table` 이 "점이 15 % 넘는 평면 가운데 가장 가까운 것" 을 테이블로 고르는데,
+  카메라가 가까워(테이블까지 516 mm, 두산은 약 930 mm) 마커 판과 틀 윗면을 비스듬히 지나는 평면이 17 % 를 얻어 뽑힌다
+  (거리 499, 법선이 4도 기울어짐). 진짜 테이블 평면(점 68 %, 거리 516)을 주면 A, B 모두 맞는다. 인식 쪽을 고쳐야 한다 (고치지 않음).

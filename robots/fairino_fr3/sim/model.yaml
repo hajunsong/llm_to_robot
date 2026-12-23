@@ -23,3 +23,7 @@ joints:
   j4: {damping: 15, armature: 0.02, frictionloss: 0}
   j5: {damping: 15, armature: 0.02, frictionloss: 0}
   j6: {damping: 15, armature: 0.02, frictionloss: 0}
+
+# 손목 카메라의 받침: 카메라 몸통에서 링크 겉면 쪽으로 뻗는 방향(body 좌표계)과 길이 [mm]. 모양만 있고 부딪히지 않는다.
+# wrist2_link 의 겉면은 z 142 까지이고 카메라 몸통은 z 164.5 ~ 189.5 라, 사이를 잇는다
+camera_bracket: {toward: [0, 0, -1], length: 45}

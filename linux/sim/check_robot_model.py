@@ -18,7 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from model_builder import CAMERA_HEIGHT, CAMERA_NAME, CAMERA_WIDTH, build_scene_xml  # noqa: E402
-from robot_model import FLANGE_BODY, build_robot_xml, load_bundle  # noqa: E402
+from robot_model import FLANGE_BODY, build_frames_scene, build_robot_xml, load_bundle  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -33,14 +33,17 @@ def build(robot: str, scene: Path, out_dir: Path, gripper: str = "2f85"):
     bundle = load_bundle(robot)
     models = gripper_models_dir()
     robot_xml = build_robot_xml(bundle, models, out_dir, gripper=gripper)
-    scene_xml = build_scene_xml(scene, robot_xml, models, out_dir)
+    if str(scene) == "frames":
+        scene_xml = build_frames_scene(bundle, robot_xml, models, out_dir)
+    else:
+        scene_xml = build_scene_xml(scene, robot_xml, models, out_dir)
     return bundle, mujoco.MjModel.from_xml_path(str(scene_xml)), scene_xml
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--robot", default="fairino_fr3")
-    parser.add_argument("--scene", default=str(HERE / "scenes/empty.xml"))
+    parser.add_argument("--scene", default=str(HERE / "scenes/empty.xml"), help="장면 XML 의 경로, 또는 frames (robot.yaml 의 scene 으로 만든 틀 장면)")
     parser.add_argument("--joints", type=float, nargs="*", help="확인할 관절 자세 [deg]. 기본값은 영 자세")
     parser.add_argument("--expect-flange", type=float, nargs=3, metavar=("X", "Y", "Z"),
                         help="이 자세에서 제어기가 알려 준 플랜지의 자리 [mm]")

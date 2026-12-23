@@ -42,7 +42,36 @@ down:                          # 손끝이 아래를 보는 자세 x, y, z, rx, 
   ry: 0
   rz: yaw                      # 수직축 회전. rz 가 늘면 6번 관절값이 준다
 
-tool: 0                        # 생성 코드가 쓸 공구·사용자 좌표 번호. 손끝 거리를 맞추는 것은 재기 전
+# 아래 limits, home, observe, scene 은 2026-12-23 심PC 의 정지 자세 계산으로 정한 값이다 (python mujoco 로 수치 역기구학,
+# 관절 소프트 한계와 팔·그리퍼·테이블의 접촉을 넣음, 20 mm 격자). SimMachine 의 역기구학으로는 확인 전이다.
+# 팔은 j5 = +90 인 가지만 쓴다 (j1 이 0 근처, j3 음수). j5 = -90 가지는 손이 뒤(-x)로 가고, 앞을 쓰면
+# j1 한계 때문에 y 80~120 쯤에 못 가는 띠가 생긴다. home 과 observe 가 이 가지다.
+limits:                        # 손끝(2F-85 의 pinch) 목표 범위 [mm]. 두산의 runner.yaml limits 에 해당
+  x: [180, 460]
+  y: [-260, 260]
+  z: [55, 250]                 # z 160 까지는 상자 전체가 닿는다. z 250 은 x 400, |y| 220 안쪽만 (z 200 은 재지 않음)
+  travel_z: 160                # 틀 장면의 두산 값과 같다
+home: [19.9, -81.3, -76.8, -111.9, 90.0, -160.1]      # deg. 손끝 (300, 0, 250), 아래를 봄
+# 관찰 자세: 손끝 (280, -20, 360), 손목 카메라 (352, 2, 566) 가 똑바로 아래를 본다. j6 는 그리퍼 방향을
+# 두산의 관찰 자세와 같게 맞춘 값이다 (카메라는 j6 로 돌지 않는다). 손끝 z 380 근처가 팔이 닿는 위쪽 끝이라 더 올릴 수 없다
+observe: [17.2, -94.7, -30.1, -145.3, 90.0, -162.8]
+
+scene:                         # 틀 장면에서 이 로봇에 맞춘 것. 틀·마커·원기둥의 모양과 치수는 공통 (linux/config/frames.yaml)
+  frames: [A, B]               # 놓는 틀. 이름·색·마커 번호는 frames.yaml 의 것
+  start:                       # 띄울 때의 배치: 로봇 베이스 기준 x, y [mm] 와 방향 [deg]
+    frames: {A: [345, -105, 90], B: [345, 105, 90]}
+    objects: {blue_cylinder: [A, left], white_cylinder: [A, right]}
+  table: {x: [150, 550], y: [-300, 300], top: 50}
+  fixed_camera:                # 틀 영역의 가운데 (345, 0, 68) 에서 700 mm. 방향은 두산 장면과 같다
+    position: [765, 0, 628]
+    right: [0, 1, 0]
+    down: [0.8, 0, -0.6]
+  reset: {x: [330, 360], y: [-110, 110], yaw: [75, 105], gap: 15}   # 관찰 자세의 영상에 틀 2개가 들어오는 범위
+
+# 생성 코드와 limits 는 손끝 기준이다. 제어기의 공구 좌표 1번에 tool_offset 을 넣어 두고 쓴다 (넣는 것은 제어PC 의 준비 스크립트).
+# 156.3 은 플랜지에서 2F-85 의 pinch 까지. MuJoCo 모델에서 잰 값이고 linux/config/objects.yaml 의 tcp_offset_z 와 같다
+tool: 1
+tool_offset: [0, 0, 156.3, 0, 0, 0]
 user: 0
 
 sim:
@@ -55,8 +84,14 @@ sim:
   # 그리퍼를 붙이는 자리: body 좌표계에서 플랜지 면의 중심 [mm] 과 그 축 둘레로 돌린 각도 [deg].
   # wrist3_link 의 원점은 관절 j6 의 자리이고 플랜지 면은 z 로 100 앞이다 (메시의 끝이 z=0.100, chain 의 d6)
   flange: {body: wrist3_link, position: [0, 0, 100], yaw: 0}
+  # 그리퍼는 가상 제어기에 없어 MuJoCo 의 2F-85 로만 움직인다. /<ns>/mj/<command>/commands 에 관절 목표 [rad] 를 낸다.
+  # 값은 두산과 같다. 2026-12-23 에 이 모델에서 재니 0.8 을 주면 0.786 까지 가고 닫는 데 약 7초, 여는 데 약 7초 (빈손)
+  gripper: {command: left_knuckle_position_controller, joint: left_driver_joint, open: 0.0, close: 0.8, timeout: 15}
   # 손목 카메라(D435 색상)의 광학 중심 [mm] 과 영상의 오른쪽·아래쪽 방향. body 좌표계 기준이고 앞은 right x down.
   # wrist2_link 는 j6 앞의 링크라 j6 를 돌려도 카메라는 돌지 않는다 (두산의 link_5 와 같은 자리).
-  # 이 좌표계에서 j6 의 축은 (0, y, 102) 를 지나는 +y 방향이고 플랜지 면은 y=100 이다.
+  # wrist2_link 의 원점은 j5 의 자리이고, 손이 아래를 볼 때 +y 가 아래, +z 가 j6 축 쪽이다 (j6 축은 z=102).
+  # j5 = +90 가지에서 +z 는 로봇에서 먼 쪽이라, 카메라는 손보다 75 앞, 플랜지 면보다 50 위에 온다.
+  # 영상의 위쪽이 로봇에서 먼 쪽, 오른쪽이 -y 쪽이다 (두산과 같은 뜻). 영상은 j1 만큼 돌아간다.
+  # 2026-12-23 심PC 가 정한 값. 실기에서는 손-눈 보정 결과로 바꾼다.
   # 실행기가 인식 결과를 로봇 기준으로 바꿀 때도 이 값을 쓴다 (두산의 runner.yaml camera_in_link5 에 해당)
-  camera: {body: wrist2_link, position: [-75, 50, 102], right: [0, 0, 1], down: [1, 0, 0]}
+  camera: {body: wrist2_link, position: [0, 50, 177], right: [1, 0, 0], down: [0, 0, -1]}

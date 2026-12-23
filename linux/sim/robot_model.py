@@ -190,6 +190,16 @@ def _add_camera(arm_root: ET.Element, bundle: dict):
     # D435 외형: 90 x 25 x 25 mm (긴 쪽이 영상의 가로). 충돌은 끈다. 카메라는 앞면보다 조금 안쪽
     ET.SubElement(mount, "geom", name="d435_body", type="box", size="0.045 0.0125 0.0125", pos="0 0 0.013",
                   rgba="0.15 0.15 0.15 1", contype="0", conaffinity="0", group="1", density="0")
+    # 링크의 겉면까지 잇는 받침. 방향은 body 좌표계, 카메라 몸통의 가운데에서 잰다 (sim/model.yaml 의 camera_bracket)
+    bracket = bundle["model"].get("camera_bracket")
+    if bracket:
+        forward = [right[1] * down[2] - right[2] * down[1], right[2] * down[0] - right[0] * down[2],
+                   right[0] * down[1] - right[1] * down[0]]
+        toward = bracket["toward"]   # 마운트 좌표계의 축: x = right, y = -down, z = -forward
+        local = [sum(a * b for a, b in zip(axis, toward)) for axis in (right, [-v for v in down], [-v for v in forward])]
+        end = [c + v * bracket["length"] / 1000 for c, v in zip((0, 0, 0.013), local)]
+        ET.SubElement(mount, "geom", name="d435_bracket", type="box", size="0.02", fromto=_fmt([0, 0, 0.013] + end),
+                      rgba="0.15 0.15 0.15 1", contype="0", conaffinity="0", group="1", density="0")
     ET.SubElement(mount, "camera", name=CAMERA_NAME, pos="0 0 0", fovy=str(CAMERA_FOVY_DEG),
                   resolution=f"{CAMERA_WIDTH} {CAMERA_HEIGHT}")
 
@@ -255,4 +265,82 @@ def build_controller_yaml(bundle: dict, output_dir: Path, gripper: str = "2f85")
     output_dir.mkdir(parents=True, exist_ok=True)
     out = output_dir / f"{bundle['name']}_controllers.yaml"
     out.write_text(yaml.safe_dump({"/**": config}, sort_keys=False))
+    return out
+
+
+FRAMES_TEMPLATE = Path(__file__).resolve().parent / "scenes/table_frames.xml"   # 틀·마커·원기둥·테이블의 모양 (본)
+FRAMES_CONFIG = Path(__file__).resolve().parents[1] / "config/frames.yaml"       # 치수, 이름, 마커 번호 (공통)
+
+
+def build_frames_scene(bundle: dict, robot_xml: Path, gripper_models: Path, output_dir: Path) -> Path:
+    """틀 장면. 모양은 두산 장면(table_frames.xml)을 본으로 쓰고, 이 로봇에 맞춘 것은 robot.yaml 의 scene 에서 온다.
+
+    scene.frames 에 없는 틀은 빼고, 틀과 원기둥의 처음 자리, 테이블의 자리와 크기, 고정 카메라의 자리를 바꾼다.
+    본 파일은 고치지 않는다. 두산이 같은 방식으로 만들게 하는 것은 docs/05 의 5단계.
+    """
+    scene, config = bundle["scene"], yaml.safe_load(FRAMES_CONFIG.read_text())
+    root = ET.Element("mujoco", model=f"scene_with_{robot_xml.stem}")
+    ET.SubElement(root, "include", file=str(robot_xml.resolve()))
+    for child in list(ET.parse(FRAMES_TEMPLATE).getroot()):
+        if child.tag == "include":
+            continue
+        if child.tag == "compiler":
+            child.set("meshdir", str(Path(gripper_models).resolve()) + "/")
+            child.set("texturedir", str(FRAMES_TEMPLATE.parent) + "/")
+        root.append(child)
+    world = root.find("worldbody")
+
+    table = scene["table"]
+    top = table["top"] / 1000
+    (x0, x1), (y0, y1) = ([v / 1000 for v in table[axis]] for axis in ("x", "y"))
+    world.find("body[@name='table']").set("pos", _fmt([(x0 + x1) / 2, (y0 + y1) / 2, top / 2]))
+    world.find(".//geom[@name='table_top']").set("size", _fmt([(x1 - x0) / 2, (y1 - y0) / 2, top / 2]))
+
+    height = config["object"]["height"] / 1000
+    root.find(".//default[@class='cylinder']/geom").set("size", f"{config['object']['diameter'] / 2000} {height / 2}")
+    unknown = [name for name in scene["frames"] if name not in config["frames"]]
+    if unknown:
+        raise RuntimeError(f"frames.yaml 에 없는 틀: {unknown}")
+    for body in list(world.findall("body")):
+        name = body.get("name", "")
+        if name.startswith("frame_"):
+            if name[len("frame_"):] not in scene["frames"]:
+                world.remove(body)
+                continue
+            x, y, yaw = scene["start"]["frames"][name[len("frame_"):]]
+            half = math.radians(yaw) / 2
+            body.set("pos", _fmt([x / 1000, y / 1000, top]))
+            body.set("quat", _fmt([math.cos(half), 0, 0, math.sin(half)]))
+    for name, (frame, slot) in scene["start"]["objects"].items():
+        x, y, yaw = scene["start"]["frames"][frame]
+        sx, sy = config["slots"][slot]
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        world.find(f"body[@name='{name}']").set(
+            "pos", _fmt([(x + c * sx - s * sy) / 1000, (y + s * sx + c * sy) / 1000, top + height / 2 + 0.0002]))
+
+    # 고정 카메라와 지지대. MuJoCo 카메라의 x 는 영상의 오른쪽, y 는 위쪽이다
+    fixed = scene["fixed_camera"]
+    px, py, pz = (v / 1000 for v in fixed["position"])
+    world.find("body[@name='fixed_camera']").set("pos", _fmt([px, py, pz]))
+    world.find("body[@name='fixed_camera']").set("xyaxes", _fmt(list(fixed["right"]) + [-v for v in fixed["down"]]))
+    for geom in [geom for geom in world.findall("geom") if geom.get("class") == "stand"]:
+        world.remove(geom)   # 본의 지지대는 본의 카메라 자리에 서 있다. 새 자리에 다시 세운다
+    # 카메라 뒤(영상이 보는 반대쪽)로 뻗은 팔, 바닥까지의 기둥, 받침
+    forward = [fixed["right"][1] * fixed["down"][2] - fixed["right"][2] * fixed["down"][1],
+               fixed["right"][2] * fixed["down"][0] - fixed["right"][0] * fixed["down"][2]]
+    length = math.hypot(*forward) or 1.0
+    bx, by = -forward[0] / length, -forward[1] / length
+    pole = [px + 0.10 * bx, py + 0.10 * by]
+    # 팔은 카메라 몸통(가운데가 카메라에서 13.5 mm 뒤)에서 시작한다
+    back = [px - 0.0135 * (fixed["right"][1] * fixed["down"][2] - fixed["right"][2] * fixed["down"][1]),
+            py - 0.0135 * forward[1], pz - 0.0135 * (fixed["right"][0] * fixed["down"][1] - fixed["right"][1] * fixed["down"][0])]
+    ET.SubElement(world, "geom", {"class": "stand", "type": "capsule", "size": "0.008",
+                                  "fromto": _fmt(back + [pole[0], pole[1], back[2]])})
+    ET.SubElement(world, "geom", {"class": "stand", "type": "capsule", "size": "0.012",
+                                  "fromto": _fmt([pole[0], pole[1], 0, pole[0], pole[1], back[2]])})
+    ET.SubElement(world, "geom", {"class": "stand", "type": "cylinder", "size": "0.09 0.006",
+                                  "pos": _fmt([pole[0], pole[1], 0.006])})
+    output_dir.mkdir(parents=True, exist_ok=True)
+    out = output_dir / f"scene_frames_{robot_xml.stem}.xml"
+    ET.ElementTree(root).write(out, encoding="utf-8", xml_declaration=True)
     return out

@@ -11,7 +11,8 @@ follow_joints.py 가 MuJoCo 의 팔에 넘긴다.
 
 사용:
   source ~/ros2_ws/install/setup.bash
-  ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3              # 빈 장면 (기본값)
+  ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3              # 틀 장면 (robot.yaml 에 scene 이 있으면 기본값)
+  ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 scene:=empty # 빈 장면
   ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 headless:=true
   ros2 launch sim/launch/robot_sim.launch.py robot:=fairino_fr3 window:=1280x720+0+0
 
@@ -34,12 +35,14 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 from model_builder import build_scene_xml  # noqa: E402
 from robot_model import (ARM_CONTROLLER, GRIPPER_CONTROLLER, build_control_urdf, build_controller_yaml,  # noqa: E402
-                         build_robot_xml, load_bundle)
+                         build_frames_scene, build_robot_xml, load_bundle)
 
 ARGUMENTS = [
     DeclareLaunchArgument('robot', description='Robot bundle: a name under robots/ or a path to a bundle'),
     DeclareLaunchArgument('gripper', default_value='2f85', description='Gripper (2f85 / none)'),
-    DeclareLaunchArgument('scene', default_value='empty', description='Scene name: sim/scenes/<scene>.xml'),
+    DeclareLaunchArgument('scene', default_value='', choices=['', 'frames', 'empty'],
+                          description='frames: table and frames from the scene values of robot.yaml / empty. '
+                                      'default: frames if robot.yaml has scene'),
     DeclareLaunchArgument('scene_path', default_value='',
                           description='Scene template XML to use instead of scene (robot is included automatically)'),
     DeclareLaunchArgument('headless', default_value='false', description='Run MuJoCo without viewer'),
@@ -53,15 +56,19 @@ def launch_setup(context, *args, **kwargs):
     bundle = load_bundle(config['robot'])
     gripper = config['gripper']
     headless = config['headless'].lower() == 'true'
-    scene_template = Path(config['scene_path'] or SIM_DIR / 'scenes' / f"{config['scene']}.xml").expanduser().resolve()
-    if not scene_template.exists():
-        raise FileNotFoundError(f"scene template not found: {scene_template}")
 
     # 2F-85 의 MJCF 는 지금 두산 패키지에 든 것을 쓴다 (장면의 meshdir 도 그쪽을 가리킨다)
     gripper_models = Path(get_package_share_directory('dsr_description2')) / 'mujoco_models'
     out_dir = Path(tempfile.mkdtemp(prefix=f"llm2robot_{bundle['name']}_"))
     robot_xml = build_robot_xml(bundle, gripper_models, out_dir, gripper=gripper)
-    scene_xml = build_scene_xml(scene_template, robot_xml, gripper_models, out_dir)
+    scene = config['scene'] or ('frames' if 'scene' in bundle else 'empty')
+    if config['scene_path'] or scene == 'empty':
+        scene_template = Path(config['scene_path'] or SIM_DIR / 'scenes' / 'empty.xml').expanduser().resolve()
+        if not scene_template.exists():
+            raise FileNotFoundError(f"scene template not found: {scene_template}")
+        scene_xml = build_scene_xml(scene_template, robot_xml, gripper_models, out_dir)
+    else:
+        scene_xml = build_frames_scene(bundle, robot_xml, gripper_models, out_dir)
     urdf = build_control_urdf(bundle, scene_xml, headless, gripper=gripper)
     controller_yaml = build_controller_yaml(bundle, out_dir, gripper=gripper)
 
