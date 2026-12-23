@@ -1,0 +1,1 @@
+drawtext=fontfile='C\:/Windows/Fonts/consolab.ttf':text='%{localtime\:%H\\\:%M\\\:%S}':x=4:y=2:fontsize=24:fontcolor=white:box=1:boxcolor=black

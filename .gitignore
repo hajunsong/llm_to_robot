@@ -35,3 +35,6 @@ docs/구성도_흐름*.gif
 reference/doosan_api_manual_GL013306/
 # 0단계 시험 폴더. manual/ 에 매뉴얼 본문을 옮긴 글이 들어 있다
 windows/llm_node/trial_drfl/
+
+# 시나리오 영상의 녹화 원본과 그 부속 기록 (원본 하나가 100MB 를 넘어 올리지 않음, 합친 mp4 만 올림)
+docs/시나리오_영상/take*
