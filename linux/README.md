@@ -57,7 +57,10 @@ mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
 git clone -b jazzy https://github.com/DoosanRobotics/doosan-robot2.git
 
 # 3. ROS 2 Jazzy 와 의존성: scripts/install_system.sh 에서 Ollama 와 pupil-apriltags 설치를 뺀 것과 같다
-#    (ros2-apt-source 를 넣은 뒤)
+sudo apt-get update && sudo apt-get install -y software-properties-common curl && sudo add-apt-repository -y universe
+V=$(curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | grep -F tag_name | awk -F\" '{print $4}')
+curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${V}/ros2-apt-source_${V}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
+sudo dpkg -i /tmp/ros2-apt-source.deb && sudo apt-get update
 sudo apt-get install -y ros-jazzy-desktop ros-dev-tools python3-colcon-common-extensions
 sudo apt-get install -y libpoco-dev libyaml-cpp-dev wget ros-jazzy-control-msgs ros-jazzy-realtime-tools ros-jazzy-xacro \
   ros-jazzy-joint-state-publisher-gui ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-gazebo-msgs \
@@ -65,6 +68,7 @@ sudo apt-get install -y libpoco-dev libyaml-cpp-dev wget ros-jazzy-control-msgs 
 sudo apt-get install -y ros-jazzy-mujoco-ros2-control ros-jazzy-mujoco-ros2-control-plugins \
   ros-jazzy-realsense2-description ros-jazzy-cv-bridge ros-jazzy-image-transport
 sudo rosdep init; rosdep update        # rosdep init 은 처음 한 번만
+source /opt/ros/jazzy/setup.bash
 rosdep install -r --from-paths ~/ros2_ws/src --ignore-src --rosdistro jazzy -y
 
 # 4. 빌드
