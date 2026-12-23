@@ -1,6 +1,6 @@
-"""C++ 파일을 so 로 빌드해 심PC 실행기로 보내고 결과를 출력한다. LLM 은 쓰지 않는다.
+"""C++ 파일을 so 로 빌드해 제어PC 실행기로 보내고 결과를 출력한다. LLM 은 쓰지 않는다.
 
-ROS_DOMAIN_ID 77 (심PC 의 가짜 로봇 실행기)로 보낸다. --robot 을 주면 지금 도메인의 실행기로 보내고, 로봇이 움직인다.
+ROS_DOMAIN_ID 77 (제어PC 의 가짜 로봇 실행기)로 보낸다. --robot 을 주면 지금 도메인의 실행기로 보내고, 로봇이 움직인다.
 
 사용 (pixi_ws 에서): pixi run ros2env.bat python ..\\windows\\llm_node\\send_so.py x.cpp [y.cpp ...] [--robot] [--stop 초]
 """
@@ -20,6 +20,7 @@ args = ap.parse_args()
 if not args.robot:
     os.environ["ROS_DOMAIN_ID"] = "77"
 
+import wired  # noqa: E402,F401  ROS2 를 유선 주소에 묶음. rclpy 보다 먼저
 import rclpy  # noqa: E402
 from std_msgs.msg import String  # noqa: E402
 
@@ -37,7 +38,7 @@ end = time.monotonic() + 20
 while not (request.get_subscription_count() and stop.get_subscription_count() and node.count_publishers("/motion/status")):
     rclpy.spin_once(node, timeout_sec=0.1)
     if time.monotonic() > end:
-        sys.exit("심PC 실행기가 보이지 않습니다")
+        sys.exit("제어PC 실행기가 보이지 않습니다")
 time.sleep(0.5)
 
 last = None

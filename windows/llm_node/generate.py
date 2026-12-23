@@ -1,7 +1,7 @@
 """지시문 → C++ 동작 코드 (motion.h 를 쓰는 motion() 함수 하나).
 
 LLM 에는 로봇 API 설명과 이름 목록만 보낸다. 나온 코드는 cpp_check(허용한 문법만) → dry_run(빌드와 모의 실행) →
-cross_build(심PC 용 so)를 거치고, 걸리면 오류를 돌려주며 다시 만든다. 파일로 저장만 하고 로봇은 움직이지 않는다.
+cross_build(제어PC 용 so)를 거치고, 걸리면 오류를 돌려주며 다시 만든다. 파일로 저장만 하고 로봇은 움직이지 않는다.
 
 사용: python generate.py "pick red cube, place blue hole"
       python generate.py --frames "A -> B"
@@ -121,7 +121,7 @@ def chat(model: str, messages: list[dict]) -> str:
 
 
 def build_so(code: str) -> str:
-    """심PC 로 보낼 so 를 generated/so/ 에 만들고 경로를 돌려준다."""
+    """제어PC 로 보낼 so 를 generated/so/ 에 만들고 경로를 돌려준다."""
     folder = HERE / "generated" / "so"
     folder.mkdir(parents=True, exist_ok=True)
     source = folder / f"{datetime.now():%Y%m%d_%H%M%S_%f}.cpp"
@@ -133,7 +133,7 @@ def generate(task: str, model: str, scene: dict) -> dict:
     """status: ok / refused / failed. ok 이면 code, so(code 를 빌드한 파일 경로), steps(모의 실행 동작),
     pairs(집어서 놓은 쌍)가 있다. 틀 장면이면 expect(코드를 만들 때 본 칸의 상태)도 있다."""
     framed = frames.is_frames(scene)
-    # 심PC 가 보내지 않은 제한은 파일의 값을 쓴다
+    # 제어PC 가 보내지 않은 제한은 파일의 값을 쓴다
     limits = load_scene("scene_frames.yaml" if framed else "scene.yaml")["limits"]
     scene = {**scene, "limits": {**limits, **scene["limits"]}}
     names = [*scene["objects"], *scene["places"]]

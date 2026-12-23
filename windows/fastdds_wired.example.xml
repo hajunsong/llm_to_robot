@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- 모델PC 의 ROS2 가 유선으로만 주고받게 하는 설정의 본보기.
+     쓰는 법: 이 파일을 같은 폴더에 fastdds_wired.xml 로 복사하고 MODEL_PC_IP, CONTROL_PC_IP, SIM_PC_IP 를 유선 주소로 고친다.
+     llm_node 의 스크립트는 그 파일이 있으면 스스로 쓴다 (llm_node/wired.py).
+     ros2 명령처럼 다른 프로그램을 띄울 때는 환경 변수 FASTRTPS_DEFAULT_PROFILES_FILE 에 그 파일의 경로를 준다.
+     변수 이름은 FASTRTPS_ 로 시작해야 한다. Jazzy 의 Fast DDS 2.14 는 FASTDDS_DEFAULT_PROFILES_FILE 을 읽지 않고 오류도 내지 않는다.
+
+     interfaceWhiteList: 이 PC 의 유선 주소와 127.0.0.1 만 쓴다. 이것이 없으면 다른 랜과 가상 어댑터의 주소도 알려서,
+       영상을 보내는 심PC 가 같은 영상을 무선으로도 보내고 전체가 느려진다 (2026-12-22, 12-23 에 확인).
+     initialPeersList: 다른 두 PC 를 주소로 직접 찾는다. 이것이 없으면 모델PC 가 붙어 있는 동안
+       제어PC 에서 새로 띄운 프로그램이 심PC 의 Node 를 찾지 못했다 (2026-12-23 에 확인, 원인은 모름).
+     세 PC 가 모두 이런 설정으로 떠야 한다. 하나라도 빠지면 그 PC 때문에 느려진다. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+    <transport_descriptors>
+        <transport_descriptor>
+            <transport_id>udp_wired</transport_id>
+            <type>UDPv4</type>
+            <interfaceWhiteList>
+                <address>MODEL_PC_IP</address>
+                <address>127.0.0.1</address>
+            </interfaceWhiteList>
+            <maxInitialPeersRange>30</maxInitialPeersRange>
+        </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="model_pc_wired" is_default_profile="true">
+        <rtps>
+            <builtin>
+                <initialPeersList>
+                    <locator><udpv4><address>239.255.0.1</address></udpv4></locator>
+                    <locator><udpv4><address>CONTROL_PC_IP</address></udpv4></locator>
+                    <locator><udpv4><address>SIM_PC_IP</address></udpv4></locator>
+                    <locator><udpv4><address>127.0.0.1</address></udpv4></locator>
+                </initialPeersList>
+            </builtin>
+            <userTransports>
+                <transport_id>udp_wired</transport_id>
+            </userTransports>
+            <useBuiltinTransports>false</useBuiltinTransports>
+        </rtps>
+    </participant>
+</profiles>

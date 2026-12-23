@@ -1,8 +1,8 @@
-"""LLM Node: 지시문 → C++ 코드와 so → 사람 확인 → so 를 심PC 로 전송 → 결과 표시.
+"""LLM Node: 지시문 → C++ 코드와 so → 사람 확인 → so 를 제어PC 로 전송 → 결과 표시.
 
 코드는 GUI 와 같이 DRFL 생성기(drfl_generate.py)가 만든다.
 
-심PC 와는 ROS2 (std_msgs/String, JSON) 로 주고받는다.
+제어PC 와는 ROS2 (std_msgs/String, JSON) 로 주고받는다.
   /motion/scene   받음: 물체·위치 이름과 좌표, 제한 (LLM 에는 이름만 보낸다)
   /motion/request 보냄: {"id", "so", "expect"}   사람이 y 로 확인한 코드를 빌드한 so (base64)
   /motion/status  받음: {"id", "stage", "detail"}
@@ -16,6 +16,7 @@ import sys
 import time
 from datetime import datetime
 
+import wired  # noqa: F401  ROS2 를 유선 주소에 묶음. rclpy 보다 먼저
 import rclpy
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
@@ -26,7 +27,7 @@ from drfl_generate import DEFAULT_MODEL, HERE, generate
 
 FINAL = {"done", "failed", "busy"}
 ACCEPT_TIMEOUT = 30   # 보낸 뒤 첫 응답까지 [s]
-RUN_TIMEOUT = 330     # 실행이 끝날 때까지 [s]. 심PC 실행기의 전체 제한 시간 300초보다 길게
+RUN_TIMEOUT = 330     # 실행이 끝날 때까지 [s]. 제어PC 실행기의 전체 제한 시간 300초보다 길게
 ROBOT_WAIT = 3        # 보내기 직전에 /motion/robot 의 새 소식을 기다리는 시간 [s]
 
 
@@ -91,7 +92,7 @@ class Link:
                     if s["stage"] in FINAL:
                         return s["stage"], s.get("detail", "")
                     accepted = True
-                    print(f"  심PC: {s['stage']} {s.get('detail', '')}", flush=True)
+                    print(f"  제어PC: {s['stage']} {s.get('detail', '')}", flush=True)
                 waited = time.monotonic() - start
                 if not accepted and waited > ACCEPT_TIMEOUT:
                     return "no_reply", f"{ACCEPT_TIMEOUT}초 동안 응답이 없습니다. 실행됐는지 알 수 없습니다"
@@ -135,7 +136,7 @@ def handle(link: Link, task: str) -> str:
         if not link.virtual():
             stage = "not_sent"
             print(f"가상 로봇이 아니거나 실행기가 연결되지 않아 보내지 않습니다: {link.robot}")
-        elif input("이 코드를 심PC 로 보내 실행할까요? [y/N] ").strip().lower() != "y":
+        elif input("이 코드를 제어PC 로 보내 실행할까요? [y/N] ").strip().lower() != "y":
             stage = "cancelled"
             print("취소")
         else:
@@ -153,9 +154,9 @@ def main() -> int:
         sys.stdin.reconfigure(encoding="utf-8")
     link = Link()
     try:
-        print("심PC 를 찾는 중...", flush=True)
+        print("제어PC 를 찾는 중...", flush=True)
         if not link.wait_ready():
-            print(f"심PC 실행기가 보이지 않습니다 (scene {'받음' if link.scene else '없음'}).")
+            print(f"제어PC 실행기가 보이지 않습니다 (scene {'받음' if link.scene else '없음'}).")
             return 1
         print(frames.describe(link.scene) if frames.is_frames(link.scene)
               else "이름: " + ", ".join([*link.scene["objects"], *link.scene["places"]]))

@@ -1,7 +1,7 @@
-"""GUI 와 심PC 사이의 명령: 생성된 코드 실행, 정지, 조그, 관절 이동.
+"""GUI 와 제어PC 사이의 명령: 생성된 코드 실행, 정지, 조그, 관절 이동.
 
-관찰 자세는 심PC 실행기가 저장한다. 여기서는 바꿔 달라고 보내고 (/motion/set_observe), 지금 값을 받는다 (/motion/observe).
-로봇을 움직이는 명령은 모두 심PC 실행기로 보낸다 (/motion/*). 약속은 docs/03_DRFL_전환_계획.md 3절.
+관찰 자세는 제어PC 실행기가 저장한다. 여기서는 바꿔 달라고 보내고 (/motion/set_observe), 지금 값을 받는다 (/motion/observe).
+로봇을 움직이는 명령은 모두 제어PC 실행기로 보낸다 (/motion/*). 약속은 docs/03_DRFL_전환_계획.md 3절.
 가상 로봇인지는 실행기가 /motion/robot 으로 알려 준다. 가상 로봇일 때만 움직이는 명령을 보낸다. 정지는 언제나 보낸다.
 실행기가 떠 있지 않으면 관절값도 들어오지 않는다.
 응답을 기다리며 화면을 막지 않는다. 시간이 걸리는 판단은 GUI 가 주기적으로 부르는 tick() 에서 한다.
@@ -46,21 +46,21 @@ def new_id():
 
 class RobotLink(QObject):
     note = pyqtSignal(str)            # 화면에 보여 줄 문구
-    finished = pyqtSignal(str, str, str)  # 심PC 작업이 끝남: kind, stage, detail
+    finished = pyqtSignal(str, str, str)  # 제어PC 작업이 끝남: kind, stage, detail
     _status = pyqtSignal(str)         # 아래 넷은 ROS 스레드 → 화면 스레드
     _stop_replied = pyqtSignal(str)
     _observed = pyqtSignal(str)
 
     def __init__(self, node):
         super().__init__()
-        self.scene = None         # 심PC 가 알려 준 물체·위치·제한
+        self.scene = None         # 제어PC 가 알려 준 물체·위치·제한
         self.observe = None       # 실행기가 쓰는 관찰 자세, 관절각 [deg]
         self.setting = None       # 관찰 자세 변경 요청 (id, 보낸 시각)
         self.robot = None         # 실행기가 /motion/robot 으로 알려 준 것 (내용, 받은 시각)
         self.system = None        # 0 실제, 1 가상, None 모름 (실행기가 없거나 끊김)
         self.connected = False    # 실행기가 명령을 처리하고 있는지
         self.state = None         # 실행기가 하는 일: idle, busy, move, jog
-        self.run = None           # 심PC 실행기에 시킨 작업 {"id", "kind": "code"/"reset"/"move", "sent", "accepted"}
+        self.run = None           # 제어PC 실행기에 시킨 작업 {"id", "kind": "code"/"reset"/"move", "sent", "accepted"}
         self.other = None         # 다른 프로그램이 시킨 실행 (id, 마지막 소식 시각)
         self.jogging = None       # 조그 {"id", "axis", "reference", "speed", "released"}
         self.gripping = None      # 그리퍼 조그 {"target", "rate", "at"}
@@ -123,11 +123,11 @@ class RobotLink(QObject):
 
     def describe(self):
         if self.system is None:
-            return "심PC 실행기 연결 안 됨 (실행기가 떠 있어야 관절값도 들어옵니다)"
+            return "제어PC 실행기 연결 안 됨 (실행기가 떠 있어야 관절값도 들어옵니다)"
         if self.system != VIRTUAL:
             return "실제 로봇이라 움직이는 명령을 막음"
         if not self.connected:
-            return "심PC 실행기가 명령을 처리하지 못하는 중"
+            return "제어PC 실행기가 명령을 처리하지 못하는 중"
         if self.run or self.other:
             if self.run and self.run["kind"] == "reset":
                 return "물체 다시 배치하는 중"
@@ -137,8 +137,8 @@ class RobotLink(QObject):
         if self.joints is None:
             return "로봇 상태가 들어오지 않음"
         if self._elsewhere():
-            return "심PC 실행기가 로봇을 움직이는 중"
-        return "심PC 연결됨 (가상 로봇)" + ("" if self.runner_ready() else ", 코드 실행기 없음")
+            return "제어PC 실행기가 로봇을 움직이는 중"
+        return "제어PC 연결됨 (가상 로봇)" + ("" if self.runner_ready() else ", 코드 실행기 없음")
 
     def _refuse(self):
         self.note.emit("보내지 않았습니다: " + ("로봇이 아직 움직이는 중" if self.idle() else self.describe()))
@@ -150,17 +150,17 @@ class RobotLink(QObject):
         if not (self.can_move() and self.runner_ready()):
             return self._refuse()
         self._send(self.request, "code", so=cross_build.encode(so), **({"expect": expect} if expect else {}))
-        self.note.emit("빌드한 코드(so)를 심PC 로 보냈습니다")
+        self.note.emit("빌드한 코드(so)를 제어PC 로 보냈습니다")
 
     def can_reset(self):
         return self.idle() and self.reset_request.get_subscription_count() > 0
 
     def reset(self):
-        """심PC 에 물체(큐브와 구멍, 또는 틀과 원기둥)를 무작위 위치로 옮겨 달라고 한다. 로봇은 그리퍼를 열고 관찰 자세로 간다."""
+        """제어PC 에 물체(큐브와 구멍, 또는 틀과 원기둥)를 무작위 위치로 옮겨 달라고 한다. 로봇은 그리퍼를 열고 관찰 자세로 간다."""
         if not (self.can_move() and self.can_reset()):
             return self._refuse()
         self._send(self.reset_request, "reset")
-        self.note.emit("물체를 다시 배치해 달라고 심PC 로 보냈습니다")
+        self.note.emit("물체를 다시 배치해 달라고 제어PC 로 보냈습니다")
 
     def _send(self, publisher, kind, **content):
         rid = new_id()
@@ -173,7 +173,7 @@ class RobotLink(QObject):
         if not self.can_move():
             return self._refuse()
         if self.observe is None or not self.set_observe.get_subscription_count():
-            self.note.emit("보내지 않았습니다: 심PC 실행기가 관찰 자세 변경을 받지 않습니다")
+            self.note.emit("보내지 않았습니다: 제어PC 실행기가 관찰 자세 변경을 받지 않습니다")
             return
         rid = new_id()
         self.setting = (rid, time.monotonic())
@@ -184,7 +184,7 @@ class RobotLink(QObject):
         if not self.can_move():
             return self._refuse()
         if not self.move_request.get_subscription_count():
-            self.note.emit("보내지 않았습니다: 심PC 실행기가 관절 이동을 받지 않습니다")
+            self.note.emit("보내지 않았습니다: 제어PC 실행기가 관절 이동을 받지 않습니다")
             return
         self._send(self.move_request, "move", joints=[round(float(j), 3) for j in target], speed=float(speed))
         self.note.emit("관찰 자세로 이동 중")
@@ -196,7 +196,7 @@ class RobotLink(QObject):
         if not self.can_move():
             return self._refuse()
         if not self.jog_command.get_subscription_count():
-            self.note.emit("보내지 않았습니다: 심PC 실행기가 조그를 받지 않습니다")
+            self.note.emit("보내지 않았습니다: 제어PC 실행기가 조그를 받지 않습니다")
             return
         rid = new_id()
         self.mine.append(rid)
@@ -248,7 +248,7 @@ class RobotLink(QObject):
         # 실행기는 id 와 상관없이, 쉬는 중이어도 로봇을 멈춘다
         self.halt.publish(String(data=json.dumps({"id": rid})))
         if not self.halt.get_subscription_count():
-            self.note.emit("경고: 정지를 받을 심PC 실행기가 없습니다. 로봇이 멈췄는지 영상으로 확인하세요")
+            self.note.emit("경고: 정지를 받을 제어PC 실행기가 없습니다. 로봇이 멈췄는지 영상으로 확인하세요")
         elif not quiet:
             self.note.emit("정지를 보냈습니다")
 
@@ -274,7 +274,7 @@ class RobotLink(QObject):
             return
         self.stopping = None
         if not s.get("ok"):
-            self.note.emit("경고: 심PC 가 정지를 처리하지 못했습니다. 로봇이 멈췄는지 영상으로 확인하세요")
+            self.note.emit("경고: 제어PC 가 정지를 처리하지 못했습니다. 로봇이 멈췄는지 영상으로 확인하세요")
         elif not self.quiet:
             self.note.emit("정지했습니다")
 
@@ -282,19 +282,19 @@ class RobotLink(QObject):
         jog, self.jogging = self.jogging, None
         self.ended = time.monotonic()
         if stage == "busy":
-            self.note.emit("심PC 가 다른 작업 중이라 조그를 거부했습니다")
+            self.note.emit("제어PC 가 다른 작업 중이라 조그를 거부했습니다")
         elif stage == "failed" and detail:
             self.note.emit(f"조그가 중단됐습니다: {detail}")
         elif not jog["released"]:
-            self.note.emit("조그가 심PC 쪽에서 끝났습니다 (한계에 닿았거나 신호가 끊김)")
+            self.note.emit("조그가 제어PC 쪽에서 끝났습니다 (한계에 닿았거나 신호가 끊김)")
 
     def _on_observe(self, data):
         s = json.loads(data)
         self.observe = [float(j) for j in s["joints"]]
         if self.setting and s.get("id") == self.setting[0]:
             self.setting = None
-            self.note.emit(f"심PC 가 관찰 자세를 바꾸지 않았습니다: {s['error']}" if s.get("error")
-                           else "관찰 자세를 바꿨습니다. 심PC 실행기도 이 자세를 씁니다")
+            self.note.emit(f"제어PC 가 관찰 자세를 바꾸지 않았습니다: {s['error']}" if s.get("error")
+                           else "관찰 자세를 바꿨습니다. 제어PC 실행기도 이 자세를 씁니다")
 
     def _on_status(self, data):
         s = json.loads(data)
@@ -305,7 +305,7 @@ class RobotLink(QObject):
             else:
                 self.run["accepted"] = True
                 if self.run["kind"] != "move":
-                    self.note.emit(f"심PC: {stage} {detail}")
+                    self.note.emit(f"제어PC: {stage} {detail}")
         elif self.jogging and rid == self.jogging["id"]:
             if stage in FINAL:
                 self._jog_ended(stage, detail)
@@ -322,7 +322,7 @@ class RobotLink(QObject):
         if kind != "move":
             return self.finished.emit(kind, stage, detail)
         text = {"done": "관찰 자세에 도착했습니다", "failed": "관찰 자세로 가지 못했습니다",
-                "busy": "심PC 가 다른 작업 중이라 거부했습니다"}.get(stage, "관찰 자세로 갔는지 알 수 없습니다")
+                "busy": "제어PC 가 다른 작업 중이라 거부했습니다"}.get(stage, "관찰 자세로 갔는지 알 수 없습니다")
         if stage == "failed" and detail == "stopped":
             text, detail = "관찰 자세로 가던 중 정지했습니다", ""
         self.note.emit(f"{text}: {detail}" if detail else text)
@@ -345,11 +345,11 @@ class RobotLink(QObject):
 
         if self.stopping and now - self.stopping[1] > REPLY_TIMEOUT:
             self.stopping = None
-            self.note.emit("경고: 정지에 심PC 응답이 없습니다. 로봇이 멈췄는지 영상으로 확인하세요")
+            self.note.emit("경고: 정지에 제어PC 응답이 없습니다. 로봇이 멈췄는지 영상으로 확인하세요")
 
         if self.setting and now - self.setting[1] > REPLY_TIMEOUT:
             self.setting = None
-            self.note.emit("관찰 자세 변경에 심PC 응답이 없습니다. 아래에 보이는 값이 지금 쓰는 자세입니다")
+            self.note.emit("관찰 자세 변경에 제어PC 응답이 없습니다. 아래에 보이는 값이 지금 쓰는 자세입니다")
 
         if self.run:
             waited = now - self.run["sent"]
@@ -375,4 +375,4 @@ class RobotLink(QObject):
             self.jogging = None
             self.ended = now
             self.stop(quiet=True)
-            self.note.emit("경고: 조그를 뗐는데 심PC 의 끝남 응답이 없어 정지를 보냈습니다")
+            self.note.emit("경고: 조그를 뗐는데 제어PC 의 끝남 응답이 없어 정지를 보냈습니다")

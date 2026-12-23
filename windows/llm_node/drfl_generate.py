@@ -2,7 +2,7 @@
 
 1. 함수 찾기: 허용한 함수의 한 줄 설명 목록을 보여 주고 필요한 함수 이름을 받는다.
 2. 코드 생성: 고른 함수의 매뉴얼 설명(drfl_manual)을 넣어 코드를 받는다. 설명이 더 필요하면 LLM 이 need("이름") 으로 청한다.
-3. drfl_check(허용한 문법과 함수만) → drfl_dry_run(빌드, 모의 실행, 규칙) → 심PC 용 so 빌드. 걸리면 오류를 돌려주며 다시 만든다.
+3. drfl_check(허용한 문법과 함수만) → drfl_dry_run(빌드, 모의 실행, 규칙) → 제어PC 용 so 빌드. 걸리면 오류를 돌려주며 다시 만든다.
 
 GUI(gui.py)와 터미널용 llm_node.py 가 이 생성기를 쓴다. 우리 함수(robot.movel)를 쓰는 예전 경로는 generate.py 이고, 예전 평가가 쓴다.
 여기서 만든 so 는 run_drfl 을 내보내므로 DRFL 전달을 넣은 실행기에서만 돈다. 생성만으로는 로봇이 움직이지 않는다.
@@ -167,7 +167,7 @@ SWAP_RULE = """
 
 
 class Unbuildable(Exception):
-    """심PC 용 so 가 빌드되지 않음"""
+    """제어PC 용 so 가 빌드되지 않음"""
 
 
 def chat(model: str, messages: list[dict]) -> dict:
@@ -232,7 +232,7 @@ def code_prompt(task: str, scene: dict, names: list) -> str:
 
 
 def build_so(code: str) -> str:
-    """심PC 로 보낼 so 를 generated/so_drfl/ 에 만들고 경로를 돌려준다.
+    """제어PC 로 보낼 so 를 generated/so_drfl/ 에 만들고 경로를 돌려준다.
     두산의 C 함수(_movel 등)는 so 에 정의하지 않고 남긴다. 읽어 들이는 프로그램이 채운다 (motion_drfl.h 의 약속 2)"""
     folder = HERE / "generated" / "so_drfl"
     folder.mkdir(parents=True, exist_ok=True)

@@ -103,7 +103,7 @@ def slots(scene: dict) -> dict:
 
 
 def expect(scene: dict) -> dict:
-    """심PC 실행기가 움직이기 직전에 견줄 칸의 상태."""
+    """제어PC 실행기가 움직이기 직전에 견줄 칸의 상태."""
     return {name: f["slots"] for name, f in scene["frames"].items()}
 
 

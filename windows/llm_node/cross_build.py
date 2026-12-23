@@ -1,7 +1,7 @@
-"""생성된 C++ 를 이 PC(Windows)에서 심PC(Linux x86-64)용 so 로 빌드한다.
+"""생성된 C++ 를 이 PC(Windows)에서 제어PC(Linux x86-64)용 so 로 빌드한다.
 
 Zig 의 C++ 컴파일러를 쓴다 (설치는 windows/README.md). C++ 기본 라이브러리는 so 안에 정적으로 들어가고,
-so 는 심PC 의 libc 만 쓴다. 이 PC 에서는 실행할 수 없으므로 동작 확인은 dry_run.py 가 따로 한다.
+so 는 제어PC 의 libc 만 쓴다. 이 PC 에서는 실행할 수 없으므로 동작 확인은 dry_run.py 가 따로 한다.
 
 사용: python cross_build.py x.cpp [x.so]
 """
@@ -16,7 +16,7 @@ ROOT = HERE.parents[1]
 INCLUDE = ROOT / "motion" / "include"
 CROSS = ROOT / "cross_ws"
 ZIG = CROSS / "zig-x86_64-windows-0.17.1" / "zig.exe"
-TARGET = "x86_64-linux-gnu.2.39"  # 심PC (Ubuntu 24.04) 의 glibc 버전
+TARGET = "x86_64-linux-gnu.2.39"  # 제어PC (Ubuntu 24.04) 의 glibc 버전
 TIMEOUT = 300                     # [s]. 설치 뒤 첫 빌드는 C++ 기본 라이브러리도 빌드한다
 
 

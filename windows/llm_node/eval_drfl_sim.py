@@ -1,13 +1,13 @@
-"""DRFL 경로의 4단계 평가: 생성한 so 를 심PC 실행기(가상 로봇)에서 실행하고, 끝난 뒤 카메라로 본 칸의 상태로 채점한다.
+"""DRFL 경로의 4단계 평가: 생성한 so 를 제어PC 실행기(가상 로봇)에서 실행하고, 끝난 뒤 카메라로 본 칸의 상태로 채점한다.
 
-심PC 에 시뮬레이션, 인식 Node, 실행기가 틀 장면으로 떠 있어야 한다. 가상 로봇이 아니면 시작하지 않는다.
-과제마다 시작 상태를 심PC 의 시험 Node(linux/motion_runner/tests/set_slots.py --listen)에 /test/set_slots 로 청해 만든다.
-코드는 모의 좌표(scene_frames.yaml)가 아니라 심PC 가 보낸 /motion/scene 으로 생성한다.
+심PC 에 시뮬레이션과 인식 Node, 제어PC 에 실행기가 틀 장면으로 떠 있어야 한다. 가상 로봇이 아니면 시작하지 않는다.
+과제마다 시작 상태를 제어PC 의 시험 Node(linux/motion_runner/tests/set_slots.py --listen)에 /test/set_slots 로 청해 만든다.
+코드는 모의 좌표(scene_frames.yaml)가 아니라 제어PC 가 보낸 /motion/scene 으로 생성한다.
 
 사용 (pixi_ws 에서): pixi run .\\ros2env.bat python ..\\windows\\llm_node\\eval_drfl_sim.py frames [--no-find] [과제 id ...]
                      pixi run .\\ros2env.bat python ..\\windows\\llm_node\\eval_drfl_sim.py new [--no-find] [과제 번호 ...]
                      pixi run .\\ros2env.bat python ..\\windows\\llm_node\\eval_drfl_sim.py cubes [--no-find] [과제 id ...]
-큐브 장면(cubes)은 심PC 가 큐브 장면으로 떠 있어야 한다. 과제마다 /motion/reset 으로 물체를 무작위 자리에 놓고,
+큐브 장면(cubes)은 심PC 와 제어PC 가 큐브 장면으로 떠 있어야 한다. 과제마다 /motion/reset 으로 물체를 무작위 자리에 놓고,
 끝난 뒤 옮기라고 한 큐브가 그 홀의 자리에 있는지(수평 20 mm 안)로 채점한다.
 결과: generated/eval_drfl_sim_<종류>_<시각>.json
 판정: correct       끝난 뒤의 칸이 과제의 end 와 같음 (거부 과제는 거부함)
@@ -66,7 +66,7 @@ class SimLink(Link):
         return False
 
     def set_state(self, text: str) -> tuple:
-        """심PC 의 시험 Node(tests/set_slots.py --listen)에 칸의 상태를 만들어 달라고 한다. (됐는지, 설명)"""
+        """제어PC 의 시험 Node(tests/set_slots.py --listen)에 칸의 상태를 만들어 달라고 한다. (됐는지, 설명)"""
         rid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         self.state.publish(String(data=json.dumps({"id": rid, "state": text})))
         end = time.monotonic() + 25  # 시험 Node 는 15초 안에 답한다
@@ -121,7 +121,7 @@ def make_state(link: SimLink, text: str) -> str:
     if not link.wait_idle():
         return f"실행기가 쉬는 중이 아님: {link.robot}"
     if not link.state.get_subscription_count():
-        return f"{STATE_TOPIC} 을 받는 Node 가 없음 (심PC 에서 tests/set_slots.py --listen)"
+        return f"{STATE_TOPIC} 을 받는 Node 가 없음 (제어PC 에서 tests/set_slots.py --listen)"
     ok, detail = link.set_state(text)
     if not ok and link.virtual() and link.observe:
         # 앞의 so 가 실패하면 팔이 그 자리에 남아 카메라가 테이블을 못 본다. 관찰 자세로 보낸 뒤 다시 한다
@@ -265,14 +265,14 @@ def main() -> int:
     rows = []
     try:
         if not link.wait_ready():
-            print("심PC 실행기가 보이지 않습니다.")
+            print("제어PC 실행기가 보이지 않습니다.")
             return 1
         link.spin(2)
         if not link.virtual():
             print(f"가상 로봇이 아니거나 연결되지 않았습니다: {link.robot}. 시작하지 않습니다.")
             return 1
         if frames.is_frames(link.scene) == (kind == "cubes"):
-            print("심PC 의 장면이 이 평가와 맞지 않습니다 (cubes 는 큐브 장면, 나머지는 틀 장면).")
+            print("제어PC 의 장면이 이 평가와 맞지 않습니다 (cubes 는 큐브 장면, 나머지는 틀 장면).")
             return 1
         print(f"가상 로봇 {link.robot}, 지금 상태 "
               f"{positions(link.scene) if kind == 'cubes' else state_text(link.scene)}", flush=True)

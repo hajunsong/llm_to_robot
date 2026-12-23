@@ -1,4 +1,4 @@
-"""GUI 의 로봇 명령(robot_link.py)을 가짜 실행기로 확인한다. 심PC 와 로봇은 쓰지 않는다.
+"""GUI 의 로봇 명령(robot_link.py)을 가짜 실행기로 확인한다. 제어PC 와 로봇은 쓰지 않는다.
 
 실제 실행기에 명령이 가지 않도록 이 PC 안에서만, 다른 ROS 도메인으로 돈다.
 사용: pixi run .\\ros2env.bat python ..\\windows\\llm_node\\test_robot_link.py   (pixi_ws 에서)
@@ -165,7 +165,7 @@ def main():
     wait(lambda: False, 0.3)
     wait(lambda: False, 1.0, tick=False)   # 화면이 멈춘 것처럼
     check("화면 멈춤: 실행기가 신호 끊김으로 멈춤", fake.jog_end[-1][1] == "timeout", str(fake.jog_end[-1]))
-    check("화면 멈춤: 조그가 끝난 것을 알림", wait(lambda: link.jogging is None, 1.0) and noted("심PC 쪽에서 끝났습니다", n), str(notes[n:]))
+    check("화면 멈춤: 조그가 끝난 것을 알림", wait(lambda: link.jogging is None, 1.0) and noted("제어PC 쪽에서 끝났습니다", n), str(notes[n:]))
 
     # 5. 정지: 쉬는 중에도 보내고 회신을 받는다
     n, before = len(notes), len(fake.stops)
@@ -174,7 +174,7 @@ def main():
     fake.reply_stop = False
     n = len(notes)
     link.stop()
-    check("정지: 회신이 없으면 경고", wait(lambda: noted("정지에 심PC 응답이 없습니다", n), 5.0), str(notes[n:]))
+    check("정지: 회신이 없으면 경고", wait(lambda: noted("정지에 제어PC 응답이 없습니다", n), 5.0), str(notes[n:]))
     fake.reply_stop = True
 
     # 6. 실행기가 명령을 처리하지 못하면 막는다

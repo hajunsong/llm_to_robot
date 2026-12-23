@@ -1,7 +1,7 @@
 """가상 로봇에서 DRFL 코드를 실행하는 동안 관절값(/dsr01/joint_states, 100 Hz)을 기록하고 손끝 궤적으로 바꿔 본다.
 
 새 함수 과제 3 ("세 점을 멈추지 않고 부드러운 곡선으로 지나가")이 가운데 점을 실제로 지나는지, 가는 도중 손끝이 얼마나
-내려가고 기울어지는지를 확인하려고 만들었다. 심PC 가 틀 장면으로 떠 있어야 한다 (eval_drfl_sim.py 와 같은 조건).
+내려가고 기울어지는지를 확인하려고 만들었다. 심PC 와 제어PC 가 틀 장면으로 떠 있어야 한다 (eval_drfl_sim.py 와 같은 조건).
 
 사용 (pixi_ws 에서): pixi run .\\ros2env.bat python ..\\windows\\llm_node\\trace_drfl_sim.py [과제 번호=3] [--moveb] [--code 파일.cpp]
   --moveb  LLM 이 쓴 코드 뒤에, 같은 세 점을 moveb(반경 30 mm)로 지나는 손으로 쓴 코드도 실행해 비교한다
@@ -151,7 +151,7 @@ def main() -> int:
     targets = []
     try:
         if not link.wait_ready():
-            print("심PC 실행기가 보이지 않습니다.")
+            print("제어PC 실행기가 보이지 않습니다.")
             return 1
         link.spin(2)
         if not link.virtual():

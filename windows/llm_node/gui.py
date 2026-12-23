@@ -1,6 +1,6 @@
 """명령 입력, 생성된 코드, 로봇·그리퍼 상태, 카메라 영상을 한 창에 보여 준다.
 
-코드는 DRFL 생성기(drfl_generate.py)가 만든다: 두산 DRFL 함수를 그대로 쓴 C++ 이고, 심PC 실행기가 규칙을 확인하며 실행한다.
+코드는 DRFL 생성기(drfl_generate.py)가 만든다: 두산 DRFL 함수를 그대로 쓴 C++ 이고, 제어PC 실행기가 규칙을 확인하며 실행한다.
 
 코드 만들기는 로봇을 움직이지 않는다. 로봇은 "로봇 실행", 조그, "관찰 자세로 이동" 을 누를 때만 움직인다 (robot_link.py).
 
@@ -19,6 +19,7 @@ from pathlib import Path
 os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(Path(sys.prefix) / "Library" / "plugins" / "platforms")
 
 import numpy as np
+import wired  # noqa: F401  ROS2 를 유선 주소에 묶음. rclpy 보다 먼저
 import rclpy
 from PyQt5.QtCore import QByteArray, QEvent, QRectF, QSettings, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QImage, QPainter
@@ -252,7 +253,7 @@ class Window(QWidget):
         self.receiver = receiver
         self.started = None
         self.result = None        # 마지막으로 만든 코드
-        self.live_scene = False   # 심PC 의 물체 목록으로 만든 코드인지
+        self.live_scene = False   # 제어PC 의 물체 목록으로 만든 코드인지
         self.link = RobotLink(receiver.node)
         self.setWindowTitle("LLM to Robot")
         self.resize(1400, 900)
@@ -279,7 +280,7 @@ class Window(QWidget):
         self.robot_note = QLabel()
         grid.addWidget(self.robot_note, 6, 0, 1, 3)
         self.observe = QPushButton("관찰 자세로 지정")
-        self.observe.setToolTip("지금 로봇의 자세를 심PC 실행기의 관찰 자세로 저장합니다")
+        self.observe.setToolTip("지금 로봇의 자세를 제어PC 실행기의 관찰 자세로 저장합니다")
         self.observe.setEnabled(False)
         self.observe.clicked.connect(self.link.change_observe)
         self.observe_note = QLabel()
@@ -308,7 +309,7 @@ class Window(QWidget):
         self.make = QPushButton("코드 만들기")
         self.run = QPushButton("로봇 실행")
         self.run.setEnabled(False)
-        self.run.setToolTip("아래 코드를 심PC 로 보내 로봇을 움직입니다")
+        self.run.setToolTip("아래 코드를 제어PC 로 보내 로봇을 움직입니다")
         self.run.clicked.connect(self.execute)
         self.reset = QPushButton("리셋")
         self.reset.setToolTip("장면의 물체를 무작위 위치로 옮깁니다. 로봇은 그리퍼를 열고 관찰 자세로 갑니다")
@@ -325,7 +326,7 @@ class Window(QWidget):
         self.halt.pressed.connect(self.stop_robot)  # 떼는 순간이 아니라 누르는 순간에
         self.robot_command = QLabel()  # 로봇 명령의 진행 상황
         self.robot_command.setWordWrap(True)
-        self.link_note = QLabel()      # 심PC 연결 상태
+        self.link_note = QLabel()      # 제어PC 연결 상태
         self.link.note.connect(self.robot_command.setText)
         self.link.finished.connect(self.executed)
         for w in (self.task, self.make, self.run, self.reset, self.halt):
@@ -453,7 +454,7 @@ class Window(QWidget):
             self.state.setText(f"코드 생성됨, so 빌드 통과 ({seconds:.0f}초). {checked}. 저장: generated/{r['file']}.cpp")
             self.result = r
             if not self.live_scene:
-                self.state.setText(self.state.text() + " 심PC 의 물체 목록 없이 만들어 실행할 수 없습니다.")
+                self.state.setText(self.state.text() + " 제어PC 의 물체 목록 없이 만들어 실행할 수 없습니다.")
             self.code.setPlainText(r["code"])
             lines += ["", *(step_text(s) for s in r["steps"])]
             if r["notes"]:
@@ -478,10 +479,10 @@ class Window(QWidget):
     def executed(self, kind, stage, detail):
         if kind == "reset":
             text = {"done": "물체를 다시 배치했습니다", "failed": "물체 배치가 중단됐습니다",
-                    "busy": "심PC 가 다른 작업 중이라 거부했습니다"}.get(stage, "결과를 알 수 없습니다")
+                    "busy": "제어PC 가 다른 작업 중이라 거부했습니다"}.get(stage, "결과를 알 수 없습니다")
             self.robot_command.setText(f"{text}: {detail}" if detail else text)
             return
-        text = {"done": "실행을 마쳤습니다", "failed": "실행이 중단됐습니다", "busy": "심PC 가 다른 코드를 실행 중이라 거부했습니다"}.get(stage, "결과를 알 수 없습니다")
+        text = {"done": "실행을 마쳤습니다", "failed": "실행이 중단됐습니다", "busy": "제어PC 가 다른 코드를 실행 중이라 거부했습니다"}.get(stage, "결과를 알 수 없습니다")
         self.robot_command.setText(f"{text}: {detail}" if detail else text)
 
     # ---- 상태 표시 ----
@@ -509,7 +510,7 @@ class Window(QWidget):
         pose, scene = self.link.observe, self.link.scene
         self.observe.setEnabled(idle and pose is not None)
         self.go_observe.setEnabled(idle and pose is not None)
-        self.observe_note.setText("관찰 자세: " + (", ".join(f"{d:.1f}" for d in pose) if pose else "심PC 에서 받지 못함")
+        self.observe_note.setText("관찰 자세: " + (", ".join(f"{d:.1f}" for d in pose) if pose else "제어PC 에서 받지 못함")
                                   + "\n" + (frames.describe(scene) if scene and frames.is_frames(scene) else
                                             "찾은 물체: " + (", ".join([*scene["objects"], *scene["places"]]) if scene else "-")))
         self.task.setPlaceholderText("예: 빨간 큐브를 집어서 파란 구멍에 넣어줘" if scene and not frames.is_frames(scene)

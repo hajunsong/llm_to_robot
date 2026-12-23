@@ -6,6 +6,7 @@ import time
 
 import cv2
 import numpy as np
+import wired  # noqa: F401  ROS2 를 유선 주소에 묶음. rclpy 보다 먼저
 import rclpy
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
