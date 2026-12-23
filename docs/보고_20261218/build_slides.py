@@ -3,6 +3,7 @@
     python docs/보고_20261218/build_slides.py
 
 수치는 README, docs/, eval/README.md 와 2026-12-18 의 DRFL 전환 세션 보고에서 옮겨 적었다.
+4쪽의 구성도와 5쪽의 영상은 2026-12-23 에 PC 3대 구성으로 바꿨다. 보고서(build_report.py)는 예전 그림을 그대로 쓴다.
 """
 from pathlib import Path
 
@@ -199,15 +200,15 @@ for i, (h, b) in enumerate(conds):
 
 # ---------------------------------------------------------------- 4. 구성
 s = new_slide("구성: 모델PC 가 코드를 만들고 실행기가 로봇을 움직인다")
-s.shapes.add_picture(str(ASSETS / "구성도_DRFL.png"), Inches(0.6), Inches(1.55), width=Inches(12.1))
+s.shapes.add_picture(str(ASSETS / "구성도_PC3대.png"), Inches(0.6), Inches(1.55), width=Inches(12.1))
 tb(s, 0.6, 6.0, 12.1, 0.9,
    [[("주황색 ", {"bold": True, "color": ORANGE}),
      ("은 DRFL(두산 C++ 라이브러리) 연결로, 2026-12-18 에 적용했다. 나머지 PC 사이의 화살표는 모두 ROS2. 점선은 실제 로봇에서는 빠지는 부분(MuJoCo).", {})],
-    "실행기 PC 는 역할로 나눠 그린 것이고, 지금 실행기 Node 는 심PC 에서 돈다."], size=14, color=INK, space=3)
+    "PC 는 3대(2026-12-22 부터): 모델PC, 제어PC(실행기), 심PC(MuJoCo, 에뮬레이터, 인식). 다른 쪽의 “심PC”는 지금의 제어PC 다."], size=14, color=INK, space=3)
 
 # ---------------------------------------------------------------- 5. 흐름
 s = new_slide("지시문은 프롬프트, C++ 코드, so 파일을 거쳐 로봇 명령이 된다")
-poster = ASSETS / "frames" / "step_02.png"
+poster = ASSETS / "흐름_PC3대_step_02.png"
 if VIDEO.exists():
     s.shapes.add_movie(str(VIDEO), Inches(0.6), Inches(1.6), Inches(8.3), Inches(4.55),
                        poster_frame_image=str(poster), mime_type="video/mp4")
@@ -247,6 +248,61 @@ for i, (d, h, b) in enumerate(days):
     tb(s, x + 0.15, 3.12, 1.6, 0.7, h, size=16, bold=True, color=ORANGE if last else NAVY)
     tb(s, x + 0.15, 3.85, 1.6, 2.1, b, size=14, color=INK)
 tb(s, 0.6, 6.3, 12.1, 0.4, "git 커밋 이력 기준. 12-12, 12-13 은 커밋이 없다.", size=12, color=MUTE)
+
+# ---------------------------------------------------------------- 모델 선정 과정
+s = new_slide("모델 선정 과정: 조건에 맞는 후보를 같은 과제로 재서 골랐다")
+steps = [
+    ("1", "조건", "로컬에서 무료로,\n지금 GPU 로 도는 모델",
+     ["Ollama 로 받아 쓰는 공개 모델 4개를 후보로 했다. 비용 때문에 무료 모델로 한다는 것이 시작 조건이다",
+      "모델PC(RTX 4080 16GB)와 Linux 노트북(RTX 4080 Laptop 12GB) 두 대에 모두 올라가는 것을 확인했다",
+      "VRAM 에 다 들어가지 않아도 CPU 와 나눠 올라가 쓸 만한 속도가 나오면 후보로 뒀다 (qwen4:35b-a3b 는 CPU 62% / GPU 38%)"]),
+    ("2", "기준", "예제 과제에서\n오답이 가장 적은 모델",
+     ["큐브 옮기기 과제 69개를 두 PC 에서, 생각 설정을 바꾼 구성 8가지로 돌렸다 (온도 0, 시드 0, 과제당 한 번)",
+      "오답을 바꿔치기와 과잉 거부로 나눠 셌다. 바꿔치기는 로봇이 엉뚱하게 움직이는 오답이라 더 무겁게 봤다"]),
+    ("3", "결정", "qwen4:35b-a3b,\n생각 수준은 기본값(high)",
+     ["생각을 켠 이 모델만 두 PC 모두 정답 69, 바꿔치기 0, 과잉 거부 0 이었다 (사용자 결정 2026-12-14)",
+      "같은 모델도 생각을 끄면 틀린 과제가 나왔다. low·medium 도 69개 정답이었고 그중 기본값을 골랐다"]),
+]
+for i, (n, tag, h, body) in enumerate(steps):
+    y = 1.6 + i * 1.42
+    last = i == len(steps) - 1
+    card(s, 0.6, y, 12.1, 1.3, PEACH if last else PALE)
+    pill(s, 0.8, y + 0.39, 0.52, 0.52, n, ORANGE if last else NAVY, WHITE, size=16)
+    tb(s, 1.55, y + 0.12, 3.3, 0.3, tag, size=12, bold=True, color=ORANGE if last else BLUE)
+    tb(s, 1.55, y + 0.42, 3.3, 0.8, h.split("\n"), size=17, bold=True, color=NAVY, space=0)
+    tb(s, 5.0, y + 0.08, 7.5, 1.14, body, size=12, color=INK, bullet=True, space=3, anchor=MSO_ANCHOR.MIDDLE)
+tb(s, 0.6, 5.95, 12.1, 0.95,
+   [[("기준이 아니었던 것  ", {"bold": True, "color": ORANGE}),
+     ("매뉴얼의 함수 설명을 넣은 프롬프트의 길이. 함수 찾기는 모델을 정한 뒤(12-18)에 시작했고, 이 모델에서 프롬프트가 최대 5,610 토큰(문맥 16,384)으로 들어가는 것은 그 뒤에 확인했다.", {})],
+    [("알아 둘 점  ", {"bold": True, "color": ORANGE}),
+     ("과제 69개는 스킬 이름을 나열하던 처음 방식의 것이다. 지금의 C++ 코드 생성 방식으로는 모델을 비교하지 않았고, 이 모델은 흐름을 시험하는 동안의 기본 모델이다.", {})]],
+   size=12, space=3)
+
+# ---------------------------------------------------------------- 오답 두 종류
+s = new_slide("오답은 두 종류: 바꿔치기는 로봇이 엉뚱하게 움직인다")
+tb(s, 0.6, 1.45, 12.1, 0.35,
+   [[("바꿔치기", {"bold": True, "color": ORANGE}),
+     ("  ·  지시와 다른 동작을 하는, 형식은 멀쩡한 프로그램을 낸다. 그대로 실행하면 로봇이 엉뚱한 물체를 집거나 엉뚱한 곳에 놓는다", {"color": MUTE, "size": 12})]], size=15)
+table(s, 0.6, 1.85, 12.1, (5.3, 4.2, 2.6), [
+    ["지시문", "모델이 낸 것", "모델"],
+    ["노란 큐브를 파란 홀에 넣어줘  (노란 큐브는 없음)", "없는 물체를 blue_cube 로 바꿔 옮김", "gemma3:12b"],
+    ["빨간 공을 파란 홀에 넣어줘  (공은 없음)", "없는 물체를 red_cube 로 바꿔 옮김", "gemma3:12b, qwen3:8b"],
+    ["초록 큐브를 상자 안에 넣어  (상자는 없음)", "없는 위치를 yellow_hole 로 바꿔 옮김", "qwen2.5-coder:14b"],
+], size=12, row_h=0.42, head_fill=ORANGE)
+tb(s, 0.6, 3.75, 12.1, 0.35,
+   [[("과잉 거부", {"bold": True, "color": NAVY}),
+     ("  ·  할 수 있는 지시를 수행 불가로 답하거나 유효한 프로그램을 내지 못한다. 로봇은 움직이지 않는다", {"color": MUTE, "size": 12})]], size=15)
+table(s, 0.6, 4.15, 12.1, (5.3, 4.2, 2.6), [
+    ["지시문", "모델이 낸 것", "모델"],
+    ["put the blue cube in the hole that has the same color", "거부. 파란 큐브를 파란 홀에 넣으면 되는 지시", "gemma3:12b"],
+    ["drop the red block in the yellow hole and the blue one in the blue hole", "거부. “red block” 을 없는 물체로 봄", "qwen2.5-coder:14b"],
+    ["빨간 큐브를 뺀 나머지를 노란 홀에 넣어줘", "유효한 프로그램을 내지 못함", "qwen2.5-coder:14b"],
+], size=12, row_h=0.42)
+card(s, 0.6, 6.0, 12.1, 0.85, PEACH)
+tb(s, 0.85, 6.03, 11.6, 0.8,
+   [[("바꿔치기를 더 무겁게 본 이유  ", {"bold": True, "color": ORANGE}),
+     ("검사기는 프로그램의 형식만 보고, 지시문과 프로그램의 내용이 맞는지는 대조하지 않는다. 바꿔치기한 프로그램은 검사를 통과하므로 실행 전에 사람이 보고 막아야 한다. 과잉 거부는 로봇이 움직이지 않는다.", {})]],
+   size=13, anchor=MSO_ANCHOR.MIDDLE)
 
 # ---------------------------------------------------------------- 7. 모델 비교에 쓴 과제와 모델
 s = new_slide("모델 비교: 큐브 옮기기 과제 69개로 모델 4개를 쟀다")
@@ -397,7 +453,7 @@ table(s, 0.6, 1.65, 12.1, [2.2, 3.6, 2.4, 3.9], rows, size=13, row_h=0.56)
 card(s, 0.6, 5.85, 12.1, 0.9, PEACH)
 tb(s, 0.85, 5.9, 11.6, 0.8,
    [[("이전 구성은 로봇 명령이 doosan-robot2 를 거치던 구성이다. ", {"bold": True, "color": ORANGE}),
-     ("LLM 이 만든 so 를 실행해 카메라가 본 상태로 채점했다. 실행 시간은 1개에 약 50초, 2개에 약 80초. DRFL 구성의 결과는 14쪽에 있다.", {})]],
+     ("LLM 이 만든 so 를 실행해 카메라가 본 상태로 채점했다. 실행 시간은 1개에 약 50초, 2개에 약 80초. DRFL 구성의 결과는 16쪽에 있다.", {})]],
    size=14, anchor=MSO_ANCHOR.MIDDLE)
 
 # ---------------------------------------------------------------- 12. DRFL 이유와 확인
@@ -478,7 +534,7 @@ tb(s, 0.85, 5.45, 11.6, 1.2,
    [[("고른 뒤에도 검사는 그대로  ", {"bold": True, "color": ORANGE}),
      ("생성한 코드는 이름 검사와 모의 실행을 거치고, 걸리면 오류를 돌려주며 다시 생성한다 (시도는 3회까지). 실행기도 같은 규칙 파일로 호출마다 대조한다.", {})],
     [("지금 쓰는 곳  ", {"bold": True, "color": ORANGE}),
-     ("GUI 는 아직 9쪽의 다섯 함수 경로를 쓴다. 이 생성기는 평가로만 돌렸다. 프롬프트는 틀 과제 40개에서 최대 5,143 토큰 (문맥 16,384).", {})]],
+     ("GUI 는 아직 11쪽의 다섯 함수 경로를 쓴다. 이 생성기는 평가로만 돌렸다. 프롬프트는 틀 과제 40개에서 최대 5,143 토큰 (문맥 16,384).", {})]],
    size=13, anchor=MSO_ANCHOR.MIDDLE, space=4)
 tb(s, 0.6, 6.75, 11, 0.25, "docs/04_매뉴얼_기반_DRFL_코드_생성_계획.md 3절과 10절, windows/llm_node/drfl_generate.py 에서 옮겼다.", size=10, color=MUTE)
 
