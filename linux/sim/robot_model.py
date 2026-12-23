@@ -340,6 +340,12 @@ def build_frames_scene(bundle: dict, robot_xml: Path, gripper_models: Path, outp
                                   "fromto": _fmt([pole[0], pole[1], 0, pole[0], pole[1], back[2]])})
     ET.SubElement(world, "geom", {"class": "stand", "type": "cylinder", "size": "0.09 0.006",
                                   "pos": _fmt([pole[0], pole[1], 0.006])})
+    # 전체 뷰 카메라 (GUI 의 첫 화면). 본의 자리는 두산 장면에 맞춘 것이라, scene.overview 가 있으면 옮긴다
+    if "overview" in scene:
+        view = scene["overview"]
+        camera = world.find("camera[@name='overview']")
+        camera.set("pos", _fmt([v / 1000 for v in view["position"]]))
+        camera.set("xyaxes", _fmt(list(view["right"]) + [-v for v in view["down"]]))
     output_dir.mkdir(parents=True, exist_ok=True)
     out = output_dir / f"scene_frames_{robot_xml.stem}.xml"
     ET.ElementTree(root).write(out, encoding="utf-8", xml_declaration=True)
