@@ -31,6 +31,8 @@
 
 실행기는 두산 C++ 라이브러리 DRFL 로 에뮬레이터에 직접 연결해 로봇을 움직이고 관절값을 읽습니다(2026-12-18 적용, [계획과 시험 결과](docs/03_DRFL_전환_계획.md)). PC 를 나눈 뒤에는 실행기를 시작할 때 `--drfl-host` 에 심PC 의 주소를 주고, 실제 로봇에서는 같은 자리에 로봇 컨트롤러의 주소가 옵니다.
 
+로봇을 FAIRINO 로 바꿔 보며 로봇에 매인 것을 묶음 하나로 모으는 작업은 브랜치 `fr10` 에서 합니다([계획](docs/05_로봇_묶음과_FAIRINO_적용.md), 2026-12-23 시작).
+
 ### 띄우는 순서
 
 아래 순서로 띄웁니다. 명령은 Linux 두 대가 [linux/README.md](linux/README.md), 모델PC 가 [windows/README.md](windows/README.md#gui-와-llm-node) 에 있습니다. 심PC 를 처음 설치하는 방법도 [linux/README.md](linux/README.md#설치) 에 있습니다.
