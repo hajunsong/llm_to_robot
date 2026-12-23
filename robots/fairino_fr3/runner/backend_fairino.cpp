@@ -14,6 +14,7 @@
 
 #include <robot.h>  // FAIRINO SDK
 #include <sensor_msgs/msg/joint_state.hpp>
+#include <std_msgs/msg/float64_multi_array.hpp>
 
 using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
@@ -40,17 +41,46 @@ FrInfo load_fr_info(const std::string& robot_yaml) {
         for (int i = 0; i < 2; ++i) info.x[i] = l["x"][i].as<double>(), info.y[i] = l["y"][i].as<double>(), info.z[i] = l["z"][i].as<double>();
         info.travel_z = l["travel_z"].as<double>();
     }
+    if (y["tool_offset"]) info.tool_offset = y["tool_offset"].as<std::array<double, 6>>();
+    if (y["observe"]) info.observe = y["observe"].as<std::array<double, 6>>();
+    if (y["home"]) info.home = y["home"].as<std::array<double, 6>>();
+    if (const YAML::Node g = y["sim"]["gripper"]) {
+        info.gripper.command = g["command"].as<std::string>();
+        info.gripper.joint = g["joint"].as<std::string>();
+        info.gripper.open = g["open"].as<double>();
+        info.gripper.close = g["close"].as<double>();
+        info.gripper.timeout = g["timeout"].as<double>();
+    }
     const size_t slash = robot_yaml.find_last_of('/');
     info.rules = (slash == std::string::npos ? std::string(".") : robot_yaml.substr(0, slash)) + "/rules.yaml";
+    if (const YAML::Node l = YAML::LoadFile(info.rules)["limits"]["lift_speed"]) info.lift_speed = l.as<double>();
     if (!(info.global >= 1 && info.global <= 100)) throw std::runtime_error(robot_yaml + ": speed.global 은 1~100");
     return info;
+}
+
+std::string fr_tool_mismatch(void* robot, const FrInfo& info) {
+    FRRobot& sdk = *static_cast<FRRobot*>(robot);
+    int id = -1;
+    DescPose off{};
+    if (sdk.GetActualTCPNum(0, &id) != 0 || sdk.GetTCPOffset(0, &off) != 0) return "제어기의 공구 좌표를 읽지 못함";
+    const double got[6] = {off.tran.x, off.tran.y, off.tran.z, off.rpy.rx, off.rpy.ry, off.rpy.rz};
+    bool same = id == info.tool;
+    for (int i = 0; i < 6; ++i) same = same && std::abs(got[i] - info.tool_offset[i]) < 0.05;
+    if (same) return "";
+    char why[300];
+    std::snprintf(why, sizeof why, "제어기의 공구 좌표가 robot.yaml 과 다름: 제어기 %d번 [%g %g %g %g %g %g], robot.yaml %d번 [%g %g %g %g %g %g]", id,
+                  got[0], got[1], got[2], got[3], got[4], got[5], info.tool, info.tool_offset[0], info.tool_offset[1], info.tool_offset[2],
+                  info.tool_offset[3], info.tool_offset[4], info.tool_offset[5]);
+    return why;
 }
 
 namespace {
 
 constexpr double kAngleTolerance = 1;  // 도착 판정 [deg]. 두산 연결과 같은 값
 constexpr double kFollowed = 0.05;     // MuJoCo 팔이 다 왔다고 보는 차이 [deg]. 두산 연결과 같은 값
-constexpr double kLiftSpeed = 100;     // 곧게 올릴 때의 속도 [mm/s]
+constexpr double kFingerStill = 0.002;  // 그리퍼 관절이 이보다 적게 바뀌면 그대로인 것으로 본다 [rad]
+constexpr auto kFingerStart = 500ms;    // 명령 뒤 움직이기 시작할 때까지 주는 틈
+constexpr auto kFingerSettle = 500ms;   // 이만큼 그대로면 멈춘 것
 constexpr auto kJointPeriod = 10ms;    // 관절값을 내는 주기 (100 Hz)
 // 바로 돌아오는 이동을 보낸 뒤 상태가 "움직이는 중" 으로 바뀌기까지 약 10 ms 가 걸린다. 이만큼 기다려도
 // 바뀌지 않으면 움직일 거리가 없던 명령으로 본다
@@ -88,20 +118,28 @@ public:
             throw std::runtime_error("자동 모드, 사용 설정, 전역 속도를 맞추지 못함");
         }
         sdk_->ResetAllError();
+        // 생성 코드와 limits 는 손끝 기준이다. 제어기의 공구 좌표가 다르면 모든 좌표가 어긋난다
+        if (const std::string why = fr_tool_mismatch(sdk_, info); !why.empty()) {
+            close();
+            throw std::runtime_error(why + " (가상 제어기라면 fr_set_tool 로 맞춘다)");
+        }
         joint_pub_ = node_->create_publisher<sensor_msgs::msg::JointState>("/" + info.ns + "/joint_states", 10);
         publisher_ = std::thread([this] { publish_joints(); });
-        if (info.follow) {
-            // MuJoCo 가 내는 관절값. 이름으로 찾아 robot.yaml 의 joints 순서로 둔다 (그리퍼 관절이 섞여 온다)
+        // MuJoCo 가 내는 관절값. 이름으로 찾아 robot.yaml 의 joints 순서로 둔다 (그리퍼 관절이 섞여 온다)
+        if (info.follow || !info.gripper.command.empty())
             mujoco_joints_ = node_->create_subscription<sensor_msgs::msg::JointState>(
                 "/" + info.ns + "/mj/joint_states", rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::JointState& m) {
                     int found = 0;
-                    for (size_t k = 0; k < m.name.size() && k < m.position.size(); ++k)
+                    for (size_t k = 0; k < m.name.size() && k < m.position.size(); ++k) {
                         for (int i = 0; i < 6; ++i)
                             if (m.name[k] == info_.joints[i]) actual_[i] = m.position[k] * 180 / M_PI, ++found;
+                        if (m.name[k] == info_.gripper.joint) finger_ = m.position[k], ++finger_count_;
+                    }
                     if (found == 6) ++actual_count_;
                 });
-            std::printf("FAIRINO 이동이 끝나면 MuJoCo 팔(/%s/mj/joint_states)이 따라왔는지도 봄\n", info.ns.c_str());
-        }
+        if (info.follow) std::printf("FAIRINO 이동이 끝나면 MuJoCo 팔(/%s/mj/joint_states)이 따라왔는지도 봄\n", info.ns.c_str());
+        if (!info.gripper.command.empty())
+            grip_ = node_->create_publisher<std_msgs::msg::Float64MultiArray>("/" + info.ns + "/mj/" + info.gripper.command + "/commands", 10);
     }
 
     ~FairinoBackend() override {
@@ -141,11 +179,41 @@ public:
             return 1;
         }
         p[2] += dz;
-        return movel(p, kLiftSpeed, 0, ok);
+        return movel(p, info_.lift_speed, 0, ok);
     }
 
-    // 그리퍼는 MuJoCo 쪽에 있다
-    int gripper(int, const KeepGoing&) override { return later("gripper"); }
+    // 그리퍼는 MuJoCo 쪽에만 있다 (가상 제어기에는 없다). 명령을 내고 손가락 관절이 멈출 때까지 기다린다.
+    // 기다리는 시간을 정해 두지 않는 까닭: 물체를 잡으면 일찍 멈추고, 걸리는 시간이 모델마다 다르다
+    int gripper(int close, const KeepGoing& ok) override {
+        const FrInfo::Gripper& g = info_.gripper;
+        if (!grip_) {
+            error = "robot.yaml 에 sim.gripper 가 없음";
+            return 1;
+        }
+        std_msgs::msg::Float64MultiArray msg;
+        msg.data = {close ? g.close : g.open};
+        grip_->publish(msg);
+        const auto start = Clock::now();
+        auto still = start;
+        const long seen = finger_count_;
+        double last = finger_;
+        for (;;) {
+            rclcpp::spin_some(node_);
+            const auto now = Clock::now();
+            if (std::abs(finger_ - last) > kFingerStill) last = finger_, still = now;
+            // 명령이 닿아 움직이기 시작할 틈을 준 뒤, 한동안 그대로면 끝난 것이다
+            if (finger_count_ != seen && now - start > kFingerStart && now - still > kFingerSettle) return 0;
+            if (now - start > std::chrono::duration<double>(g.timeout)) {
+                error = finger_count_ == seen ? "MuJoCo 의 그리퍼 관절값을 받지 못함" : "그리퍼가 멈추지 않음";
+                return 1;
+            }
+            if (!ok()) {
+                error = "멈춤";
+                return 1;
+            }
+            std::this_thread::sleep_for(10ms);
+        }
+    }
 
     bool tip(double* xyz) override {
         ROBOT_STATE_PKG s{};
@@ -367,6 +435,9 @@ private:
     rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr mujoco_joints_;
     double actual_[6] = {};   // MuJoCo 팔의 관절값 [deg]. 받는 것도 읽는 것도 motion_poll 을 부르는 스레드
     long actual_count_ = 0;
+    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr grip_;
+    double finger_ = 0;       // MuJoCo 의 그리퍼 관절값 [rad]
+    long finger_count_ = 0;
     std::thread publisher_;
     std::atomic<bool> quit_{false};
 };

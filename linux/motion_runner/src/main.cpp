@@ -547,6 +547,7 @@ int main(int argc, char** argv) try {
     if (robot_mode.rfind("fairino", 0) == 0) {
         g_fairino = load_fr_info(option(argc, argv, "--robot-yaml", bundle / "robot.yaml"));
         check_fr_rules(*g_fairino);
+        if (g_fairino->observe) cfg.observe = *g_fairino->observe;  // runner.yaml 의 값은 두산의 자세다
         ns = g_fairino->ns;
     }
 #endif
@@ -566,13 +567,15 @@ int main(int argc, char** argv) try {
     if (scene_mode != "cubes" && scene_mode != "frames" && scene_mode != "fixed")
         throw std::runtime_error("--scene 은 cubes, frames, fixed 가운데 하나");
     const bool use_frames = scene_mode == "frames", use_camera = scene_mode != "fixed";
+    // GUI 에서 바꾼 관찰 자세를 저장하는 파일은 로봇마다 따로 둔다 (두산의 자세를 다른 로봇이 읽지 않게)
+    const std::string observe_tag = robot_mode == "drfl" || robot_mode == "fake" ? "" : "_" + robot_mode;
     if (use_frames) load_frames(cfg, option(argc, argv, "--frames", shared / "frames.yaml"), runner_yaml);
     CameraScene cubes(cfg);
     FrameScene frames(cfg);
     SceneTracker& camera = use_frames ? static_cast<SceneTracker&>(frames) : cubes;
     RosLink link(node, cfg, scene_mode == "cubes" ? &cubes : nullptr, use_frames ? &frames : nullptr,
                  option(argc, argv, "--observe-file",
-                        g_exe_dir.parent_path() / (use_frames ? "config/observe_joints_frames.json" : "config/observe_joints.json")));
+                        g_exe_dir.parent_path() / ("config/observe_joints" + std::string(use_frames ? "_frames" : "") + observe_tag + ".json")));
     g_link = &link;
     link.attach_robot(robot.get());
     {

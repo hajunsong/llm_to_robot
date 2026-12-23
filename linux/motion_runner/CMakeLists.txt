@@ -83,5 +83,12 @@ if(rclcpp_FOUND AND dsr_common2_FOUND)
     target_sources(motion_runner PRIVATE ${FR_BUNDLE}/backend_fairino.cpp ${FR_BUNDLE}/fr_pass.cpp)
     target_link_libraries(motion_runner ${FR_LIB})  # 자식에는 걸지 않는다
     set_target_properties(motion_runner PROPERTIES BUILD_RPATH ${FAIRINO_SDK}/libfairino/LinuxBuild/bin)
+    # 가상 제어기의 공구 좌표를 robot.yaml 값으로 맞추는 준비 프로그램
+    add_executable(fr_set_tool ${FR_BUNDLE}/set_tool.cpp ${FR_BUNDLE}/backend_fairino.cpp)
+    target_include_directories(fr_set_tool SYSTEM PRIVATE ${FR_INCLUDE})
+    target_include_directories(fr_set_tool PRIVATE ${FR_BUNDLE} src)
+    ament_target_dependencies(fr_set_tool rclcpp std_msgs sensor_msgs)
+    target_link_libraries(fr_set_tool yaml-cpp ${FR_LIB})
+    set_target_properties(fr_set_tool PROPERTIES BUILD_RPATH ${FAIRINO_SDK}/libfairino/LinuxBuild/bin)
   endif()
 endif()
