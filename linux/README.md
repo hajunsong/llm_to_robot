@@ -155,6 +155,9 @@ motion_runner/build/motion_runner --robot drfl --drfl-host <SIM_PC_IP> --drfl-po
 
 지시문은 모델PC 의 GUI 나 LLM Node 에서 넣습니다([../windows/README.md](../windows/README.md)). 토픽과 제한은 [motion_runner/README.md](motion_runner/README.md)에 있습니다.
 
+## 측정과 녹화 도구
+세 PC 구성의 전송량·토픽 주기를 재는 스크립트와 화면을 녹화하는 스크립트는 [tools/](tools/README.md)에 있습니다.
+
 ## 모델 비교
 과제, 채점 스크립트, 결과는 저장소 최상위의 공용 폴더 [eval/](../eval/)에 있습니다.
 

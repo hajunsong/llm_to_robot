@@ -1,3 +1,4 @@
 generated/
 sim/out/
 MUJOCO_LOG.TXT
+tools/three_pc/*.so
