@@ -49,7 +49,7 @@ public:
         double p[4] = {0, 0, 0, 0};
         if (api_->locate(api_->ctx, name, p) != 0) throw std::runtime_error(std::string("찾을 수 없음: ") + name);
         pose->tran.x = p[0], pose->tran.y = p[1], pose->tran.z = p[2];
-        // 아래를 보는 자세. 시뮬레이터에서 재기 전의 값이다 (docs/05 의 남은 것). 잰 뒤 robot.yaml 의 down 과 맞춘다
+        // 아래를 보는 자세 (robot.yaml 의 down, 2026-12-23 에 시뮬레이터에서 확인). yaw 의 부호를 두산과 맞추는 것은 재기 전
         pose->rpy.rx = 180, pose->rpy.ry = 0, pose->rpy.rz = p[3];
     }
 
