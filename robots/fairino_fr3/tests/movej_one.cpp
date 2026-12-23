@@ -9,6 +9,7 @@ void motion(FRRobot& robot, Gripper& gripper, Cam& cam) {
     joint.jPos[0] += 10;
     ExaxisPos axis{};
     DescPose offset{};
-    // tool 0, user 0, 속도 20 %, 가속 100 %, 배율 100 %, blendT -1 (끝날 때까지 기다림), 오프셋 없음
-    robot.MoveJ(&joint, 0, 0, 20, 100, 100, &axis, -1, 0, &offset);
+    // tool 1 (robot.yaml 의 tool, 손끝 기준), user 0, 속도 20 %, 가속 100 %, 배율 100 %,
+    // blendT -1 (끝날 때까지 기다림), 오프셋 없음
+    robot.MoveJ(&joint, 1, 0, 20, 100, 100, &axis, -1, 0, &offset);
 }

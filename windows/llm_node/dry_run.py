@@ -80,14 +80,15 @@ def nearest(pos, table, tol=10.0):
     return None
 
 
-def check_yaw(n, yaw, place, name):
+def check_yaw(n, yaw, place, name, angles="a, b, c"):
     if abs(yaw - place[3]) > 1:
-        raise MotionError(f"step {n}: the gripper is not turned like {name}; pass on a, b, c of cam.locate(\"{name}\")")
+        raise MotionError(f"step {n}: the gripper is not turned like {name}; pass on {angles} of cam.locate(\"{name}\")")
 
 
-def analyze(steps, scene) -> list[tuple[str, str]]:
+def analyze(steps, scene, angles="a, b, c") -> list[tuple[str, str]]:
     """제한을 확인하고, 집어서 놓은 (물체, 위치) 쌍을 돌려준다. 제한을 벗어나면 MotionError.
-    틀 장면에서는 쌍이 (꺼낸 칸, 넣은 칸) 이고, 칸이 비고 차는 것을 따라가며 확인한다."""
+    틀 장면에서는 쌍이 (꺼낸 칸, 넣은 칸) 이고, 칸이 비고 차는 것을 따라가며 확인한다.
+    angles 는 오류 문구에 쓰는 자세 세 값의 이름이다 (로봇 묶음 경로는 그 로봇의 이름을 준다)."""
     framed, places = frames.is_frames(scene), scene["places"]
     # 지금 집을 수 있는 것. 틀 장면에서는 물체가 든 칸
     things = {s: places[s] for s, thing in frames.slots(scene).items() if thing} if framed else scene["objects"]
@@ -136,7 +137,7 @@ def analyze(steps, scene) -> list[tuple[str, str]]:
                 if not holding:
                     raise MotionError(f"step {n}: the gripper closes where there is no object")
                 if framed:
-                    check_yaw(n, yaw, places[holding], holding)
+                    check_yaw(n, yaw, places[holding], holding, angles)
                     del things[holding]
                 closed = True
             elif s[1] == "0" and closed:
@@ -144,7 +145,7 @@ def analyze(steps, scene) -> list[tuple[str, str]]:
                 if not place:
                     raise MotionError(f"step {n}: {holding} is released where there is no place")
                 if framed:
-                    check_yaw(n, yaw, places[place], place)
+                    check_yaw(n, yaw, places[place], place, angles)
                     things[place] = places[place]
                 pairs.append((holding, place))
                 closed, holding = False, None

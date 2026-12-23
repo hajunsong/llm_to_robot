@@ -13,6 +13,7 @@ sdk_tag: v2.4.2-robot4.0.2
 limits:
   linear_speed: 250        # mm/s. 속도 인자 % 로는 robot.yaml 의 speed 로 바꾼다 (전역 100 % 에서 25 %)
   joint_speed: 60          # deg/s (전역 100 % 에서 33.3 %)
+  lift_speed: 100          # mm/s. 실행기가 낮은 데서 먼저 올릴 때(lift_if_low)의 속도
   tilt_max: 1              # 손끝 축이 수직 아래에서 벗어나도 되는 각도 [deg] (gripper_down)
   yaw: [-90, 90]           # 수직축 둘레의 회전각 범위 [deg] (gripper_down)
 

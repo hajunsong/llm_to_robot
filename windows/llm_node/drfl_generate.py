@@ -16,8 +16,6 @@ import os
 import re
 import subprocess
 import sys
-import time
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -28,7 +26,10 @@ import drfl_manual
 import frames
 from cpp_check import CheckError, UnknownNameError
 from dry_run import BuildError, MotionError
-from generate import DEFAULT_MODEL, OLLAMA_URL, load_scene
+from gen_common import CUBE_RULES, NUM_CTX, SWAP_RULE, chat  # noqa: F401  로봇과 무관한 부분 (묶음 경로와 같이 쓴다)
+from gen_common import EXAMPLE_CUBES, EXAMPLE_FRAMES, frames_state, names_state
+from gen_common import task_rules as _task_rules
+from generate import DEFAULT_MODEL, OLLAMA_URL, load_scene  # noqa: F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "motion"))
 import drfl_header  # noqa: E402
@@ -37,7 +38,6 @@ HERE = Path(__file__).resolve().parent
 MAX_ATTEMPTS = 3
 MAX_CHOSEN = 4
 ALWAYS = ["movej", "movel"]  # 홈으로 가는 이동과 기본 이동. 설명을 언제나 넣는다
-NUM_CTX = 16384              # 함수 설명이 길어 generate.py 의 8192 로는 생각과 답이 들어갈 자리가 모자란다
 
 SELECT_PROMPT = """You choose robot API functions for a task. The robot is a 6-axis arm with a parallel gripper over a table.
 These are always available and need not be chosen: movej (joint move), movel (straight move of the fingertip),
@@ -153,33 +153,9 @@ void motion(CDRFLEx& drfl, Gripper& gripper, Cam& cam) {{
 
 {refusal}"""
 
-CUBE_RULES = """- The task may be in any language. Match each description to the listed name with the same meaning ("빨간 큐브" and "red block" are red_cube, "파란 구멍" is blue_hole).
-  Colors do not have to match, and several objects can go to the same place. The gripper holds one object at a time.
-- If the task itself offers alternatives ("A or B", "A 또는 B", "A나 B"), use the first alternative that is listed and ignore the others.
-  If none of them is listed, it cannot be done.
-- If the task needs an object or place that is not listed, or cannot be done with this API, do not substitute anything."""
-
-
-# 사용자 결정 2026-12-21: 바꾸기 지시는 같은 프롬프트로도 맞는 답, 물체가 제자리로 돌아오는 답, 실패가 섞여 나왔고,
-# 틀린 답이 검사와 모의 실행을 통과해 그대로 실행됐다 (docs/04 의 11절)
-SWAP_RULE = """
-- Exchanging objects between two frames or two slots ("swap", "서로 바꿔", "맞바꿔") cannot be done."""
-
 
 class Unbuildable(Exception):
     """제어PC 용 so 가 빌드되지 않음"""
-
-
-def chat(model: str, messages: list[dict]) -> dict:
-    """content (답), tokens (프롬프트 토큰 수), out_tokens (생각을 포함한 출력 토큰 수), seconds"""
-    body = json.dumps({"model": model, "messages": messages, "stream": False,
-                       "options": {"seed": 0, "temperature": 0, "num_ctx": NUM_CTX}}).encode()
-    req = urllib.request.Request(OLLAMA_URL, data=body, headers={"Content-Type": "application/json"})
-    t0 = time.time()
-    with urllib.request.urlopen(req, timeout=900) as r:
-        reply = json.loads(r.read())
-    return {"content": reply["message"]["content"], "tokens": reply.get("prompt_eval_count"),
-            "out_tokens": reply.get("eval_count"), "seconds": round(time.time() - t0, 1)}
 
 
 def select(task: str, model: str) -> dict:
@@ -196,37 +172,18 @@ def select(task: str, model: str) -> dict:
     return {**r, "chosen": chosen}
 
 
-def _task_rules() -> str:
-    """틀 장면의 지시문 해석 규칙. frames.py 의 프롬프트에서 그대로 가져와 두 경로가 같은 규칙을 쓴다"""
-    text = frames.PROMPT
-    start = text.index("Rules for understanding the task:\n") + len("Rules for understanding the task:\n")
-    return text[start:text.index("- When it cannot be done")].rstrip() + SWAP_RULE
-
-
 def code_prompt(task: str, scene: dict, names: list) -> str:
     details = "\n\n".join(drfl_manual.card(n)["text"] for n in names)
     others = drfl_manual.catalog(drfl_dry_run.allowed() - set(names))
     common = dict(details=details, enums=drfl_manual.enum_text(details), others=others, task=task)
     if frames.is_frames(scene):
-        full = frames.prompt(task, scene)  # 상태 줄은 frames.py 가 만든 것을 그대로 쓴다
-        state = full[full.index("Current state:"):full.index("\nTask: ")]
-        example = EXAMPLE.format(
-            intro='Example state:\nA (blue): left = empty, right = white object\nB (red): left = empty, right = blue object\n'
-                  'Example task: "A -> B"', what="the slots", a="A_right", b="B_left", words1="A -> B",
-            note1="pick up the only object of A, in the right slot", n2=1, words2="A -> B",
-            note2="release it in the left slot of B, the only empty one",
-            refusal='Example task with the same state: "red A -> B"\ncannot_do("frame A is blue, not red")')
+        example = EXAMPLE.format(**EXAMPLE_FRAMES)
         return CODE_PROMPT.format(
             **common, things="slots", task_rules=_task_rules().replace("{{", "{").replace("}}", "}"), example=example,
-            state=state.replace("Slot names for cam.locate", "Names for cam.locate"),
+            state=frames_state(task, scene),  # 상태 줄은 frames.py 가 만든 것을 그대로 쓴다
             scene_intro="On the table are frames. Each frame has two slots, left and right, and a slot holds at most "
                         "one object (a cylinder).\nFrames can be rotated, so a of a located pose is not always 0.")
-    example = EXAMPLE.format(
-        intro='Example task: "put the green cube into the yellow hole"', what="the cube and the hole", a="green_cube",
-        b="yellow_hole", words1="put the green cube", note1="pick up the green cube", n2=2,
-        words2="into the yellow hole", note2="carry it over the yellow hole and release it",
-        refusal='Example task: "put the orange cube into the yellow hole"\ncannot_do("there is no orange cube")')
-    state = (f"Names for cam.locate:\nobjects: {', '.join(scene['objects'])}\nplaces: {', '.join(scene['places'])}\n")
+    example, state = EXAMPLE.format(**EXAMPLE_CUBES), names_state(scene)
     return CODE_PROMPT.format(**common, things="objects or places", task_rules=CUBE_RULES, example=example, state=state,
                               scene_intro="On the table are objects and places to put them.")
 
