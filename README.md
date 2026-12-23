@@ -52,7 +52,7 @@
 세 PC 의 ROS2(Fast DDS)를 유선 주소에만 묶고, 서로의 주소를 직접 적어 둡니다. 본보기는 [windows/fastdds_wired.example.xml](windows/fastdds_wired.example.xml), [linux/fastdds_wired.example.xml](linux/fastdds_wired.example.xml) 이고, 주소를 채운 파일은 저장소에 올리지 않습니다.
 
 - 환경 변수 `FASTRTPS_DEFAULT_PROFILES_FILE` 에 설정 파일의 경로를 줍니다. **이름이 `FASTRTPS_` 로 시작해야 합니다.** Jazzy 의 Fast DDS 2.14 는 `FASTDDS_DEFAULT_PROFILES_FILE` 을 읽지 않고 오류도 내지 않습니다.
-- ROS2 를 쓰는 프로그램은 모두 이 설정으로 띄웁니다. 시험 스크립트와 `ros2` 명령도 같습니다(`ros2` 명령은 `--no-daemon`). 모델PC 의 `llm_node` 스크립트는 `windows/fastdds_wired.xml` 이 있으면 스스로 씁니다.
+- ROS2 를 쓰는 프로그램은 모두 이 설정으로 띄웁니다. 시험 스크립트와 `ros2` 명령도 같습니다(`ros2 node list` 처럼 `--no-daemon` 을 받는 명령은 그 옵션으로). 모델PC 의 `llm_node` 스크립트는 `windows/fastdds_wired.xml` 이 있으면 스스로 씁니다.
 - 묶지 않은 PC 가 하나라도 있으면 전체가 느려집니다. 그 PC 가 무선이나 다른 망의 주소도 알려서, 심PC 가 같은 영상을 그 주소로도 보내기 때문입니다.
 - 주소를 직접 적지 않으면(`initialPeersList`) 모델PC 가 붙어 있는 동안 제어PC 에서 새로 띄운 프로그램이 심PC 의 Node 를 찾지 못했습니다. 먼저 떠 있던 프로그램은 정상이었고, 원인은 가리지 못했습니다.
 
@@ -72,7 +72,8 @@
 
 - 모델PC 의 GUI 가 받는 카메라 영상은 4.1~4.4 Hz, 관절 상태는 96~100 Hz 였습니다(6분 동안 끊김 없음).
 - 위 값은 인식 Node 를 제어PC 에 두고 잰 것입니다. 이때 A → B 옮기기(2개)는 79.2~79.4초였고, GUI 로 보낸 "A -> B" 도 리셋부터 실행까지 끝났습니다.
-- 인식 Node 를 심PC 에 둔 경우는 2026-12-22 에 쟀고 옮기기가 79.1초였습니다. 그때는 주소를 직접 적기 전이었고 제어PC 가 묶이지 않았을 수 있습니다. 지금 설정으로 인식 Node 를 심PC 에 두고 다시 잰 값은 아직 없습니다.
+- 그 뒤 인식 Node 를 심PC 로 옮긴 지금 구성에서도 같았습니다. 제어PC 에서 보낸 A → B 옮기기는 79.1초에 끝났고 리셋도 통과했으며, GUI 로 보낸 "A -> B" 도 리셋부터 실행까지 끝났습니다. 인식 결과는 10.0 Hz, 관절 상태는 100 Hz 로 제어PC 에 들어왔습니다.
+- 인식 Node 가 심PC 에 있으면 영상이 심PC 안에서만 돌아, 다른 PC 가 영상을 받지 않는 동안 심PC 의 유선 송신은 0.23 MB/s 였습니다(인식 Node 가 제어PC 에 있을 때는 약 54 MB/s).
 
 여기까지 오는 동안의 초안은 [docs/구성도_초안/](docs/구성도_초안/) 에 있습니다. LLM 이 스킬 이름만 나열하던 처음 방식은 `linux/llm`, `linux/robot` 에 남아 있고 모델 비교([eval/](eval/))에 씁니다.
 

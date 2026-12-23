@@ -88,7 +88,7 @@ export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/ros2_ws/fastdds_wired.xml
 ss -ulnp | grep ':74'      # 프로그램을 띄운 뒤: 유선 주소, 127.0.0.1, 239.255.0.1 만 나오면 묶인 것. 0.0.0.0 이면 안 묶인 것
 ```
 - 변수 이름은 `FASTRTPS_` 로 시작해야 합니다. `FASTDDS_DEFAULT_PROFILES_FILE` 은 오류 없이 무시됩니다.
-- 시험 스크립트와 `ros2` 명령도 같은 변수를 준 셸에서 띄웁니다. `ros2` 명령은 `--no-daemon` 으로 씁니다(데몬은 처음 뜬 셸의 설정으로 남습니다).
+- 시험 스크립트와 `ros2` 명령도 같은 변수를 준 셸에서 띄웁니다. `ros2 node list`, `ros2 topic list` 처럼 `--no-daemon` 을 받는 명령은 그 옵션으로 씁니다(데몬은 처음 뜬 셸의 설정으로 남습니다). `ros2 topic hz` 는 그 옵션을 받지 않습니다.
 - 묶지 않은 Node 가 하나라도 영상을 구독하면 심PC 가 무선으로도 같은 양을 보내, 인식 결과가 0~1.7 Hz 로 떨어졌습니다.
 
 ## 실행
@@ -127,8 +127,8 @@ motion_runner/build/motion_runner --robot drfl --drfl-host <SIM_PC_IP> --drfl-po
 확인할 때 쓰는 명령입니다(제어PC, `motion_runner` 폴더, 같은 환경 변수를 준 셸).
 ```bash
 python3 tests/frames_test.py 1 0                      # 리셋 1번. "PASS 리셋 1: done" 이면 통과
-ros2 topic hz /dsr01/mj/joint_states --no-daemon      # 약 98 Hz
-ros2 topic hz /perception/frames --no-daemon          # 약 10 Hz
+ros2 topic hz /dsr01/mj/joint_states                 # 약 98 Hz
+ros2 topic hz /perception/frames                     # 약 10 Hz
 ```
 
 ### 한 PC 에서 모두 띄울 때
