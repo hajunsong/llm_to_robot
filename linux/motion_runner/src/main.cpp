@@ -547,7 +547,6 @@ int main(int argc, char** argv) try {
     if (robot_mode.rfind("fairino", 0) == 0) {
         g_fairino = load_fr_info(option(argc, argv, "--robot-yaml", bundle / "robot.yaml"));
         check_fr_rules(*g_fairino);
-        if (g_fairino->observe) cfg.observe = *g_fairino->observe;  // runner.yaml 의 값은 두산의 자세다
         ns = g_fairino->ns;
     }
 #endif
@@ -570,6 +569,9 @@ int main(int argc, char** argv) try {
     // GUI 에서 바꾼 관찰 자세를 저장하는 파일은 로봇마다 따로 둔다 (두산의 자세를 다른 로봇이 읽지 않게)
     const std::string observe_tag = robot_mode == "drfl" || robot_mode == "fake" ? "" : "_" + robot_mode;
     if (use_frames) load_frames(cfg, option(argc, argv, "--frames", shared / "frames.yaml"), runner_yaml);
+#ifdef WITH_FAIRINO
+    if (g_fairino) apply_fr_config(*g_fairino, cfg);  // 두산의 값(팔 치수, 범위, 자세, 카메라, 틀)을 묶음의 값으로
+#endif
     CameraScene cubes(cfg);
     FrameScene frames(cfg);
     SceneTracker& camera = use_frames ? static_cast<SceneTracker&>(frames) : cubes;

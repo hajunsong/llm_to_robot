@@ -2,6 +2,8 @@
 // 2026-12-23 SimMachine v4.0.2 (FR3 V6.0) 에서 잰 것에 맞춰 만들었다 (docs/05 의 3절).
 #include "backend_fairino.h"
 
+#include "config.h"
+
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
@@ -14,6 +16,7 @@
 
 #include <robot.h>  // FAIRINO SDK
 #include <sensor_msgs/msg/joint_state.hpp>
+#include <mujoco_ros2_control_msgs/srv/set_free_joint_state.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 
 using namespace std::chrono_literals;
@@ -41,6 +44,30 @@ FrInfo load_fr_info(const std::string& robot_yaml) {
         for (int i = 0; i < 2; ++i) info.x[i] = l["x"][i].as<double>(), info.y[i] = l["y"][i].as<double>(), info.z[i] = l["z"][i].as<double>();
         info.travel_z = l["travel_z"].as<double>();
     }
+    const YAML::Node chain = y["chain"];
+    info.chain = {chain["d1"].as<double>(), chain["a2"].as<double>(), chain["a3"].as<double>(),
+                  chain["d4"].as<double>(), chain["d5"].as<double>(), chain["d6"].as<double>()};
+    const YAML::Node cam = y["sim"]["camera"];
+    info.camera_position = cam["position"].as<std::array<double, 3>>();
+    info.camera_right = cam["right"].as<std::array<double, 3>>();
+    info.camera_down = cam["down"].as<std::array<double, 3>>();
+    if (const YAML::Node sc = y["scene"]) {
+        FrInfo::Scene s;
+        s.frames = sc["frames"].as<std::vector<std::string>>();
+        s.table_top = sc["table"]["top"].as<double>();
+        s.fixed_position = sc["fixed_camera"]["position"].as<std::array<double, 3>>();
+        s.fixed_right = sc["fixed_camera"]["right"].as<std::array<double, 3>>();
+        s.fixed_down = sc["fixed_camera"]["down"].as<std::array<double, 3>>();
+        for (int i = 0; i < 2; ++i) {
+            s.table_x[i] = sc["table"]["x"][i].as<double>();
+            s.table_y[i] = sc["table"]["y"][i].as<double>();
+            s.reset_x[i] = sc["reset"]["x"][i].as<double>();
+            s.reset_y[i] = sc["reset"]["y"][i].as<double>();
+            s.reset_yaw[i] = sc["reset"]["yaw"][i].as<double>();
+        }
+        s.reset_gap = sc["reset"]["gap"].as<double>();
+        info.scene = s;
+    }
     if (y["tool_offset"]) info.tool_offset = y["tool_offset"].as<std::array<double, 6>>();
     if (y["observe"]) info.observe = y["observe"].as<std::array<double, 6>>();
     if (y["home"]) info.home = y["home"].as<std::array<double, 6>>();
@@ -56,6 +83,84 @@ FrInfo load_fr_info(const std::string& robot_yaml) {
     if (const YAML::Node l = YAML::LoadFile(info.rules)["limits"]["lift_speed"]) info.lift_speed = l.as<double>();
     if (!(info.global >= 1 && info.global <= 100)) throw std::runtime_error(robot_yaml + ": speed.global 은 1~100");
     return info;
+}
+
+namespace {
+using Mat3 = std::array<std::array<double, 3>, 3>;
+Mat3 times(const Mat3& a, const Mat3& b) {
+    Mat3 c{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            for (int k = 0; k < 3; ++k) c[i][j] += a[i][k] * b[k][j];
+    return c;
+}
+Mat3 rot_z(double a) { return {{{std::cos(a), -std::sin(a), 0}, {std::sin(a), std::cos(a), 0}, {0, 0, 1}}}; }
+const Mat3 kRotX90 = {{{1, 0, 0}, {0, 0, -1}, {0, 1, 0}}};  // x 축 둘레로 +90도
+
+// 관절 각도 [rad] → 팔꿈치(forearm_link), 손목(wrist2_link)의 자리와 손목의 방향. 좌표계는 frcobot_ros2 의
+// fairino3_v6.urdf 와 같다 (MuJoCo 모델도 그 URDF 로 만든다). 2026-12-23 에 가상 제어기의 GetForwardKin 과 맞는 것을 확인
+ArmPose fr_arm_pose(const std::array<double, 6>& chain, const std::array<double, 6>& q) {
+    const double d1 = chain[0], a2 = chain[1], a3 = chain[2], d4 = chain[3];
+    Mat3 r = rot_z(q[0]);
+    std::array<double, 3> p{};
+    const auto move = [&](double x, double y, double z) {
+        for (int i = 0; i < 3; ++i) p[i] += r[i][0] * x + r[i][1] * y + r[i][2] * z;
+    };
+    move(0, 0, d1);
+    r = times(times(r, kRotX90), rot_z(q[1]));
+    move(-a2, 0, 0);
+    r = times(r, rot_z(q[2]));
+    ArmPose out{};
+    out.elbow = p;
+    move(-a3, 0, 0);
+    r = times(r, rot_z(q[3]));
+    move(0, 0, d4);
+    r = times(times(r, kRotX90), rot_z(q[4]));
+    out.wrist = p;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) out.rot[i][j] = r[i][j];
+    return out;
+}
+}  // namespace
+
+void apply_fr_config(const FrInfo& info, Config& cfg) {
+    const auto chain = info.chain;
+    cfg.arm.pose = [chain](const std::array<double, 6>& rad) { return fr_arm_pose(chain, rad); };
+    for (int i = 0; i < 6; ++i) cfg.arm.joint_names[i] = info.joints[i];
+    cfg.arm.lower = info.lower, cfg.arm.upper = info.upper;
+    // wrist2_link 기준: 6번 관절의 축은 (0, y, d5) 를 지나는 +y 방향이고 플랜지 면은 y = d6, 손끝은 그 앞
+    cfg.arm.tip = {0, chain[5] + info.tool_offset[2], chain[4]};
+    cfg.arm.camera_right = info.camera_right, cfg.arm.camera_down = info.camera_down;
+    const auto& x = info.camera_right, & y = info.camera_down;
+    cfg.arm.camera_front = {x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]};
+    cfg.camera_in_link5 = info.camera_position;
+    cfg.joint_topic = "/" + info.ns + "/mj/joint_states";
+    cfg.tcp_offset_z = info.tool_offset[2];
+    if (info.has_limits) {
+        cfg.limits.x = {info.x[0], info.x[1]}, cfg.limits.y = {info.y[0], info.y[1]}, cfg.limits.z = {info.z[0], info.z[1]};
+        cfg.limits.travel_z = info.travel_z;
+    }
+    if (info.home) cfg.home = *info.home;
+    if (info.observe) cfg.observe = *info.observe;
+    if (!info.scene) {
+        if (cfg.frames) throw std::runtime_error("robot.yaml 에 scene 이 없어 틀 장면을 쓸 수 없음");
+        return;
+    }
+    const FrInfo::Scene& s = *info.scene;
+    cfg.fixed_pos = s.fixed_position, cfg.fixed_x = s.fixed_right, cfg.fixed_y = s.fixed_down;
+    cfg.reset.table_z = s.table_top;
+    cfg.reset.table_x = {s.table_x[0], s.table_x[1]}, cfg.reset.table_y = {s.table_y[0], s.table_y[1]};
+    if (!cfg.frames) return;
+    FramesConfig& f = *cfg.frames;
+    // 이 장면에 놓인 틀만 쓴다 (frames.yaml 에는 다른 장면의 틀도 있다)
+    for (auto it = f.frames.begin(); it != f.frames.end();)
+        it = std::find(s.frames.begin(), s.frames.end(), it->first) == s.frames.end() ? f.frames.erase(it) : std::next(it);
+    if (f.frames.size() != s.frames.size()) throw std::runtime_error("robot.yaml 의 scene.frames 에 frames.yaml 에 없는 틀이 있음");
+    f.fixed_pos = s.fixed_position, f.fixed_x = s.fixed_right, f.fixed_y = s.fixed_down;
+    f.reset.x = {s.reset_x[0], s.reset_x[1]}, f.reset.y = {s.reset_y[0], s.reset_y[1]}, f.reset.yaw = {s.reset_yaw[0], s.reset_yaw[1]};
+    f.reset.gap = s.reset_gap;
+    f.reset.object_z += s.table_top - f.reset.frame_z;  // 테이블 윗면이 달라진 만큼
+    f.reset.frame_z = s.table_top;
 }
 
 std::string fr_tool_mismatch(void* robot, const FrInfo& info) {
@@ -138,6 +243,7 @@ public:
                     if (found == 6) ++actual_count_;
                 });
         if (info.follow) std::printf("FAIRINO 이동이 끝나면 MuJoCo 팔(/%s/mj/joint_states)이 따라왔는지도 봄\n", info.ns.c_str());
+        place_ = node_->create_client<PlaceObjects>("/" + info.ns + "/mj/mujoco_ros2_control_node/set_free_joint_state");
         if (!info.gripper.command.empty())
             grip_ = node_->create_publisher<std_msgs::msg::Float64MultiArray>("/" + info.ns + "/mj/" + info.gripper.command + "/commands", 10);
     }
@@ -213,6 +319,35 @@ public:
             }
             std::this_thread::sleep_for(10ms);
         }
+    }
+
+    // 시뮬레이션의 물체를 옮긴다 (리셋). 두산 연결과 같은 서비스이고 이름공간만 다르다
+    bool place_objects(const std::map<std::string, std::array<double, 4>>& objects) override {
+        auto req = std::make_shared<PlaceObjects::Request>();
+        for (const auto& [name, p] : objects) {
+            mujoco_ros2_control_msgs::msg::FreeJointState s;  // 속도는 0 (기본값)
+            s.name = name;
+            s.pose.header.frame_id = "world";  // 월드 원점 = 로봇 베이스
+            s.pose.pose.position.x = p[0] / 1000;
+            s.pose.pose.position.y = p[1] / 1000;
+            s.pose.pose.position.z = p[2] / 1000;
+            s.pose.pose.orientation.z = std::sin(p[3] * M_PI / 360);
+            s.pose.pose.orientation.w = std::cos(p[3] * M_PI / 360);
+            req->free_joints.push_back(s);
+        }
+        // 응답이 사라지는 일이 있어 다시 보낸다. 여러 번 보내도 결과는 같다
+        for (int i = 0; i < 2; ++i) {
+            if (place_->wait_for_service(10s)) {
+                auto future = place_->async_send_request(req);
+                if (rclcpp::spin_until_future_complete(node_, future, 5s) == rclcpp::FutureReturnCode::SUCCESS) {
+                    if (future.get()->success) return true;
+                    error = future.get()->message;
+                    continue;
+                }
+            }
+            error = "물체를 옮기는 서비스가 응답하지 않음";
+        }
+        return false;
     }
 
     bool tip(double* xyz) override {
@@ -435,6 +570,8 @@ private:
     rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr mujoco_joints_;
     double actual_[6] = {};   // MuJoCo 팔의 관절값 [deg]. 받는 것도 읽는 것도 motion_poll 을 부르는 스레드
     long actual_count_ = 0;
+    using PlaceObjects = mujoco_ros2_control_msgs::srv::SetFreeJointState;
+    rclcpp::Client<PlaceObjects>::SharedPtr place_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr grip_;
     double finger_ = 0;       // MuJoCo 의 그리퍼 관절값 [rad]
     long finger_count_ = 0;

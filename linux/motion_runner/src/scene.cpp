@@ -75,17 +75,16 @@ ArmPose arm_pose(const std::array<double, 6>& rad) {
 
 std::string check_joint_path(const Config& cfg, const std::array<double, 6>& from, const std::array<double, 6>& deg,
                              const std::string& from_name) {
-    constexpr double limit[6] = {360, 360, 160, 360, 360, 360};  // M1013 관절 한계 [deg]
-    constexpr double kFlange = 121;                              // link_5 → 플랜지 [mm]
     for (int i = 0; i < 6; ++i)
-        if (!(std::abs(deg[i]) <= limit[i])) return "관절 " + std::to_string(i + 1) + " 이 한계 ±" +
-                                                    std::to_string(int(limit[i])) + " deg 밖";
+        if (!(deg[i] >= cfg.arm.lower[i] && deg[i] <= cfg.arm.upper[i]))
+            return "관절 " + std::to_string(i + 1) + " 이 한계 " + std::to_string(int(cfg.arm.lower[i])) + "~" +
+                   std::to_string(int(cfg.arm.upper[i])) + " deg 밖";
     const double min_z = cfg.limits.travel_z;
     for (int step = 0; step <= 100; ++step) {
         std::array<double, 6> rad;
         for (int i = 0; i < 6; ++i) rad[i] = (from[i] + (deg[i] - from[i]) * step / 100) * M_PI / 180;
-        const ArmPose arm = arm_pose(rad);
-        const std::pair<const char*, double> heights[] = {{"손끝", arm.at({0, -(kFlange + cfg.tcp_offset_z), 0})[2]},
+        const ArmPose arm = cfg.arm.pose(rad);
+        const std::pair<const char*, double> heights[] = {{"손끝", arm.at(cfg.arm.tip)[2]},
                                                           {"카메라", arm.at(cfg.camera_in_link5)[2]},
                                                           {"손목", arm.wrist[2]},
                                                           {"팔꿈치", arm.elbow[2]}};
@@ -145,11 +144,14 @@ std::array<double, 3> CameraPose::at(const std::array<double, 3>& v) const {
 }
 
 CameraPose wrist_camera_pose(const Config& cfg, const std::array<double, 6>& rad) {
-    const ArmPose arm = arm_pose(rad);
+    const ArmPose arm = cfg.arm.pose(rad);
     CameraPose out;
     out.pos = arm.at(cfg.camera_in_link5);
-    // link_5 → 광학 좌표계: 영상 오른쪽(x) = -z, 아래(y) = +x, 앞(z) = -y
-    const Mat optical = {{0, 1, 0}, {0, 0, -1}, {-1, 0, 0}};
+    // 손목 몸체 → 광학 좌표계. 세 열이 영상의 오른쪽, 아래, 앞
+    const ArmModel& a = cfg.arm;
+    const Mat optical = {{a.camera_right[0], a.camera_down[0], a.camera_front[0]},
+                         {a.camera_right[1], a.camera_down[1], a.camera_front[1]},
+                         {a.camera_right[2], a.camera_down[2], a.camera_front[2]}};
     multiply(arm.rot, optical, out.rot);
     return out;
 }

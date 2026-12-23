@@ -28,6 +28,18 @@ struct FrInfo {
     // 공구 좌표 tool 번의 값 [mm, deg]. 제어기에 든 값이 이것과 다르면 실행기가 시작하지 않는다 (fr_set_tool 로 넣는다)
     std::array<double, 6> tool_offset{};
     std::optional<std::array<double, 6>> observe, home;  // 관찰·홈 자세 [deg]
+    std::array<double, 6> chain{};       // d1, a2, a3, d4, d5, d6 [mm]
+    // 손목 카메라: 붙은 몸체(wrist2_link) 기준의 자리 [mm] 와 영상의 오른쪽·아래 방향
+    std::array<double, 3> camera_position{}, camera_right{}, camera_down{};
+    // 장면 (robot.yaml 의 scene). 틀 장면(--scene frames)에서 쓴다
+    struct Scene {
+        std::vector<std::string> frames;                    // 쓸 틀의 이름
+        double table_x[2] = {}, table_y[2] = {};            // 테이블의 범위 [mm]
+        double table_top = 0;                               // 테이블 윗면의 높이 [mm]
+        std::array<double, 3> fixed_position{}, fixed_right{}, fixed_down{};  // 고정 카메라
+        double reset_x[2] = {}, reset_y[2] = {}, reset_yaw[2] = {}, reset_gap = 0;
+    };
+    std::optional<Scene> scene;
     // MuJoCo 의 그리퍼 (robot.yaml 의 sim.gripper). command 가 비면 그리퍼가 없다
     struct Gripper {
         std::string command, joint;      // 명령을 받는 제어기 이름, 움직임을 볼 관절 이름
@@ -41,6 +53,11 @@ FrInfo load_fr_info(const std::string& robot_yaml);  // 빠진 값이 있으면 
 
 // FAIRINO 제어기에 SDK(FRRobot)로 붙는다. 가상인지 알려 주는 값이 없어, host 가 info.deny 에 있거나
 // 붙은 뒤 읽은 하드웨어 버전이 가상의 값('/')이 아니면 예외
+// 공통 설정의 두산 값을 이 로봇의 값으로 바꾼다: 팔의 치수와 손목 카메라, 관절 토픽, 이동 범위, 홈·관찰 자세,
+// 틀 장면이면 쓸 틀과 고정 카메라와 리셋 범위. load_config, load_frames 뒤에 부른다
+struct Config;
+void apply_fr_config(const FrInfo& info, Config& cfg);
+
 // 제어기의 지금 공구 번호와 값이 robot.yaml 과 같은지. 같으면 빈 문자열, 다르면 까닭. robot 은 FRRobot*
 std::string fr_tool_mismatch(void* robot, const FrInfo& info);
 

@@ -18,11 +18,11 @@
 #include <yaml-cpp/yaml.h>
 
 #include "fr_wire.h"
+#include "scene.h"
 
 namespace {
 
 constexpr double kHeightSlack = 2;  // 높이를 견줄 때 봐주는 차이 [mm]
-constexpr int kPathSamples = 12;    // 관절 이동의 길을 보는 점의 개수
 
 const char* const kNames[] = {
 #include "fr_names.inc"
@@ -279,25 +279,21 @@ struct FairinoPass::Impl {
         return "";
     }
 
-    // 목표 관절값이 한계 안이고, 가는 동안 손끝이 travel_z 아래로 내려가지 않는다.
-    // 아직 손끝만 본다: 카메라·손목·팔꿈치는 robot.yaml 의 chain 으로 계산하는 것을 만든 뒤에 더한다
+    // 목표 관절값이 한계 안이고, 가는 동안 손끝·카메라·손목·팔꿈치가 travel_z 아래로 내려가지 않는다.
+    // 계산은 공통 코드(scene.cpp 의 check_joint_path)가 Config 의 arm 과 limits 로 한다
     std::string check_joint_path(const JointPos& target) {
+        std::array<double, 6> to;
+        std::copy(target.jPos, target.jPos + 6, to.begin());
         for (int i = 0; i < 6; ++i)
-            if (!(target.jPos[i] >= info.lower[i] && target.jPos[i] <= info.upper[i]))
-                return format("제한: %d번 관절 목표 %g 가 범위 %g~%g deg 밖", i + 1, target.jPos[i], info.lower[i], info.upper[i]);
+            if (!(to[i] >= info.lower[i] && to[i] <= info.upper[i]))
+                return format("제한: %d번 관절 목표 %g 가 범위 %g~%g deg 밖", i + 1, to[i], info.lower[i], info.upper[i]);
         if (!info.has_limits) return "";
-        double now[6];
-        if (!robot.joints(now)) return "현재 관절값을 읽지 못함";
-        const std::lock_guard<std::mutex> lock(*call);
-        for (int k = 0; k <= kPathSamples; ++k) {
-            JointPos q;
-            for (int i = 0; i < 6; ++i) q.jPos[i] = now[i] + (target.jPos[i] - now[i]) * k / kPathSamples;
-            DescPose tip;
-            if (sdk_object->GetForwardKin(&q, &tip) != 0) return "가는 길의 손끝 자리를 계산하지 못함";
-            if (tip.tran.z < info.travel_z - kHeightSlack)
-                return format("제한: 관절 이동 도중 손끝이 %.0f mm 로 내려감 (최저 %g mm)", tip.tran.z, info.travel_z);
-        }
-        return "";
+        std::array<double, 6> now;
+        if (!robot.joints(now.data())) return "현재 관절값을 읽지 못함";
+        Config slack = cfg;
+        slack.limits.travel_z -= kHeightSlack;  // 올린 직후의 높이는 travel_z 에서 조금 모자랄 수 있다
+        const std::string why = ::check_joint_path(slack, now, to, "지금 자세");
+        return why.empty() ? "" : "제한: " + why;
     }
 
     // 규칙과 대조한다. 거부하면 false

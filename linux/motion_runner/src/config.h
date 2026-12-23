@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "arm_model.h"
+
 struct Range {
     double min, max;
 };
@@ -59,7 +61,8 @@ struct Config {
     // 카메라 인식 결과를 쓸 때
     std::array<double, 6> observe;                // 동작 전에 물체를 보는 자세 [deg]
     std::map<std::string, double> tip_above_top;  // 모양 → 윗면에서 손끝까지 [mm]
-    std::array<double, 3> camera_in_link5;        // [mm]
+    std::array<double, 3> camera_in_link5;        // 손목 몸체 기준 카메라의 자리 [mm] (M1013 은 link_5)
+    ArmModel arm;                                 // 팔의 치수. 기본은 M1013
     std::string joint_topic, info_topic;
     // 고정 카메라의 위치와 영상의 오른쪽, 아래 방향 (베이스 기준). 두 장면이 같은 카메라를 쓴다
     std::array<double, 3> fixed_pos, fixed_x, fixed_y;

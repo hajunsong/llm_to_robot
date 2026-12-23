@@ -105,11 +105,11 @@ RosLink::RosLink(rclcpp::Node::SharedPtr node, Config& cfg, CameraScene* cubes, 
             std::array<double, 6> q{};
             int n = 0;
             for (size_t i = 0; i < m.name.size() && i < m.position.size(); ++i)
-                if (m.name[i].size() == 7 && m.name[i].rfind("joint_", 0) == 0 && m.name[i][6] >= '1' &&
-                    m.name[i][6] <= '6') {
-                    q[m.name[i][6] - '1'] = m.position[i];
-                    ++n;
-                }
+                for (int k = 0; k < 6; ++k)
+                    if (m.name[i] == cfg_.arm.joint_names[k]) {
+                        q[k] = m.position[i];
+                        ++n;
+                    }
             if (n == 6) tracker_->on_joints(rclcpp::Time(m.header.stamp).seconds(), q);
         });
 }

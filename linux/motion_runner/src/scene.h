@@ -86,13 +86,7 @@ private:
     double fixed_stamp_ = -1;
 };
 
-// 관절 각도 [rad] → 베이스 기준 팔의 위치 [mm]
-struct ArmPose {
-    double rot[3][3];              // link_5 의 방향
-    std::array<double, 3> elbow, wrist;
-    // link_5 기준의 점을 베이스 기준으로
-    std::array<double, 3> at(const std::array<double, 3>& in_link5) const;
-};
+// M1013 의 팔 (ArmPose 는 arm_model.h). 다른 로봇은 Config 의 arm.pose 를 쓴다
 ArmPose arm_pose(const std::array<double, 6>& rad);
 
 // 관찰 자세 [deg] 로 써도 되면 빈 문자열, 아니면 이유. 홈에서 그 자세까지의 관절 경로도 본다

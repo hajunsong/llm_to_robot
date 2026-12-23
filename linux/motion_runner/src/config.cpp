@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "scene.h"
+
 namespace {
 
 Range range(const YAML::Node& n) { return {n[0].as<double>(), n[1].as<double>()}; }
@@ -42,6 +44,13 @@ Config load_config(const std::string& objects, const std::string& runner) {
     c.tip_above_top = cam["tip_above_top"].as<std::map<std::string, double>>();
     c.camera_in_link5 = cam["camera_in_link5"].as<std::array<double, 3>>();
     c.joint_topic = cam["joint_topic"].as<std::string>();
+    // 두산 M1013. link_5 → 플랜지 121 mm, 영상 오른쪽 = -z, 아래 = +x, 앞 = -y
+    c.arm.pose = arm_pose;
+    for (int i = 0; i < 6; ++i) c.arm.joint_names[i] = "joint_" + std::to_string(i + 1);
+    c.arm.upper = {360, 360, 160, 360, 360, 360};
+    for (int i = 0; i < 6; ++i) c.arm.lower[i] = -c.arm.upper[i];
+    c.arm.tip = {0, -(121 + c.tcp_offset_z), 0};
+    c.arm.camera_right = {0, 0, -1}, c.arm.camera_down = {1, 0, 0}, c.arm.camera_front = {0, -1, 0};
     c.info_topic = cam["info_topic"].as<std::string>();
     c.agree = cam["agree"].as<double>();
     const YAML::Node fixed = r["frames"]["fixed_camera"];
