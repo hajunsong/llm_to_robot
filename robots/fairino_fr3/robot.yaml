@@ -49,3 +49,14 @@ sim:
   follow: false                # 이동이 끝났는지 볼 때 MuJoCo 팔이 따라왔는지도 볼지. 2단계에서 켠다
   controller: FAIRINO SimMachine Docker v4.0.2   # FAIRINO 의 공유 링크에서 받음, 저장소에 올리지 않음
   model: https://github.com/FAIR-INNOVATION/frcobot_ros2   # fairino_description/urdf/fairino3_v6.urdf, 라이선스 없음
+  # 아래는 심PC 가 더한 값 (2단계). 모델을 만드는 데만 쓰는 값은 sim/model.yaml 에 있다
+  model_commit: 37a337b2cec40256389a0c342b1a7727d2c7159f     # 2026-12-15. ~/ros2_ws/src/frcobot_ros2 에 받는다
+  urdf: {package: fairino_description, path: urdf/fairino3_v6.urdf}   # 설치된 ROS 패키지에서 찾는다
+  # 그리퍼를 붙이는 자리: body 좌표계에서 플랜지 면의 중심 [mm] 과 그 축 둘레로 돌린 각도 [deg].
+  # wrist3_link 의 원점은 관절 j6 의 자리이고 플랜지 면은 z 로 100 앞이다 (메시의 끝이 z=0.100, chain 의 d6)
+  flange: {body: wrist3_link, position: [0, 0, 100], yaw: 0}
+  # 손목 카메라(D435 색상)의 광학 중심 [mm] 과 영상의 오른쪽·아래쪽 방향. body 좌표계 기준이고 앞은 right x down.
+  # wrist2_link 는 j6 앞의 링크라 j6 를 돌려도 카메라는 돌지 않는다 (두산의 link_5 와 같은 자리).
+  # 이 좌표계에서 j6 의 축은 (0, y, 102) 를 지나는 +y 방향이고 플랜지 면은 y=100 이다.
+  # 실행기가 인식 결과를 로봇 기준으로 바꿀 때도 이 값을 쓴다 (두산의 runner.yaml camera_in_link5 에 해당)
+  camera: {body: wrist2_link, position: [-75, 50, 102], right: [0, 0, 1], down: [1, 0, 0]}

@@ -1,0 +1,25 @@
+# FR3 V6 의 MuJoCo 모델을 만드는 데만 쓰는 값. linux/sim/robot_model.py 가 읽는다.
+# 실행기도 읽어야 하는 값(URDF 를 찾는 곳, 그리퍼·카메라를 붙이는 자리)은 ../robot.yaml 의 sim 에 있다.
+
+mesh_scale: 1.0            # URDF 의 STL 은 m 단위다 (두산 것은 mm 라 0.001)
+color: [0.9, 0.9, 0.9, 1]  # 팔의 색
+
+# 팔의 링크끼리는 충돌을 보지 않는다. 메시의 볼록 껍질로 충돌을 보므로 이웃하지 않은 링크도 겹친 것으로 나올 수
+# 있고, 이 모델은 제어기(SimMachine)의 관절값을 따라가기만 한다. 테이블·물체·그리퍼와의 충돌은 본다
+self_collision: false
+
+# 구동기의 힘 한계. none: 두지 않는다. urdf: URDF 의 effort 를 쓴다 (j1~j3 150, j4~j6 28 Nm).
+# 따라가는 모델이라 두지 않는다. 한계를 두면 아래의 큰 감쇠를 이기지 못해 빠른 동작을 따라가지 못한다
+effort_limit: none
+
+update_rate: 100           # ros2_control 의 주기 [Hz]. 실행기가 내는 /<ns>/joint_states 와 같다
+
+# 관절의 감쇠 [Nm s/rad], 회전자 관성 [kg m^2], 마찰 [Nm].
+# 감쇠를 크게 두고 위치 이득 P(pids.yaml)로 끄는 방식이다 (두산 모델과 같다). 따라가는 시간은 약 damping / P.
+joints:
+  j1: {damping: 150, armature: 0.1, frictionloss: 0}
+  j2: {damping: 150, armature: 0.1, frictionloss: 0}
+  j3: {damping: 150, armature: 0.1, frictionloss: 0}
+  j4: {damping: 15, armature: 0.02, frictionloss: 0}
+  j5: {damping: 15, armature: 0.02, frictionloss: 0}
+  j6: {damping: 15, armature: 0.02, frictionloss: 0}
