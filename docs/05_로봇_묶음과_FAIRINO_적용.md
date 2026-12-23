@@ -151,7 +151,36 @@ robots/
 | 심PC | `robot_model.py`, `robot_sim.launch.py`, `follow_joints.py`, `scenes/empty.xml`, `check_robot_model.py` (모두 새로) | 두산 패키지가 주던 것(MJCF, 제어기 설정, 관절값 따라가기)을 FAIRINO 는 주지 않음 |
 | 모델PC | `cross_build.py`, `send_so.py` | 묶음 이름을 받아 그 묶음의 헤더로 빌드 |
 
-아직 안 된 것: 실행기가 `rules.yaml` 을 읽기, `MoveL`, 그리퍼, 관찰 자세, 장면(틀 2개), 생성기.
+### 3단계와 4단계 (2026-12-23)
+
+- **"A -> B" 통과.** 모델PC 의 `robot_generate.py --pack fairino_fr3 "A -> B"` 가 만든 코드(qwen4:35b-a3b, 첫 시도에 검사와 모의 실행 통과)를 실행기로 보냈다. 38.94초에 `done run=0` 으로 끝났다. 실행기 기록은 CALL 23줄(`locate` 4, `MoveJ/10` 2, `MoveL/16` 12, 그리퍼 5)이고 거부·올리기·오류는 없었다. 끝난 뒤 인식한 칸은 A 가 비고 B 의 왼쪽 파랑·오른쪽 흰색이다. 틀은 97도로 돌아간 배치였다.
+- **공구 좌표.** 생성 코드와 `limits` 는 손끝(2F-85 의 집는 점) 기준이다. 제어기의 공구 1번에 z 156.3 mm 를 넣고 `robot.yaml` 에 `tool: 1`, `tool_offset` 을 둔다. 값은 묶음의 준비 프로그램(`runner/set_tool.cpp`)이 넣고, 실행기는 시작할 때 제어기의 값과 `robot.yaml` 을 견줘 다르면 시작하지 않는다. 플랜지 기준(tool 0)으로 z 80 까지 내렸을 때는 MuJoCo 팔이 따라오지 못했다.
+- **팔의 가지.** j5 = +90 가지를 쓴다. j5 = -90 가지는 앞쪽에서 1번 관절 한계에 걸리는 띠가 생긴다. `MoveL`, `MoveCart` 의 config -1 이 가지를 유지했다.
+- **실행기.** `rules.yaml` 의 허용·금지·인자 규칙을 읽는다. 모르는 낱말이 있으면 시작하지 않는다. 그리퍼는 정해 둔 시간을 기다리지 않고 관절이 0.5초 멈춘 것을 보고 끝낸다.
+- **인식.** 손목 카메라로 틀이 나오지 않았다. FR3 는 카메라가 테이블에서 516 mm(두산 약 930 mm)라 `fit_table` 이 틀 윗면을 비스듬히 지나는 평면을 골랐다. 점이 가장 많은 평면과 법선이 2도 안쪽으로 나란한 것만 후보로 삼게 고쳤다. 두산 틀·큐브 장면을 화면 없이 그린 영상 10장에서 결과가 전과 같다.
+- **그리퍼의 회전 부호.** 심PC 가 모델의 몸체 자세로 계산해 맞다고 봤다(틀 회전각 60~120도에서 손가락이 벌어지는 축이 틀의 x축과 늘 직각). 화면으로 본 것은 아니다.
+
+공통 코드에서 더 고친 곳
+
+| PC | 파일 | 까닭 |
+|---|---|---|
+| 제어PC | `arm_model.h` (새로), `config.h`, `config.cpp`, `scene.cpp`, `scene.h` | 팔의 자세 계산, 관절 이름·한계, 손끝·카메라 자리가 `scene.cpp` 에 M1013 숫자로 박혀 있었음. `Config` 의 `arm` 으로 빼고 기본값을 M1013 으로 둠 |
+| 제어PC | `ros_link.cpp` | 관절 이름을 `joint_1..6` 으로 박지 않고 설정에서 찾음 |
+| 제어PC | `main.cpp` | 시작할 때 묶음의 규칙 파일 검사, 묶음의 설정 적용 (한 줄씩) |
+| 제어PC | `CMakeLists.txt` | 준비 프로그램의 의존 |
+| 심PC | `perception/detect.py` 의 `fit_table` | 위의 인식 |
+| 심PC | `robot_model.py`, `robot_sim.launch.py` | `robot.yaml` 의 `scene` 으로 틀 장면을 만듦 |
+| 모델PC | `robot_generate.py`, `robot_pack.py`, `robot_check.py`, `robot_dry_run.py`, `robot_dry_host.h`, `test_robot_check.py` (모두 새로) | 두산 생성기(`drfl_generate.py` 등)가 함수 이름과 자세 꼴을 코드에 갖고 있어, 묶음을 읽는 생성 경로를 따로 만듦 |
+| 모델PC | `gen_common.py` (새로), `drfl_generate.py`, `dry_run.py` | 두 생성기가 같이 쓰는 부분을 꺼냄. 두산 쪽 시험과 프롬프트 출력은 전과 같음 |
+
+확인하지 못한 것과 남은 것
+
+- 두산 시뮬레이션을 띄운 회귀는 아직 하지 않았다(모의 시험 `run_fake.py`, `run_ros_frames.py`, `layout_test`, `test_drfl_check.py`, `test_check.py` 는 통과). 5단계에서 한다.
+- `fit_table` 의 2도가 잡음이 있는 실기 뎁스에서도 맞는지는 모른다.
+- 모의 실행은 홈·관찰 자세의 손끝 자세 값을 몰라, 손끝 자세를 읽는 코드는 그 지점부터 실행기에서만 검사한다. 경로의 높이도 실행기만 본다.
+- GUI 와 `llm_node.py` 는 아직 두산 생성기만 부른다.
+- 공통에 남은 두산 값: `runner.yaml` 의 `tip_above_top`, `agree`, `perception.info_topic`, 속도 한계. `tests/frames_test.py` 와 평가 파일은 틀 3개를 가정한다. 인식 Node 는 `frames.yaml` 의 틀 셋을 그대로 읽어 C 를 "마커가 보이지 않음" 으로 낸다(사용자 결정: 인식 쪽은 고치지 않음).
+- 생성 경로가 둘이다(`drfl_generate.generate` 와 `robot_generate.generate`). 두산을 묶음으로 옮기려면 포인터를 돌려주는 읽기 함수(`->`), 열거형 이름의 `equals`, 원호·주기 이동의 검사를 묶음 경로에 더해야 한다.
 
 ## 7. 정하지 않은 것
 
