@@ -1,0 +1,149 @@
+# 생성된 코드가 쓸 수 있는 FRRobot 함수와 금지한 함수, 인자 규칙 (docs/05).
+# 모델PC 의 생성기(이름 검사, 모의 실행)와 제어PC 의 실행기가 같이 읽는다.
+#
+# - 함수의 열쇠는 "이름/인자 개수" 다 (robot.MoveJ 를 인자 10개로 부르면 MoveJ/10).
+# - allow 에 적은 것만 쓸 수 있다. deny 는 위에서부터 처음 맞는 묶음의 까닭을 알려 준다. match 는 이름에 대는 정규식이다.
+# - 연결되지 않는 함수(인자에 std:: 형이 든 것 등)는 unsupported.yaml 에 있고 여기 적지 않아도 금지다.
+# - python robots/fairino_fr3/check_rules.py 로 헤더와 맞는지 확인한다.
+# - 규칙을 더할 때: 함수를 열려면 allow 로 옮기고 args 에 인자 규칙을 적는다. 값을 제한하려면 args 에 한 줄을 더한다.
+version: 1
+sdk_tag: v2.4.2-robot4.0.2
+
+# 장면의 값(작업 범위, 옆으로 움직일 때의 최저 높이)은 robot.yaml 의 limits 에 둔다. 여기는 속도와 자세만
+limits:
+  linear_speed: 250        # mm/s. 속도 인자 % 로는 robot.yaml 의 speed 로 바꾼다 (전역 100 % 에서 25 %)
+  joint_speed: 60          # deg/s (전역 100 % 에서 33.3 %)
+  tilt_max: 1              # 손끝 축이 수직 아래에서 벗어나도 되는 각도 [deg] (gripper_down)
+  yaw: [-90, 90]           # 수직축 둘레의 회전각 범위 [deg] (gripper_down)
+
+allow:
+  motion:
+    note: 끝날 때까지 기다리는 이동. 실행기가 내용을 확인한 뒤 바로 돌아오는 꼴로 바꿔 보내고 끝을 기다린다
+    functions: [MoveJ/10, MoveL/16, MoveCart/8]
+  read:
+    note: 값을 읽기만 한다
+    functions: [GetActualJointPosDegree/2, GetActualJointSpeedsDegree/2, GetActualTCPPose/2, GetActualToolFlangePose/2,
+                GetActualTCPSpeed/2, GetTargetTCPSpeed/2, GetActualTCPCompositeSpeed/3, GetJointTorques/2,
+                GetJointSoftLimitDeg/3, GetRobotCurJointsConfig/1, GetActualTCPNum/2, GetActualWObjNum/2,
+                GetTCPOffset/2, GetSoftwareVersion/3, GetRobotErrorCode/2]
+  math:
+    note: 로봇을 움직이지 않는 계산
+    functions: [GetForwardKin/2, GetInverseKin/4, GetInverseKinRef/4, GetInverseKinHasSolution/4]
+
+deny:
+  two_targets:
+    reason: 관절값과 손끝 자세를 함께 받는 꼴이다. 둘이 어긋난 목표를 검사할 수 없어, 하나만 받는 꼴(MoveJ/10, MoveL/16)을 쓴다
+    functions: [MoveJ/11, MoveL/17, MoveL/14]
+  connection:
+    reason: 제어기 연결은 실행기가 가진다
+    match: ['^(RPC|CloseRPC|SetReConnectParam|MtlsLink|GetTLSEnableState|GetSDKComState|GetControllerIP|GetSDKVersion)$']
+  robot_state:
+    reason: 모드, enable, 전역 속도, 오류 풀기, 로봇 종류는 실행기만 다룬다
+    match: ['^(RobotEnable|Mode|DragTeachSwitch|IsInDragTeach|SetSpeed|SetSpeedInstant|SetPhySpeedInstant|ResetAllError)$',
+            '^(ShutDownRobotOS|SetRobotType|SetSysServoBootMode|HiSpeedManualSwitch|SetRobotTime|SetRobotStopOnComDisc)$',
+            '^(SetOaccScale|SetVelFeedForwardRatio)$']
+  realtime:
+    reason: 주기 제어라 호출을 하나씩 전달하는 방식과 맞지 않는다
+    match: ['^Servo', '^AngularSpeed', 'RealtimeState']
+  stop_wait:
+    reason: 정지와 대기, 이동이 끝났는지 묻는 일은 실행기와 전달 코드가 한다
+    match: ['^(StopMotion|PauseMotion|ResumeMotion|MotionQueueClear|GetRobotMotionDone|GetMotionQueueLength)$',
+            '^(WaitMs|Sleep|MoveStationary|WaitStationaryMotionDone)$']
+  jog:
+    reason: 조그는 GUI 와 실행기가 다룬다
+    match: ['JOG']
+  program:
+    reason: 제어기의 프로그램(Lua), 기록된 궤적, 점 표를 돌리면 모든 검사를 우회한다
+    match: ['^Program', 'Lua', 'LUA', 'TPD', 'Trajectory', 'PointTable', '^(LoadDefaultProgConfig|GetLoadedProgram|GetCurrentLine)$',
+            '^(GetProgramState|GetProgramRunErrCode|SetSysVarValue|GetSysVarValue|GetRobotTeachingPoint|SetPointToDatabase)$']
+  gripper_io:
+    reason: 그리퍼와 입출력은 로봇과 별개의 장치로 gripper.open(), gripper.close() 만 쓴다 (docs/05 의 4.2)
+    match: ['Gripper', 'Sucker', 'DexterousHands', '^Compute(Pre|Post)Pick$', '^FieldBus', '^Move(Tool)?AO',
+            '^SetOutputReset', '(DI|DO|AI|AO)(Config|ConfigLevel|Level|FilterTime)?$', '^Get(Tool)?(DO|DI)$']
+  safety_setting:
+    reason: 안전 기능과 한계의 설정을 바꾼다
+    match: ['Collision', 'Anticollision', '^SetLimit', 'PowerLimit', 'Safety', 'Friction', 'TorqueDetection',
+            'JointSensitivity', '^SetAdmittanceParams$', 'EmergencyStop']
+  robot_setting:
+    reason: 공구·작업물 좌표, 하중, 설치 자세의 설정은 제어기에 남아 다음 실행에 영향을 준다
+    match: ['^(Set|Compute)(Tool|Tcp4|ExT|WObj|Load|RobotInstall)', '^TCP(Compute|Record|GetRecord)', '^SetUserLEDColor$',
+            '^SetCoderCompenParams$', 'Focus', '^PointsOffset', '^WorkPieceTrsf', '^SingularAvoid', 'FIRPlanning',
+            '^AccSmooth', '^Compute(Tool|WObj)CoordWithPoints$']
+  force:
+    reason: 힘 센서가 없고, 시뮬레이션의 MuJoCo 팔은 관절값만 따라가 접촉 힘을 확인할 수 없다
+    match: ['^FT_', 'ForceSensor', 'Impedance', 'EndForceDrag', '^LoadIdentify', 'ForceAndTorqueDrag']
+  welding:
+    reason: 용접, 레이저 추적 장치가 없다
+    match: ['Weld', 'Weave', '^ARC', 'Arc', 'Wire', 'Aspirated', 'Laser', '^MoveLTR$', 'MultilayerOffset', '^Tractor',
+            'IntersectLine']
+  ext_axis:
+    reason: 외부 축, 컨베이어, 말단 장치가 없다
+    match: ['ExtAxis', 'ExAxis', 'AuxServo', '^ExtDev', 'Aux(DO|AO|DI|AI)', 'Positionor', 'Conveyor', '^TrackMoveL$',
+            '^SetStationaryTrackPara$', 'Axle', 'Smarttool', '^SetRobotPosToAxis$', '^SetAxisDHParaConfig$',
+            '^SetRefPointInExAxisEnd$', 'ExDevProtocol', 'ExTool']
+  maintenance:
+    reason: 펌웨어, 기록, 파일 전송, 통신 설정은 유지보수 때만 쓴다
+    match: ['Upgrade', 'Download', 'SSH', 'MD5', 'Logger', 'RbLog', 'SlaveFile', 'SlavePort', '^JointHysteresisError$',
+            '^JointRepeatability$', 'MCULog', 'WideBox', '^Send(UDP|TCP)Frame$', '^SetCmdRpyCallback$']
+  not_opened:
+    reason: 아직 열지 않았다. 쓰려면 시뮬레이터에서 확인한 뒤 allow 로 옮긴다
+    match: ['.']
+
+# 인자 규칙. 여기 없는 함수는 제어기 자체의 제한만 받는다.
+# - 인자 이름은 헤더의 이름이다.
+# - equals: 그 값이어야 한다. tool, user 는 robot.yaml 의 값을 쓴다.
+# - max_speed: 속도 인자 % 를 robot.yaml 의 speed 로 mm/s 나 deg/s 로 바꾼 값이 0 보다 크고 limits 의 그 이름 이하여야 한다.
+# - checks 와 before 는 코드로 만들어 두는 이름 붙은 검사와 준비 동작이다 (아래 목록).
+# - 생성된 코드는 blendT, blendR 에 -1(끝날 때까지 기다림)을 쓴다. 실행기가 바로 돌아오는 값으로 바꿔 보낸다.
+args:
+  MoveJ/10:
+    before: [lift_if_low]              # 손끝이 travel_z 보다 낮으면 먼저 곧게 올린다
+    checks: [joint_path]               # 가는 동안 팔이 travel_z 아래로 내려가지 않아야 한다
+    tool: {equals: tool}
+    user: {equals: user}
+    vel: {max_speed: joint_speed}
+    ovl: {equals: 100}                 # 배율은 전역 값과 다르게 움직여 100 만 쓴다
+    blendT: {equals: -1}
+    offset_flag: {equals: 0}
+  MoveL/16:
+    checks: [workspace, gripper_down, no_low_sideways]
+    tool: {equals: tool}
+    user: {equals: user}
+    vel: {max_speed: linear_speed}
+    ovl: {equals: 100}
+    blendR: {equals: -1}
+    blendMode: {equals: 0}
+    search: {equals: 0}
+    offset_flag: {equals: 0}
+    config: {equals: -1}               # 지금 관절 자세에 가까운 해
+    velAccParamMode: {equals: 0}       # 속도 인자는 % 로만
+    overSpeedStrategy: {equals: 0}
+  MoveCart/8:
+    before: [lift_if_low]
+    checks: [workspace, gripper_down, joint_path]
+    tool: {equals: tool}
+    user: {equals: user}
+    vel: {max_speed: joint_speed}
+    ovl: {equals: 100}
+    blendT: {equals: -1}
+    config: {equals: -1}
+  GetInverseKin/4:
+    type: {equals: 0}                  # 바닥 기준의 절대 자세
+    config: {equals: -1}
+  GetInverseKinRef/4:
+    type: {equals: 0}
+
+# LLM 에 주는 함수 설명 끝에 붙이는 말. 매뉴얼의 설명과 이 로봇의 동작이 다를 때, 매뉴얼에 없는 주의를 적는다. 모델PC 의 생성기만 읽는다
+hints:
+  MoveJ/10: "vel is a percentage of 180 deg/s. acc is ignored. Use ovl 100, blendT -1, offset_flag 0 and a zero offset_pos."
+  MoveL/16: "vel is a percentage of 1000 mm/s. acc is ignored. Use ovl 100, blendR -1, blendMode 0, search 0, offset_flag 0 and leave the arguments after offset_pos at their defaults."
+  MoveCart/8: "This is a joint-space move to a Cartesian pose. vel is a percentage of 180 deg/s. Use ovl 100, blendT -1, config -1."
+  GetActualTCPPose/2: "Use flag 0. A pose with the gripper pointing down reads rx 180 or -180 (the same pose), ry 0."
+
+# 이름 붙은 검사와 준비 동작. 뜻은 두산 규칙 파일(motion/drfl_rules.yaml)의 것과 같고, 자세 6값에서 손끝 축을 구하는 방법만 다르다
+named:
+  joint_path: 목표 관절값이 관절 한계 안이고, 지금 자세에서 가는 동안 손끝·카메라·손목·팔꿈치가 travel_z 아래로 내려가지 않는다. 팔 치수는 robot.yaml 의 chain
+  workspace: 손끝 목표 x, y, z 가 robot.yaml 의 limits 범위 안이다
+  gripper_down: 그리퍼가 아래를 향한다. rx, ry, rz 의 숫자가 아니라 방향으로 본다. R = Rz(rz)·Ry(ry)·Rx(rx) 로 놓고, 손끝 축 R 의 셋째 열이 (0, 0, -1) 에서 tilt_max 도 안이고, 수직축 둘레의 회전각이 yaw 범위 안이다
+  no_low_sideways: 옆으로 5 mm 넘게 움직이면 시작과 끝의 손끝 높이가 travel_z 이상이다
+  lift_if_low: 손끝이 travel_z 보다 낮으면 관절 이동 전에 곧게 올린다

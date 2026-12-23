@@ -45,7 +45,12 @@ class Function:
         return f"{self.name}/{len(self.args)}"
 
     def signature(self) -> str:
-        inside = ", ".join(f"{t} {n}" + (f" = {d}" if d else "") for t, n, d in self.args)
+        def one(kind, name, default):   # 배열은 이름 뒤에 크기를 쓴다 (float negative[6])
+            m = re.match(r"(.*?)\s*((?:\[[^\]]*\])+)$", kind)
+            text = f"{m.group(1)} {name}{m.group(2)}" if m and "(*" not in kind else f"{kind} {name}"
+            return text + (f" = {default}" if default else "")
+
+        inside = ", ".join(one(*a) if "(*" not in a[0] else a[0] for a in self.args)
         return f"{self.ret} {self.name}({inside})"
 
     def uses_std(self) -> bool:
