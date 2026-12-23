@@ -4,6 +4,7 @@
 
 수치는 README, docs/, eval/README.md, windows/README.md, linux/motion_runner/README.md 와
 2026-12-18 의 DRFL 전환 세션 보고에서 옮겨 적었다.
+3절의 장비 표와 그림 1, 2 는 2026-12-23 에 PC 3대 구성으로 바꿨다. 나머지 본문은 2026-12-18 기준 그대로다.
 """
 from html import escape
 from pathlib import Path
@@ -61,9 +62,11 @@ S.append(table(["항목", "내용"], [
 S.append("<h1>3. 시스템 구성</h1>")
 S.append(table(["장비", "역할"], [
     ["모델PC (Windows, RTX 4080 16GB, RAM 32GB)", "LLM 추론(Ollama), 코드 생성과 검사, 모의 실행, so 빌드, GUI, ROS2 Jazzy"],
-    ["심PC (Linux 노트북, RTX 4080 Laptop 12GB, RAM 30GB)", "so 실행기, 물체 인식, 두산 에뮬레이터, MuJoCo 시뮬레이션, ROS2 Jazzy"],
+    ["제어PC (Linux 노트북, RTX 4080 Laptop 12GB, RAM 30GB)", "so 실행기, ROS2 Jazzy"],
+    ["심PC (Linux, Intel NUC, 내장 그래픽)", "두산 에뮬레이터, MuJoCo 시뮬레이션, 물체 인식, ROS2 Jazzy"],
 ], [40, 60]))
-S.append(fig("구성도_DRFL.png", "그림 1. 구성도. 주황색이 DRFL 연결이고 2026-12-18 에 적용했다. 나머지 PC 사이의 화살표는 모두 ROS2 다. 점선은 실제 로봇에서는 빠지는 부분(MuJoCo)이다. 실행기 PC 는 역할로 나눠 그린 것이고 지금 실행기 Node 는 심PC 에서 돈다."))
+S.append('<p class="note">2026-12-23 에 고친 부분: 이 표와 그림 1, 2 는 지금 구성(PC 3대, 2026-12-22 부터)이다. 2026-12-18 에는 Linux PC 가 한 대였고 실행기, 물체 인식, 에뮬레이터, MuJoCo 를 모두 돌렸다. 아래 본문은 그때 쓴 그대로이며, 본문의 “심PC”는 그 PC 로 지금의 제어PC 다. 세 PC 로 나눈 뒤의 띄우는 순서와 유선 설정, 잰 값은 저장소의 README.md 에 있다.</p>')
+S.append(fig("구성도_PC3대.png", "그림 1. 구성도 (2026-12-23). 주황색이 DRFL 연결이고 2026-12-18 에 적용했다. 나머지 PC 사이의 화살표는 모두 ROS2 다. 점선은 실제 로봇에서는 빠지는 부분(MuJoCo)이다. 인식 Node 는 심PC 에서 돌고, 따로 그린 상자는 별도 PC 가 될 수 있다는 뜻이다."))
 S.append("<h2>3.1 지시문 하나가 처리되는 순서</h2>")
 S.append(table(["번호", "내용", "하는 곳"], [
     ["①", "사용자가 지시문을 입력", "GUI"],
@@ -75,7 +78,7 @@ S.append(table(["번호", "내용", "하는 곳"], [
     ["⑨", "코드의 로봇 명령은 DRFL 로 에뮬레이터에, 그리퍼 명령은 ROS2 로 Gripper Node 에 보냄. 명령마다 반복", "실행기"],
     ["⑩", "실행 결과를 LLM Node 로 보내 사용자에게 보여 줌", "실행기 → GUI"],
 ], [8, 70, 22]))
-S.append(fig("frames/step_02.png", "그림 2. 흐름을 보여 주는 영상(docs/구성도_흐름_내용.mp4)의 한 장면. 지시문 “A의 흰 물체를 B로”가 칸 이름 A_right, B_left 를 쓰는 코드로 바뀐다. 화면의 코드는 프롬프트의 예제 형식에 맞춰 쓴 예시이고 실제 LLM 출력을 받아 온 것은 아니다."))
+S.append(fig("흐름_PC3대_step_02.png", "그림 2. 흐름을 보여 주는 영상(docs/구성도_흐름_내용.mp4)의 한 장면. 지시문 “A의 흰 물체를 B로”가 칸 이름 A_right, B_left 를 쓰는 코드로 바뀐다. 화면의 코드는 프롬프트의 예제 형식에 맞춰 쓴 예시이고 실제 LLM 출력을 받아 온 것은 아니다."))
 
 S.append("<h1>4. 진행 경과</h1>")
 S.append(table(["날짜", "한 일"], [
