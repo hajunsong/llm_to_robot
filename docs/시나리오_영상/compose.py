@@ -3,7 +3,9 @@
 쓰는 법: python compose.py <폴더> <이름> <out.mp4> [--no-sync] [--trim-start 초] [--trim-end 초]
   <폴더>/<이름>_gui.mkv, _sim.mkv, _ctl.mkv 와 같은 이름의 .start (녹화 시작 epoch),
   <폴더>/<이름>_offsets.txt ("sim -0.096", "ctl -0.048": 그 PC 시계 - 모델PC 시계) 를 읽는다.
+  <폴더>/<이름>_spec.json 이 있으면 아래 SPEC 과 LABELS 의 값을 그것으로 바꾼다 (녹화 영역이나 로봇이 다를 때).
 """
+import json
 import re
 import statistics
 import subprocess
@@ -19,6 +21,9 @@ SPEC = {
     "sim": {"clock": "120:36:0:0", "crop": "1278:834:0:40"},
     "ctl": {"clock": "220:47:60:0", "crop": "2546:433:0:47"},
 }
+# 화면에 적는 글. ctl_scale 은 실행기 기록을 줄여 넣을 크기와 자리 ("w:h", x)
+LABELS = {"ctl": "제어PC  ·  실행기 기록 (DRFL 호출)", "title": 'LLM to Robot  ·  지시문 "A -> B"',
+          "ctl_scale": None, "ctl_x": 7}
 
 
 def ticks(path, clock):
@@ -55,6 +60,12 @@ def first_frame_epoch(path, clock, start):
 
 def main():
     folder, name, out = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    own = folder / f"{name}_spec.json"
+    if own.exists():
+        given = json.loads(own.read_text(encoding="utf-8"))
+        LABELS.update(given.pop("labels", {}))
+        for k, v in given.items():
+            SPEC[k].update(v)
     opts = sys.argv[4:]
     no_sync = "--no-sync" in opts
     trim_start = float(opts[opts.index("--trim-start") + 1]) if "--trim-start" in opts else 0.0
@@ -89,12 +100,12 @@ def main():
 color=c=0x202428:s=2560x1440:r=30[bg];
 [0:v]fps=30,crop={SPEC['gui']['crop']},setpts=PTS-STARTPTS[g];
 [1:v]fps=30,crop={SPEC['sim']['crop']},scale=1160:757:flags=lanczos,setpts=PTS-STARTPTS[m];
-[2:v]fps=30,crop={SPEC['ctl']['crop']},setpts=PTS-STARTPTS[t];
-[bg][g]overlay=0:40[x1];[x1][m]overlay=1400:40[x2];[x2][t]overlay=7:1004[x3];
+[2:v]fps=30,crop={SPEC['ctl']['crop']}{',scale=' + LABELS['ctl_scale'] + ':flags=lanczos' if LABELS['ctl_scale'] else ''},setpts=PTS-STARTPTS[t];
+[bg][g]overlay=0:40[x1];[x1][m]overlay=1400:40[x2];[x2][t]overlay={LABELS['ctl_x']}:1004[x3];
 [x3]drawtext=fontfile='{FONT}':text='모델PC  ·  GUI (지시문 입력, 코드 생성, 실행)':x=14:y=7:fontsize=24:fontcolor=white,
 drawtext=fontfile='{FONT}':text='심PC  ·  MuJoCo 시뮬레이션':x=1414:y=7:fontsize=24:fontcolor=white,
-drawtext=fontfile='{FONT}':text='제어PC  ·  실행기 기록 (DRFL 호출)':x=14:y=971:fontsize=24:fontcolor=white,
-drawtext=fontfile='{FONT}':text='LLM to Robot  ·  지시문 "A -> B"':x=1430:y=830:fontsize=40:fontcolor=white,
+drawtext=fontfile='{FONT}':text='{LABELS['ctl']}':x=14:y=971:fontsize=24:fontcolor=white,
+drawtext=fontfile='{FONT}':text='{LABELS['title']}':x=1430:y=830:fontsize=40:fontcolor=white,
 drawtext=fontfile='{FONT}':text='세 PC 의 화면을 같은 시각으로 맞춰 합침   %{{pts\\:hms}}':x=1430:y=900:fontsize=26:fontcolor=0xb0b8c0[v]
 """
     gfile = folder / f"{name}_graph.txt"

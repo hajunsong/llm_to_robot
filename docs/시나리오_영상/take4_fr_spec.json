@@ -1,0 +1,12 @@
+{
+ "ctl": {
+  "clock": "220:47:60:0",
+  "crop": "2514:489:0:47"
+ },
+ "labels": {
+  "ctl": "제어PC  ·  실행기 기록 (FRRobot 호출)",
+  "title": "LLM to Robot  ·  FAIRINO FR3  ·  지시문 \"A -> B\"",
+  "ctl_scale": "2226:433",
+  "ctl_x": 167
+ }
+}
