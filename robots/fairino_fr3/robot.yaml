@@ -46,7 +46,7 @@ tool: 0                        # 생성 코드가 쓸 공구·사용자 좌표 �
 user: 0
 
 sim:
-  follow: false                # 이동이 끝났는지 볼 때 MuJoCo 팔이 따라왔는지도 볼지. 2단계에서 켠다
+  follow: true                 # 이동이 끝났는지 볼 때 MuJoCo 팔(/<ns>/mj/joint_states)이 따라왔는지도 본다
   controller: FAIRINO SimMachine Docker v4.0.2   # FAIRINO 의 공유 링크에서 받음, 저장소에 올리지 않음
   model: https://github.com/FAIR-INNOVATION/frcobot_ros2   # fairino_description/urdf/fairino3_v6.urdf, 라이선스 없음
   # 아래는 심PC 가 더한 값 (2단계). 모델을 만드는 데만 쓰는 값은 sim/model.yaml 에 있다

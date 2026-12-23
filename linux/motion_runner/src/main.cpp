@@ -36,6 +36,10 @@
 #include "drfl_pass.h"
 #include "ros_link.h"
 #endif
+#ifdef WITH_FAIRINO
+#include "backend_fairino.h"
+#include "fr_pass.h"
+#endif
 
 namespace {
 
@@ -82,6 +86,9 @@ bool take_stop() {
 #ifdef WITH_ROS
 RosLink* g_link = nullptr;
 std::shared_ptr<const DrflRules> g_drfl_rules;  // DRFL 함수를 그대로 쓰는 코드의 규칙. 파일이 없으면 비어 있다
+#endif
+#ifdef WITH_FAIRINO
+std::optional<FrInfo> g_fairino;  // --robot 이 FAIRINO 묶음일 때 그 묶음의 값
 #endif
 
 // 실행이나 빌드를 멈춰야 하면 이유, 아니면 빈 문자열
@@ -338,9 +345,12 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
 
 #ifdef WITH_ROS
     // so 가 DRFL 함수를 그대로 쓰는 코드일 때 (run_drfl), 그 호출을 규칙과 대조해 넘긴다
-    std::unique_ptr<DrflPass> pass;
+    std::unique_ptr<RobotPass> pass;
     if (g_drfl_rules)
         pass = std::make_unique<DrflPass>(robot, cfg, g_drfl_rules, keep_going, [&] { return lift_if_low(robot, cfg, keep_going); });
+#ifdef WITH_FAIRINO
+    if (g_fairino) pass = std::make_unique<FairinoPass>(robot, cfg, *g_fairino, keep_going);
+#endif
 #endif
     std::vector<char> message(sizeof(Request) > 65536 ? sizeof(Request) : 65536), answer;
     bool drfl_stopped = false;  // DRFL 호출을 거부했거나 호출이 실패했다
@@ -368,7 +378,8 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
             } else {
                 why = "규칙 파일(motion/drfl_rules.yaml)이 없어 DRFL 코드를 실행할 수 없음";
             }
-            if (pass && answer.size() >= 1 && answer[0] != 1) why = pass->why();
+            // 답의 첫 바이트: 0 거부, 1 성공, 2 실패, 3 이동 중 (robot_pass.h)
+            if (pass && answer.size() >= 1 && answer[0] != 1 && answer[0] != 3) why = pass->why();
 #else
             why = "이 실행기는 DRFL 코드를 실행할 수 없음";
 #endif
@@ -376,7 +387,7 @@ Result run_so(Backend& robot, const Config& cfg, const Poses& poses, const std::
 #ifdef WITH_ROS
             moving = pass && pass->moving();  // 보낸 이동이 끝나기 전에 자식이 사라지면 로봇을 멈춘다
 #endif
-            drfl_stopped = answer.empty() || answer[0] != 1;
+            drfl_stopped = answer.empty() || (answer[0] != 1 && answer[0] != 3);
             send(sv[0], answer.data(), answer.size(), MSG_NOSIGNAL);
             last_call = Clock::now();
             continue;
@@ -528,14 +539,26 @@ int main(int argc, char** argv) try {
 #ifdef WITH_ROS
     // 정지 처리는 여기서 하므로 rclcpp 의 신호 처리는 끈다
     rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
-    const auto node = std::make_shared<rclcpp::Node>("motion_runner", "dsr01");
-    // drfl: 로봇 컨트롤러에 DRFL 로 직접 (기본값). fake: 로봇 없이
+    // drfl: 두산 컨트롤러에 DRFL 로 직접 (기본값). fake: 로봇 없이. 그 밖: 저장소의 robots/<이름> 묶음 (docs/05)
     const std::string robot_mode = option(argc, argv, "--robot", "drfl");
+    const std::filesystem::path bundle = g_exe_dir.parent_path().parent_path().parent_path() / "robots" / robot_mode;
+    std::string ns = "dsr01";
+#ifdef WITH_FAIRINO
+    if (robot_mode.rfind("fairino", 0) == 0) {
+        g_fairino = load_fr_info(option(argc, argv, "--robot-yaml", bundle / "robot.yaml"));
+        ns = g_fairino->ns;
+    }
+#endif
+    const auto node = std::make_shared<rclcpp::Node>("motion_runner", ns);
     if (robot_mode == "drfl")
         robot = make_drfl_backend(node, cfg.tcp_offset_z, cfg.joint_topic, option(argc, argv, "--drfl-host", "127.0.0.1"),
                                   std::stoi(option(argc, argv, "--drfl-port", "12345")));
     else if (robot_mode == "fake") robot = make_fake_backend(fake_move_time);
-    else throw std::runtime_error("--robot 은 drfl, fake 가운데 하나");
+#ifdef WITH_FAIRINO
+    // 붙을 주소는 저장소에 적지 않고 띄울 때 준다. 가상 제어기의 주소만 준다
+    else if (g_fairino) robot = make_fairino_backend(node, *g_fairino, option(argc, argv, "--robot-host", ""));
+#endif
+    else throw std::runtime_error("--robot 은 drfl, fake, 또는 이 실행기에 빌드해 넣은 robots/ 의 묶음 이름");
     // frames: 틀 장면을 카메라 두 대로 (기본값). cubes: 큐브 장면을 카메라로. fixed: 큐브 장면을 설정 파일의 고정 좌표로
     std::string scene_mode = option(argc, argv, "--scene", "frames");
     if (scene_mode == "camera") scene_mode = "cubes";  // 예전 이름
@@ -553,7 +576,8 @@ int main(int argc, char** argv) try {
     link.attach_robot(robot.get());
     {
         const std::string rules = option(argc, argv, "--drfl-rules", g_exe_dir.parent_path().parent_path().parent_path() / "motion/drfl_rules.yaml");
-        if (std::filesystem::exists(rules)) g_drfl_rules = load_drfl_rules(rules, scene_mode);
+        if (robot_mode != "drfl" && robot_mode != "fake") std::printf("DRFL_RULES 쓰지 않음 (--robot %s)\n", robot_mode.c_str());
+        else if (std::filesystem::exists(rules)) g_drfl_rules = load_drfl_rules(rules, scene_mode);
         else std::printf("DRFL_RULES 없음 (%s). DRFL 함수를 그대로 쓰는 코드는 실행하지 않는다\n", rules.c_str());
     }
 #else

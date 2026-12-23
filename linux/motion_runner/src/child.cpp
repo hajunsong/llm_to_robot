@@ -72,6 +72,10 @@ void wait_motion() {
 }  // namespace
 #endif
 
+#ifdef WITH_FAIRINO
+#include "child_fairino.inc"  // robots/fairino_fr3/runner
+#endif
+
 namespace {
 
 Reply call(const Request& req) {
@@ -129,6 +133,20 @@ int main(int argc, char** argv) {
         api_log(nullptr, dlerror());
         return kExitDlopenFailed;
     }
+    const MotionApi api{MOTION_ABI_VERSION, nullptr, api_movej, api_movel, api_gripper, api_locate, api_log};
+    Request done{};
+    done.op = Op::Done;
+    // run_robot 이 있으면 제조사 SDK 의 로봇 클래스를 그대로 쓰는 코드 (docs/05)
+    if (dlsym(so, "run_robot")) {
+#ifdef WITH_FAIRINO
+        done.arg = reinterpret_cast<RunRobotFn>(dlsym(so, "run_robot"))(&api, g_fr_object);
+        std::fflush(nullptr);
+        call(done);
+        _exit(0);
+#else
+        return kExitNoDrfl;
+#endif
+    }
     // run_drfl 이 있으면 DRFL 함수를 그대로 쓰는 코드, 없으면 motion.h 를 쓰는 코드
     auto run = reinterpret_cast<MotionRunFn>(dlsym(so, "run_drfl"));
 #ifndef WITH_DRFL
@@ -139,10 +157,6 @@ int main(int argc, char** argv) {
         api_log(nullptr, dlerror());
         return kExitNoRunSymbol;
     }
-    const MotionApi api{MOTION_ABI_VERSION, nullptr, api_movej, api_movel, api_gripper, api_locate, api_log};
-
-    Request done{};
-    done.op = Op::Done;
     done.arg = run(&api);
     std::fflush(nullptr);
     call(done);

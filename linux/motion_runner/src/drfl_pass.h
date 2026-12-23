@@ -8,23 +8,24 @@
 
 #include "backend.h"
 #include "config.h"
+#include "robot_pass.h"
 
 struct DrflRules;
 // 읽지 못하면 예외. scene: cubes 나 frames (travel_z 를 고른다)
 std::shared_ptr<const DrflRules> load_drfl_rules(const std::string& path, const std::string& scene);
 
-class DrflPass {
+class DrflPass : public RobotPass {
 public:
     // lift_if_low: 손끝이 낮으면 곧게 올린다. 0 이면 성공
     DrflPass(Backend& robot, const Config& cfg, std::shared_ptr<const DrflRules> rules, KeepGoing ok,
              std::function<int()> lift_if_low);
-    ~DrflPass();
+    ~DrflPass() override;
     // 자식이 보낸 호출 하나 (함수 번호부터). reply 에 답을 채운다
-    void handle(const char* data, size_t size, std::vector<char>& reply);
+    void handle(const char* data, size_t size, std::vector<char>& reply) override;
     // 마지막으로 거부했거나 실패한 이유. 없으면 빈 문자열
-    const std::string& why() const;
+    const std::string& why() const override;
     // 보낸 이동이 아직 끝나지 않았는지
-    bool moving() const;
+    bool moving() const override;
 
     struct Impl;
 

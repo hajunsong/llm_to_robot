@@ -1,0 +1,27 @@
+#pragma once
+#include <rclcpp/rclcpp.hpp>
+
+#include <array>
+#include <string>
+#include <vector>
+
+#include "backend.h"
+
+// robots/fairino_fr3/robot.yaml 에서 실행기가 쓰는 값
+struct FrInfo {
+    std::string ns;                      // 토픽 이름공간
+    std::vector<std::string> joints;     // 관절 이름 6개
+    std::array<double, 6> lower, upper;  // 관절 한계 [deg]
+    std::vector<std::string> deny;       // 붙지 않는 주소 (실기의 기본 주소)
+    int tool = 0, user = 0;              // 생성 코드가 쓸 공구·사용자 좌표 번호
+    bool follow = false;                 // 이동이 끝났는지 볼 때 MuJoCo 팔이 따라왔는지도 볼지
+    // SDK 의 속도 인자는 % 다. 전역 속도(SetSpeed)가 global % 일 때, 인자 100 % 가 joint_max [deg/s], linear_max [mm/s] × global/100
+    double global = 100, joint_max = 180, linear_max = 1000, ovl = 100;
+    double joint_full() const { return joint_max * global / 100; }
+    double linear_full() const { return linear_max * global / 100; }
+};
+FrInfo load_fr_info(const std::string& robot_yaml);  // 빠진 값이 있으면 예외
+
+// FAIRINO 제어기에 SDK(FRRobot)로 붙는다. 가상인지 알려 주는 값이 없어, host 가 info.deny 에 있거나
+// 붙은 뒤 읽은 하드웨어 버전이 가상의 값('/')이 아니면 예외
+std::unique_ptr<Backend> make_fairino_backend(rclcpp::Node::SharedPtr node, const FrInfo& info, const std::string& host);

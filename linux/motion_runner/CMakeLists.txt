@@ -55,4 +55,33 @@ if(rclcpp_FOUND AND dsr_common2_FOUND)
   target_include_directories(motion_runner SYSTEM PRIVATE ${DRFL_INCLUDE})  # SYSTEM: 두산 헤더의 경고는 보지 않는다
   ament_target_dependencies(motion_runner rclcpp std_msgs sensor_msgs mujoco_ros2_control_msgs)
   target_link_libraries(motion_runner yaml-cpp JsonCpp::JsonCpp ${DRFL_LIBS})
+
+  # FAIRINO 묶음 (robots/fairino_fr3, docs/05). SDK 는 저장소에 없다. 받아서 빌드한 폴더를 주면 넣는다:
+  #   cmake -S . -B build -DFAIRINO_SDK=<fairino-cpp-sdk 를 받은 폴더>
+  set(FAIRINO_SDK "" CACHE PATH "fairino-cpp-sdk 를 받아 libfairino 를 빌드한 폴더")
+  if(FAIRINO_SDK)
+    set(FR_BUNDLE ${CMAKE_SOURCE_DIR}/../../robots/fairino_fr3/runner)
+    set(FR_INCLUDE ${FAIRINO_SDK}/libfairino/src/include/Robot-EN)
+    set(FR_LIB ${FAIRINO_SDK}/libfairino/LinuxBuild/bin/libfairino.so)
+    if(NOT EXISTS ${FR_INCLUDE}/robot.h OR NOT EXISTS ${FR_LIB})
+      message(FATAL_ERROR "FAIRINO_SDK 에 헤더나 라이브러리가 없음: ${FR_INCLUDE}/robot.h, ${FR_LIB}")
+    endif()
+    set(FR_GEN ${CMAKE_BINARY_DIR}/fr_gen)
+    add_custom_command(
+      OUTPUT ${FR_GEN}/fr_stubs.inc ${FR_GEN}/fr_dispatch.inc ${FR_GEN}/fr_names.inc
+      COMMAND ${Python3_EXECUTABLE} ${FR_BUNDLE}/gen_fairino.py ${FR_INCLUDE} ${FR_LIB} ${FR_GEN}
+      DEPENDS ${FR_BUNDLE}/gen_fairino.py ${FR_INCLUDE}/robot.h ${FR_LIB})
+    add_custom_target(fr_gen DEPENDS ${FR_GEN}/fr_stubs.inc)
+    add_dependencies(motion_child fr_gen)
+    add_dependencies(motion_runner fr_gen)
+    target_compile_definitions(motion_child PRIVATE WITH_FAIRINO)
+    target_compile_definitions(motion_runner PRIVATE WITH_FAIRINO)
+    target_include_directories(motion_child SYSTEM PRIVATE ${FR_INCLUDE})  # SYSTEM: SDK 헤더의 경고는 보지 않는다
+    target_include_directories(motion_runner SYSTEM PRIVATE ${FR_INCLUDE})
+    target_include_directories(motion_child PRIVATE ${FR_BUNDLE} ${FR_GEN})
+    target_include_directories(motion_runner PRIVATE ${FR_BUNDLE} ${FR_GEN})
+    target_sources(motion_runner PRIVATE ${FR_BUNDLE}/backend_fairino.cpp ${FR_BUNDLE}/fr_pass.cpp)
+    target_link_libraries(motion_runner ${FR_LIB})  # 자식에는 걸지 않는다
+    set_target_properties(motion_runner PROPERTIES BUILD_RPATH ${FAIRINO_SDK}/libfairino/LinuxBuild/bin)
+  endif()
 endif()

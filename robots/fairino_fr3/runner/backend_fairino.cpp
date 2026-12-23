@@ -1,0 +1,346 @@
+// FAIRINO 제어기에 SDK(FRRobot)로 직접 붙는 연결. 이동 명령과 정지를 보내고, 읽은 관절값을 /<ns>/joint_states 로 낸다.
+// 2026-12-23 SimMachine v4.0.2 (FR3 V6.0) 에서 잰 것에 맞춰 만들었다 (docs/05 의 3절).
+#include "backend_fairino.h"
+
+#include <yaml-cpp/yaml.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <thread>
+
+#include <robot.h>  // FAIRINO SDK
+#include <sensor_msgs/msg/joint_state.hpp>
+
+using namespace std::chrono_literals;
+using Clock = std::chrono::steady_clock;
+
+FrInfo load_fr_info(const std::string& robot_yaml) {
+    const YAML::Node y = YAML::LoadFile(robot_yaml);
+    FrInfo info;
+    info.ns = y["ns"].as<std::string>();
+    info.joints = y["joints"].as<std::vector<std::string>>();
+    const auto lower = y["joint_limits"]["lower"].as<std::vector<double>>(), upper = y["joint_limits"]["upper"].as<std::vector<double>>();
+    if (info.joints.size() != 6 || lower.size() != 6 || upper.size() != 6) throw std::runtime_error(robot_yaml + ": joints 와 joint_limits 는 6개씩");
+    std::copy(lower.begin(), lower.end(), info.lower.begin());
+    std::copy(upper.begin(), upper.end(), info.upper.begin());
+    info.deny = y["connect"]["deny"].as<std::vector<std::string>>();
+    info.tool = y["tool"].as<int>();
+    info.user = y["user"].as<int>();
+    info.follow = y["sim"]["follow"].as<bool>();
+    info.global = y["speed"]["global"].as<double>();
+    info.joint_max = y["speed"]["joint_max"].as<double>();
+    info.linear_max = y["speed"]["linear_max"].as<double>();
+    info.ovl = y["speed"]["ovl"].as<double>();
+    if (!(info.global >= 1 && info.global <= 100)) throw std::runtime_error(robot_yaml + ": speed.global 은 1~100");
+    return info;
+}
+
+namespace {
+
+constexpr double kAngleTolerance = 1;  // 도착 판정 [deg]. 두산 연결과 같은 값
+constexpr double kFollowed = 0.05;     // MuJoCo 팔이 다 왔다고 보는 차이 [deg]. 두산 연결과 같은 값
+constexpr auto kJointPeriod = 10ms;    // 관절값을 내는 주기 (100 Hz)
+// 바로 돌아오는 이동을 보낸 뒤 상태가 "움직이는 중" 으로 바뀌기까지 약 10 ms 가 걸린다. 이만큼 기다려도
+// 바뀌지 않으면 움직일 거리가 없던 명령으로 본다
+constexpr auto kStartWait = 150ms;
+// 끝났다고 나온 뒤에도 읽히는 관절값이 목표에 조금 못 미친다. 이만큼까지 기다려 도착을 확인한다
+constexpr auto kSettleWait = 1000ms;
+
+class FairinoBackend : public Backend {
+public:
+    FairinoBackend(rclcpp::Node::SharedPtr node, const FrInfo& info, const std::string& host) : node_(std::move(node)), info_(info) {
+        if (host.empty()) throw std::runtime_error("붙을 주소가 없음 (--robot-host)");
+        if (std::find(info.deny.begin(), info.deny.end(), host) != info.deny.end())
+            throw std::runtime_error(host + " 는 실기의 기본 주소라서 붙지 않음 (robot.yaml 의 connect.deny)");
+        // SDK 객체는 없애지 않는다. 닫은 뒤에도 SDK 의 스레드가 잠깐 살아 있어, 없애는 순간 죽는 일이 있다
+        sdk_ = new FRRobot;
+        sdk_->SetLoggerLevel(1);
+        if (const errno_t r = sdk_->RPC(host.c_str()); r != 0) throw std::runtime_error("FAIRINO " + host + " 에 붙지 못함 (RPC " + std::to_string(r) + ")");
+        std::printf("FAIRINO %s 연결\n", host.c_str());
+        char model[64] = {0}, web[64] = {0}, ctrl[64] = {0}, hw[8][128] = {{0}};
+        sdk_->GetSoftwareVersion(model, web, ctrl);
+        if (sdk_->GetHardwareVersion(hw[0], hw[1], hw[2], hw[3], hw[4], hw[5], hw[6], hw[7]) != 0 || std::strcmp(hw[0], "/") != 0) {
+            close();
+            throw std::runtime_error(std::string("가상 제어기의 값이 아니라서 시작하지 않음 (하드웨어 버전 '") + hw[0] + "')");
+        }
+        std::printf("FAIRINO 모델 %s, 제어기 %s\n", model, ctrl);
+        {
+            ROBOT_STATE_PKG before{};
+            std::this_thread::sleep_for(100ms);  // 상태가 한 번은 들어오게
+            sdk_->GetRobotRealTimeState(&before);
+            std::printf("FAIRINO 붙었을 때 모드 %d (0 자동, 1 수동), 사용 설정 %d\n", int(before.robot_mode), int(before.rbtEnableState));
+        }
+        // 속도 인자(%)를 mm/s, deg/s 로 바꾸려면 전역 속도가 정해져 있어야 한다. 읽을 수는 없어 여기서 정한다
+        if (sdk_->Mode(0) != 0 || sdk_->RobotEnable(1) != 0 || sdk_->SetSpeed(int(info.global)) != 0) {
+            close();
+            throw std::runtime_error("자동 모드, 사용 설정, 전역 속도를 맞추지 못함");
+        }
+        sdk_->ResetAllError();
+        joint_pub_ = node_->create_publisher<sensor_msgs::msg::JointState>("/" + info.ns + "/joint_states", 10);
+        publisher_ = std::thread([this] { publish_joints(); });
+        if (info.follow) {
+            // MuJoCo 가 내는 관절값. 이름으로 찾아 robot.yaml 의 joints 순서로 둔다 (그리퍼 관절이 섞여 온다)
+            mujoco_joints_ = node_->create_subscription<sensor_msgs::msg::JointState>(
+                "/" + info.ns + "/mj/joint_states", rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::JointState& m) {
+                    int found = 0;
+                    for (size_t k = 0; k < m.name.size() && k < m.position.size(); ++k)
+                        for (int i = 0; i < 6; ++i)
+                            if (m.name[k] == info_.joints[i]) actual_[i] = m.position[k] * 180 / M_PI, ++found;
+                    if (found == 6) ++actual_count_;
+                });
+            std::printf("FAIRINO 이동이 끝나면 MuJoCo 팔(/%s/mj/joint_states)이 따라왔는지도 봄\n", info.ns.c_str());
+        }
+    }
+
+    ~FairinoBackend() override {
+        quit_ = true;
+        if (publisher_.joinable()) publisher_.join();
+        {
+            const std::lock_guard<std::mutex> lock(call_);
+            sdk_->StopMotion();
+        }
+        close();
+    }
+
+    int movej(const double* j, double vel, double, const KeepGoing& ok) override {
+        JointPos q(j[0], j[1], j[2], j[3], j[4], j[5]);
+        ExaxisPos axis{};
+        DescPose offset{};
+        const float percent = float(std::clamp(vel / info_.joint_full() * 100, 1.0, 100.0));
+        errno_t r = 0;
+        const bool sent = motion_begin(
+            [&] {
+                const std::lock_guard<std::mutex> lock(call_);
+                r = sdk_->MoveJ(&q, info_.tool, info_.user, percent, 100, float(info_.ovl), &axis, 0, 0, &offset);
+                if (r != 0) sdk_->ResetAllError();  // 거부한 뒤에는 풀기 전까지 다음 명령도 받지 않는다
+                return r == 0;
+            },
+            Arrive::Joint, j);
+        if (!sent) {
+            if (r != 0) error = "MoveJ 를 제어기가 거부 (" + std::to_string(r) + ")";
+            return 1;
+        }
+        for (;;) {
+            const int p = motion_poll();
+            if (p == 0) return 0;
+            if (p < 0) return 1;
+            if (!ok()) {
+                error = "멈춤";
+                return 1;
+            }
+            std::this_thread::sleep_for(5ms);
+        }
+    }
+
+    // 손끝 자세의 표현과 손끝 거리가 정해진 뒤에 만든다 (docs/05 의 3단계)
+    int movel(const double*, double, double, const KeepGoing&) override { return later("movel"); }
+    int lift(double, const KeepGoing&) override { return later("lift"); }
+    // 그리퍼는 MuJoCo 쪽에 있다 (2단계)
+    int gripper(int, const KeepGoing&) override { return later("gripper"); }
+
+    bool tip(double* xyz) override {
+        ROBOT_STATE_PKG s{};
+        if (sdk_->GetRobotRealTimeState(&s) != 0) return false;
+        std::copy(s.tl_cur_pos, s.tl_cur_pos + 3, xyz);
+        return true;
+    }
+
+    bool stop() override {
+        const std::lock_guard<std::mutex> lock(call_);
+        motion_ = Motion{};
+        // 2026-12-23 시험에서 StopMotion 을 보냈는데 팔이 목표까지 간 일이 한 번 있었다 (15번쯤 가운데 한 번, 원인 모름).
+        // 그래서 보낸 뒤 정말 멈췄는지 보고, 아니면 다시 보낸다. 멈추는 데는 65 ms 쯤 걸린다
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            const errno_t r = sdk_->StopMotion();
+            if (r != 0 || attempt > 0) std::printf("FAIRINO StopMotion %d번째 (반환 %d)\n", attempt + 1, int(r));
+            for (int i = 0; i < 6; ++i) {
+                std::this_thread::sleep_for(50ms);
+                ROBOT_STATE_PKG s{};
+                if (i > 0 && sdk_->GetRobotRealTimeState(&s) == 0 && s.motion_done == 1) return true;
+            }
+        }
+        std::printf("FAIRINO 정지 명령을 네 번 보냈는데 멈추지 않음\n");
+        return false;
+    }
+
+    bool joints(double* q) override {
+        ROBOT_STATE_PKG s{};
+        if (sdk_->GetRobotRealTimeState(&s) != 0) return false;
+        std::copy(s.jt_cur_pos, s.jt_cur_pos + 6, q);
+        return true;
+    }
+
+    bool tip_pose_at(const double* j, double* pose) override {
+        JointPos q(j[0], j[1], j[2], j[3], j[4], j[5]);
+        DescPose p{};
+        const std::lock_guard<std::mutex> lock(call_);
+        if (sdk_->GetForwardKin(&q, &p) != 0) return false;
+        const double v[6] = {p.tran.x, p.tran.y, p.tran.z, p.rpy.rx, p.rpy.ry, p.rpy.rz};
+        std::copy(v, v + 6, pose);
+        return true;
+    }
+
+    bool connected() override {
+        ROBOT_STATE_PKG s{};
+        return sdk_->GetRobotRealTimeState(&s) == 0;
+    }
+    // 가상 제어기에만 붙는다 (생성자에서 확인)
+    bool is_virtual() override { return true; }
+
+    SdkLink sdk() override { return {sdk_, &call_}; }
+
+    bool pose(double* p) override {
+        ROBOT_STATE_PKG s{};
+        if (sdk_->GetRobotRealTimeState(&s) != 0) return false;
+        std::copy(s.tl_cur_pos, s.tl_cur_pos + 6, p);
+        return true;
+    }
+
+    // send: 바로 돌아오는 꼴(blendT, blendR 이 0 이상)의 이동 명령을 보낸다
+    bool motion_begin(const std::function<bool()>& send, Arrive kind, const double* target) override {
+        motion_ = Motion{};
+        if (!connected()) {
+            error = "로봇 제어기와 연결이 끊김";
+            return false;
+        }
+        if (!send()) {
+            if (error.empty()) error = "이동 명령을 보내지 못함";
+            return false;
+        }
+        motion_.phase = Motion::Start;
+        motion_.kind = kind;
+        if (target) std::copy(target, target + 6, motion_.target);
+        motion_.since = Clock::now();
+        return true;
+    }
+
+    int motion_poll() override {
+        Motion& m = motion_;
+        if (m.phase == Motion::None) return 0;
+        const auto fail = [&](const std::string& why) {
+            error = why;
+            m.phase = Motion::None;
+            return -1;
+        };
+        ROBOT_STATE_PKG s{};
+        if (sdk_->GetRobotRealTimeState(&s) != 0) return fail("로봇 제어기와 연결이 끊김");
+        const auto now = Clock::now();
+        const bool idle = s.motion_done == 1 && s.robot_state == 1;
+        if (m.phase == Motion::Start) {
+            // 보낸 직후에는 아직 멈춘 것으로 보인다. 움직이기 시작한 것을 본 뒤에야 "끝" 을 믿는다
+            if (!idle) m.phase = Motion::Moving;
+            else if (now - m.since > kStartWait) m.phase = Motion::Settle, m.since = now;
+            return 2;
+        }
+        if (m.phase == Motion::Moving) {
+            if (idle) m.phase = Motion::Settle, m.since = now;
+            return 2;
+        }
+        // 멈췄다. 목표에 왔는지 본다
+        bool there = m.kind == Arrive::None || m.phase == Motion::Follow;
+        if (m.kind == Arrive::Joint) {
+            double off = 0;
+            for (int i = 0; i < 6; ++i) off = std::max(off, std::abs(s.jt_cur_pos[i] - m.target[i]));
+            there = off < kAngleTolerance;
+        } else if (m.kind == Arrive::Pose) {
+            there = std::hypot(s.tl_cur_pos[0] - m.target[0], s.tl_cur_pos[1] - m.target[1], s.tl_cur_pos[2] - m.target[2]) < 1;
+        }
+        if (!there) {
+            if (now - m.since < kSettleWait) return 2;
+            return fail("목표에 도착하지 못함 (도중에 멈췄거나 제어기가 거부)");
+        }
+        if (!info_.follow) {
+            m.phase = Motion::None;
+            return 0;
+        }
+        // 제어기는 멈췄다. MuJoCo 팔이 그 관절값까지 따라왔는지 본다 (두산 연결의 follow 와 같은 판정)
+        if (m.phase != Motion::Follow) {
+            std::copy(s.jt_cur_pos, s.jt_cur_pos + 6, m.want);
+            m.phase = Motion::Follow;
+            m.seen = actual_count_;
+            m.best = 1e9;
+            m.since = now;
+        }
+        rclcpp::spin_some(node_);
+        double e = 1e9;
+        if (actual_count_ != m.seen) {  // 지금부터 받은 값만 본다
+            e = 0;
+            for (int i = 0; i < 6; ++i) e = std::max(e, std::abs(actual_[i] - m.want[i]));
+        }
+        if (e < kFollowed) {
+            m.phase = Motion::None;
+            return 0;
+        }
+        if (e < m.best - 0.02) m.best = e, m.since = now;
+        if (now - m.since < 1s) return 2;
+        if (e < kAngleTolerance) {
+            m.phase = Motion::None;
+            return 0;
+        }
+        char why[100];
+        std::snprintf(why, sizeof why, "팔이 목표까지 가지 못함 (관절 오차 %.1f deg, 무언가에 막혔을 수 있음)", e);
+        return fail(actual_count_ == m.seen ? "MuJoCo 의 관절 자세를 받지 못함" : why);
+    }
+
+    bool motion_active() override { return motion_.phase != Motion::None; }
+
+private:
+    struct Motion {
+        enum { None, Start, Moving, Settle, Follow } phase = None;
+        Arrive kind = Arrive::None;
+        double target[6] = {};
+        Clock::time_point since;
+        double want[6] = {};   // Follow: 제어기가 멈춘 관절값 [deg]
+        long seen = 0;         // Follow 를 시작할 때까지 받은 MuJoCo 관절값의 개수
+        double best = 1e9;
+    };
+
+    int later(const char* what) {
+        error = std::string("FAIRINO 연결에는 아직 ") + what + " 이 없음";
+        return 1;
+    }
+
+    void close() {
+        sdk_->CloseRPC();
+        std::this_thread::sleep_for(2s);  // SDK 의 스레드가 다 끝날 때까지
+    }
+
+    // 관절값을 계속 읽어 낸다. 상태는 SDK 가 8 ms 마다 받아 두므로 읽기는 통신을 하지 않는다
+    void publish_joints() {
+        sensor_msgs::msg::JointState m;
+        m.name = info_.joints;
+        m.position.resize(6);
+        for (auto next = Clock::now(); !quit_; std::this_thread::sleep_until(next)) {
+            next = std::max(next + kJointPeriod, Clock::now());
+            ROBOT_STATE_PKG s{};
+            if (sdk_->GetRobotRealTimeState(&s) != 0) continue;
+            // 연결이 끊기면 SDK 가 상태를 0 으로 지운다. 그 값은 내지 않는다
+            if (s.robotTime.year == 0) continue;
+            for (int i = 0; i < 6; ++i) m.position[i] = s.jt_cur_pos[i] * M_PI / 180;
+            m.header.stamp = node_->now();
+            joint_pub_->publish(m);
+        }
+    }
+
+    rclcpp::Node::SharedPtr node_;
+    FrInfo info_;
+    FRRobot* sdk_ = nullptr;
+    std::mutex call_;  // SDK 의 명령 함수를 한 번에 하나씩 부른다
+    Motion motion_;
+    rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_pub_;
+    rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr mujoco_joints_;
+    double actual_[6] = {};   // MuJoCo 팔의 관절값 [deg]. 받는 것도 읽는 것도 motion_poll 을 부르는 스레드
+    long actual_count_ = 0;
+    std::thread publisher_;
+    std::atomic<bool> quit_{false};
+};
+
+}  // namespace
+
+std::unique_ptr<Backend> make_fairino_backend(rclcpp::Node::SharedPtr node, const FrInfo& info, const std::string& host) {
+    return std::make_unique<FairinoBackend>(std::move(node), info, host);
+}

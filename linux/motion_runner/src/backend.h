@@ -43,6 +43,14 @@ public:
     virtual bool connected() { return true; }
     virtual bool is_virtual() { return true; }
 
+    // ---- 제조사 SDK 의 함수를 그대로 쓰는 코드의 실행(robots/<이름>/runner)이 쓰는 것 ----
+    // SDK 객체와, 그 함수를 한 번에 하나씩 부르게 하는 잠금. 없으면 둘 다 nullptr
+    struct SdkLink {
+        void* object = nullptr;
+        std::mutex* mutex = nullptr;
+    };
+    virtual SdkLink sdk() { return {}; }
+
     // ---- DRFL 코드 실행(drfl_pass.cpp)이 쓰는 것. DRFL 연결에서만 된다 ----
     // 컨트롤러 핸들과, DRFL 을 한 번에 하나씩 부르게 하는 잠금. 없으면 둘 다 nullptr
     struct DrflLink {
