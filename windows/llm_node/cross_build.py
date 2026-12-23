@@ -24,8 +24,22 @@ class CrossBuildError(ValueError):
     """코드가 빌드되지 않음. 내용은 컴파일러 출력. 컴파일러가 없거나 멈춘 것은 다른 예외로 낸다."""
 
 
-def build(source: Path, so: Path) -> Path:
-    """source 를 빌드해 so 에 쓴다. 실패하면 CrossBuildError 이고 so 는 남지 않는다."""
+def pack_includes(pack: str) -> list:
+    """로봇 묶음(robots/<이름>)의 코드를 빌드할 때 더할 헤더 폴더: 묶음의 include 와 제조사 SDK 의 헤더.
+    SDK 는 저장소에 올리지 않고 reference/ 아래에 받아 둔다 (받는 곳과 태그는 묶음의 robot.yaml 의 sdk)"""
+    import yaml
+    folder = ROOT / "robots" / pack
+    sdk = yaml.safe_load((folder / "robot.yaml").read_text(encoding="utf-8"))["sdk"]
+    header = ROOT / "reference" / sdk["source"].rstrip("/").split("/")[-1] / sdk["include"]
+    if not header.exists():
+        raise FileNotFoundError(f"SDK 헤더가 없습니다: {header} ({sdk['source']} 의 {sdk['tag']} 를 받아 둡니다)")
+    return [folder / "include", header]
+
+
+def build(source: Path, so: Path, pack: str = None) -> Path:
+    """source 를 빌드해 so 에 쓴다. 실패하면 CrossBuildError 이고 so 는 남지 않는다.
+    pack 을 주면 그 로봇 묶음의 헤더로 빌드하고, 로봇 클래스의 함수는 so 에 정의하지 않고 남긴다
+    (읽어 들이는 프로그램이 채운다. 묶음의 include/motion_robot.h 의 약속)."""
     source, so = Path(source).resolve(), Path(so).resolve()
     so.unlink(missing_ok=True)
     if not ZIG.exists():
@@ -34,8 +48,9 @@ def build(source: Path, so: Path) -> Path:
     env = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": cache, "ZIG_LOCAL_CACHE_DIR": cache}
     # -z defs: motion() 을 정의하지 않은 코드를 빌드 오류로 잡는다
     # -fno-sanitize=undefined: zig 가 기본으로 넣는 검사를 빼서 g++ 와 같게 동작하게 한다
+    extra = [f"-I{d}" for d in pack_includes(pack)] if pack else ["-Wl,-z,defs"]
     command = [str(ZIG), "c++", "-target", TARGET, "-std=c++17", "-O1", "-Wall", "-shared", "-fPIC",
-               "-fvisibility=hidden", "-fno-sanitize=undefined", "-s", "-Wl,-z,defs", f"-I{INCLUDE}",
+               "-fvisibility=hidden", "-fno-sanitize=undefined", "-s", f"-I{INCLUDE}", *extra,
                source.name, "-o", str(so)]
     try:
         r = subprocess.run(command, cwd=source.parent, env=env, capture_output=True, text=True, encoding="utf-8",

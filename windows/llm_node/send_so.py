@@ -3,6 +3,7 @@
 ROS_DOMAIN_ID 77 (제어PC 의 가짜 로봇 실행기)로 보낸다. --robot 을 주면 지금 도메인의 실행기로 보내고, 로봇이 움직인다.
 
 사용 (pixi_ws 에서): pixi run ros2env.bat python ..\\windows\\llm_node\\send_so.py x.cpp [y.cpp ...] [--robot] [--stop 초]
+로봇 묶음의 코드(제조사 함수를 그대로 쓴 것)는 --pack <묶음 이름> 을 준다. 예: --pack fairino_fr3
 """
 import argparse
 import json
@@ -16,6 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("sources", nargs="+", type=Path)
 ap.add_argument("--robot", action="store_true")
 ap.add_argument("--stop", type=float, help="보내고 이 시간 [s] 뒤에 정지를 보낸다")
+ap.add_argument("--pack", help="robots/ 아래 로봇 묶음의 이름. 그 묶음의 헤더로 빌드한다")
 args = ap.parse_args()
 if not args.robot:
     os.environ["ROS_DOMAIN_ID"] = "77"
@@ -44,7 +46,7 @@ time.sleep(0.5)
 last = None
 for source in args.sources:
     with tempfile.TemporaryDirectory(prefix="send_so_") as tmp:
-        so = cross_build.build(source, Path(tmp) / "motion.so")
+        so = cross_build.build(source, Path(tmp) / "motion.so", pack=args.pack)
         text = cross_build.encode(so)
         size = so.stat().st_size
     rid = f"so_{source.stem}_{time.strftime('%H%M%S')}"
